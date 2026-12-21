@@ -344,6 +344,7 @@ body.touch #ammo .m{font-size:20px}body.touch #ammo .r{font-size:11px}
     <div class="sec"><h3>بقاء الجثث</h3><div class="chips" id="corS"></div></div>
     <div class="sec"><h3>لقطة القوس البطيئة</h3><div class="chips" id="lbS"></div></div>
     <div class="sec"><h3>ميلان القوس على الشاشة</h3><div class="chips" id="lbCantS"></div></div>
+    <div class="sec"><h3>أصوات القوس</h3><div class="chips" id="lbSndS"></div></div>
     <div class="sec"><h3>سقوط الخوذة <small style="font-weight:400;color:var(--dim)">(عند إصابة الرأس)</small></h3><div class="chips" id="hlmS"></div></div>
     <div class="sec"><h3>فيزياء اليد والأصابع <small style="font-weight:400;color:var(--dim)">(محرر القبضة: F8 أو من الاستراحة — تفقد السلاح: I)</small></h3><div class="chips" id="hfxS"></div></div>
     <div class="sec"><h3>فيزياء اليد والأصابع <small style="font-weight:400;color:var(--dim)">(محرر القبضة: F8 أو من الاستراحة — تفقد السلاح: I)</small></h3><div class="chips" id="hfxS"></div></div>
@@ -5099,7 +5100,8 @@ wgsInit();
 // needed). Each take was cut out, the rumble under 90 Hz taken off, the start kept sharp and the end faded: 7 draws (the
 // fingers settling on the string, then the shaft hissing back over the rest), 14 looses (the string's slap and its short
 // thrum), 17 nocks, 19 arrows laid on the rest and 9 arrows going past. Decoded, they take the place of the synthesized
-// lb_draw / lb_loose / lb_nock / lb_lay / lb_by; BWS.gain sets each one's level against the rest of the mix.
+// lb_draw / lb_loose / lb_nock / lb_lay / lb_by, but only when chosen in the menu (GAME.opts.bowSnd 'rec'): the person
+// preferred the bow's own synthesized sounds, so those are the default. BWS.gain sets each one's level against the mix.
 const BWS = { url: 'bow/bow_snd.json', map: { brs_draw: 'lb_draw', brs_loose: 'lb_loose', brs_nock: 'lb_nock', brs_lay: 'lb_lay', brs_by: 'lb_by' },
   gain: { brs_draw: 2, brs_loose: 2.25, brs_nock: 1.5, brs_lay: 1.7, brs_by: 1.25 }, data: null, ctx: null, busy: false, done: false, syn: {} };
 async function bwsInit() {
@@ -5114,9 +5116,9 @@ function bwsDecode(ctx) {
     for (const k in got) {
       const v = got[k].filter(Boolean); if (!v.length) continue; const g = BWS.gain[k] ?? 1;
       if (g !== 1) for (const b of v) for (let c = 0; c < b.numberOfChannels; c++) { const d = b.getChannelData(c); for (let i = 0; i < d.length; i++) d[i] *= g; }
-      B[k] = v; const to = BWS.map[k]; if (to) { if (!(to in BWS.syn)) BWS.syn[to] = B[to]; B[to] = v; }
+      B[k] = v;
     }
-    BWS.done = true;
+    BWS.done = true; bwsApply();
   };
   for (const n of names) {
     let ab;
@@ -5126,6 +5128,11 @@ function bwsDecode(ctx) {
     const bad = () => { if (once) return; once = true; fin(); };
     try { const pr = ctx.decodeAudioData(ab, ok, bad); if (pr && pr.then) pr.then(ok, bad); } catch (e) { bad(); }
   }
+}
+// the bow's voice: its synthesized sounds (default) or the recordings, swapped in place whenever the menu choice changes
+function bwsApply() {
+  const B = AU.buf, rec = GAME.opts.bowSnd === 'rec';
+  for (const k in BWS.map) { const to = BWS.map[k]; if (!(to in BWS.syn) && B[to]) BWS.syn[to] = B[to]; const r = B[k], y = BWS.syn[to]; if (rec && r) B[to] = r; else if (y) B[to] = y; }
 }
 bwsInit();
 function lugerVoice(ctx) {
@@ -12032,7 +12039,7 @@ function lbWeapon(dt, now, ws, trig, cancel) {
       if (p0 < 1) { B.fullT = now; sfx('lb_full', { vol: 0.42, pan: 0.03 }); }
       B.hold += dt;
       if (PLY.ads > 0.7 && B.steady < LBC.steady && B.hold > 0.3) B.steady += dt;   // aiming: the archer holds his breath and steadies
-      if (!B.readyD && now - B.fullT >= LBC.perf[0]) B.readyD = true;   // (no tone at full draw: the person asked for it gone)
+      if (!B.readyD && now - B.fullT >= LBC.perf[0]) { B.readyD = true; sfx('lb_ready', { ui: true, vol: 0.3, norand: true }); }
       if (B.hold > LBC.fatigue) { lbLetDown(B, now, true); PLY.nextFire = now + 0.45; return; }
     }
     if (now > B.creakT) { B.creakT = now + rand(0.45, 1.0) / (0.6 + B.p); if (B.p > 0.3) sfx('lb_creak', { vol: 0.1 + 0.18 * B.p + 0.2 * lbShake(B), pan: -0.12, rate: rand(0.9, 1.12) }); }
@@ -12061,7 +12068,7 @@ function lbRelease(now, B) {
   PLY.ws = { s: 'nock', t: 0, d: LBC.nockT, ev: LB_NOCK_EV.map((x) => Object.assign({}, x)) };
   NET.shotSeq++; NET.lastDir = vscale(dir, 0.5 + 0.5 * pw + (perf ? 0.6 : 0));   // the draw (and a perfect loose) ride on the length
   sfx('lb_loose', { vol: 0.5 + 0.5 * pw, rate: lerp(1.1, 0.97, pw) * rand(0.985, 1.015), norand: true, rev: 0.1 + 0.16 * pw, echo: 0.05 + 0.1 * pw });
-  // a perfect loose still flies faster, but with no word on the screen and no tone (the person asked for both gone)
+  if (perf) sfx('lb_perfect', { ui: true, vol: 0.5, norand: true });   // the tone stays; no 'perfect shot' word on the screen (the person asked)
   NOISES.push({ p: e.body.p.slice(), r: 10, t: 0, ent: e, shot: true });     // a bow is quiet: heard only close by
   PLY.punch[0] += 0.0025 * pw; vmRecoilKick('bow'); VM.cycT0 = now;
 }
@@ -14205,7 +14212,7 @@ function chips(el, items, key, fmt) {
   el.innerHTML = '';
   for (const [v, label] of items) {
     const b = document.createElement('button'); b.className = 'chip' + (GAME.opts[key] === v ? ' on' : ''); b.textContent = label;
-    b.onclick = () => { GAME.opts[key] = v; saveSettings(); [...el.children].forEach(c => c.classList.remove('on')); b.classList.add('on'); if (key === 'quality') applyQuality(); if (key === 'chq') chTexLoad(v); if (key === 'map') mapMenuText(); if (key === 'fps') fpsApply(); };
+    b.onclick = () => { GAME.opts[key] = v; saveSettings(); [...el.children].forEach(c => c.classList.remove('on')); b.classList.add('on'); if (key === 'quality') applyQuality(); if (key === 'chq') chTexLoad(v); if (key === 'map') mapMenuText(); if (key === 'fps') fpsApply(); if (key === 'bowSnd') bwsApply(); };
     el.appendChild(b);
   }
 }
@@ -14298,6 +14305,8 @@ function buildMenu() {
   chips($('lbS'), [['on', 'تشغيل'], ['off', 'إيقاف']], 'bowSlow');
   if (GAME.opts.bowCant !== 'r') GAME.opts.bowCant = 'l';
   chips($('lbCantS'), [['l', 'معكوس (جديد)'], ['r', 'الاتجاه الأول']], 'bowCant');
+  if (GAME.opts.bowSnd !== 'rec') GAME.opts.bowSnd = 'syn';
+  chips($('lbSndS'), [['syn', 'الأصلية'], ['rec', 'تسجيلات حقيقية']], 'bowSnd');
   if (!GAME.opts.helmDrop) GAME.opts.helmDrop = 'on';
   chips($('hlmS'), [['on', 'تشغيل'], ['off', 'إيقاف']], 'helmDrop');
   if (!GAME.opts.handFx) GAME.opts.handFx = 'full';
