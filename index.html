@@ -12032,7 +12032,7 @@ function lbWeapon(dt, now, ws, trig, cancel) {
       if (p0 < 1) { B.fullT = now; sfx('lb_full', { vol: 0.42, pan: 0.03 }); }
       B.hold += dt;
       if (PLY.ads > 0.7 && B.steady < LBC.steady && B.hold > 0.3) B.steady += dt;   // aiming: the archer holds his breath and steadies
-      if (!B.readyD && now - B.fullT >= LBC.perf[0]) { B.readyD = true; sfx('lb_ready', { ui: true, vol: 0.3, norand: true }); }
+      if (!B.readyD && now - B.fullT >= LBC.perf[0]) B.readyD = true;   // (no tone at full draw: the person asked for it gone)
       if (B.hold > LBC.fatigue) { lbLetDown(B, now, true); PLY.nextFire = now + 0.45; return; }
     }
     if (now > B.creakT) { B.creakT = now + rand(0.45, 1.0) / (0.6 + B.p); if (B.p > 0.3) sfx('lb_creak', { vol: 0.1 + 0.18 * B.p + 0.2 * lbShake(B), pan: -0.12, rate: rand(0.9, 1.12) }); }
@@ -12061,7 +12061,7 @@ function lbRelease(now, B) {
   PLY.ws = { s: 'nock', t: 0, d: LBC.nockT, ev: LB_NOCK_EV.map((x) => Object.assign({}, x)) };
   NET.shotSeq++; NET.lastDir = vscale(dir, 0.5 + 0.5 * pw + (perf ? 0.6 : 0));   // the draw (and a perfect loose) ride on the length
   sfx('lb_loose', { vol: 0.5 + 0.5 * pw, rate: lerp(1.1, 0.97, pw) * rand(0.985, 1.015), norand: true, rev: 0.1 + 0.16 * pw, echo: 0.05 + 0.1 * pw });
-  if (perf) { sfx('lb_perfect', { ui: true, vol: 0.5, norand: true }); lbPop('رمية مثالية', 'perf', 0.9); }
+  // a perfect loose still flies faster, but with no word on the screen and no tone (the person asked for both gone)
   NOISES.push({ p: e.body.p.slice(), r: 10, t: 0, ent: e, shot: true });     // a bow is quiet: heard only close by
   PLY.punch[0] += 0.0025 * pw; vmRecoilKick('bow'); VM.cycT0 = now;
 }
