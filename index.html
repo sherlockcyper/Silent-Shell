@@ -350,6 +350,7 @@ body.touch #ammo .m{font-size:20px}body.touch #ammo .r{font-size:11px}
     <div class="sec"><h3>فيزياء اليد والأصابع <small style="font-weight:400;color:var(--dim)">(محرر القبضة: F8 أو من الاستراحة — تفقد السلاح: I)</small></h3><div class="chips" id="hfxS"></div></div>
     <div class="sec"><h3>فيزياء اليد والأصابع <small style="font-weight:400;color:var(--dim)">(محرر القبضة: F8 أو من الاستراحة — تفقد السلاح: I)</small></h3><div class="chips" id="hfxS"></div></div>
     <div class="sec"><h3>عداد الفريمات <small style="font-weight:400;color:var(--dim)">(F3 أثناء اللعب)</small></h3><div class="chips" id="fpsS"></div></div>
+    <div class="sec"><h3>ثبات الإطارات <small style="font-weight:400;color:var(--dim)">(تلقائي = رقم ثابت متزامن مع الشاشة)</small></h3><div class="chips" id="capS"></div></div>
     <div class="sec"><h3>الدقة التلقائية <small style="font-weight:400;color:var(--dim)">(تخفّض الدقة قليلاً عند الضغط لتبقى الحركة سلسة)</small></h3><div class="chips" id="arS"></div></div>
     <div class="sec" id="laySec"><h3>أزرار اللمس</h3><button class="chip" id="mLay">تخصيص الأزرار <small>المكان · الحجم · الإخفاء</small></button></div>
     <button id="go">ابدأ المعركة</button>
@@ -390,6 +391,7 @@ body.touch #ammo .m{font-size:20px}body.touch #ammo .r{font-size:11px}
   <div class="sec"><h3>حساسية التصويب</h3><div class="rng"><input id="sens2" type="range" min="0.3" max="2.5" step="0.05" value="1"><span class="num" id="sens2V">1.00</span></div></div>
   <div class="sec"><h3>حساسية التصويب بالمهداف</h3><div class="rng"><input id="adsSens2" type="range" min="0.5" max="1.5" step="0.05" value="1"><span class="num" id="adsSens2V">100%</span></div></div>
   <div class="sec"><h3>عداد الفريمات <small style="font-weight:400;color:var(--dim)">(F3)</small></h3><div class="chips" id="fpsS2"></div></div>
+  <div class="sec"><h3>ثبات الإطارات</h3><div class="chips" id="capS2"></div></div>
   <div class="sec"><h3>مستوى الصوت</h3><div class="rng"><input id="vol" type="range" min="0" max="1" step="0.05" value="0.9"><span class="num" id="volV">90</span></div></div>
   <div class="sec"><h3>صوت إطلاق النار</h3><div class="rng"><input id="gvol" type="range" min="0.4" max="1.6" step="0.05" value="1"><span class="num" id="gvolV">100</span></div></div>
   <button class="btn pri" id="resume">متابعة القتال</button><button class="btn" id="pArm">تغيير السلاح والمنظار</button><button class="btn" id="pHand">✋ محرر قبضة اليد</button><button class="btn" id="pHand">✋ محرر قبضة اليد</button><button class="btn" id="pLay">تخصيص أزرار اللمس</button><button class="btn" id="restart">إعادة المباراة</button><button class="btn" id="toMenu">القائمة الرئيسية</button></div></div>
@@ -13475,7 +13477,7 @@ function botShoot(e, tgt, now) {
 
 // ---- 14_game.js ----
 // ===== Game logic: match, damage, death, grenades, spawns =====
-const GAME = { state: 'loading', mode: 'pvp', now: 0, opts: { enemies: 1, diff: 'regular', limit: 20, time: 600, primary: 'thompson', sens: 1, adsSens: 1, aimAssist: 'light', tracers: 'bf', smoke: 'on', quality: 'med', chq: 'hd', map: 'village', vol: 0.9, gunVol: 1, hpP: 200, hpE: 150, optics: {} }, scoreA: 0, scoreB: 0, tLeft: 600, deathT: 0, killer: null, over: false };
+const GAME = { state: 'loading', mode: 'pvp', now: 0, opts: { enemies: 1, diff: 'regular', limit: 20, time: 600, primary: 'thompson', sens: 1, adsSens: 1, fpsCap: 'auto', aimAssist: 'light', tracers: 'bf', smoke: 'on', quality: 'med', chq: 'hd', map: 'village', vol: 0.9, gunVol: 1, hpP: 200, hpE: 150, optics: {} }, scoreA: 0, scoreB: 0, tLeft: 600, deathT: 0, killer: null, over: false };
 const CORPSES = [], GRENS = [];
 function pickSpawn(team) {
   // free-for-all and online: every spawn on the map is fair game
@@ -14363,7 +14365,7 @@ function chips(el, items, key, fmt) {
   el.innerHTML = '';
   for (const [v, label] of items) {
     const b = document.createElement('button'); b.className = 'chip' + (GAME.opts[key] === v ? ' on' : ''); b.textContent = label;
-    b.onclick = () => { GAME.opts[key] = v; saveSettings(); [...el.children].forEach(c => c.classList.remove('on')); b.classList.add('on'); if (key === 'quality') applyQuality(); if (key === 'chq') chTexLoad(v); if (key === 'map') mapMenuText(); if (key === 'fps') fpsApply(); if (key === 'bowSnd') bwsApply(); };
+    b.onclick = () => { GAME.opts[key] = v; saveSettings(); [...el.children].forEach(c => c.classList.remove('on')); b.classList.add('on'); if (key === 'quality') applyQuality(); if (key === 'chq') chTexLoad(v); if (key === 'map') mapMenuText(); if (key === 'fps') fpsApply(); if (key === 'fpsCap') paceReset(); if (key === 'fpsCap' || key === 'fps') for (const id of ['capS', 'capS2']) { const e = $(id); if (e && e !== el) chips(e, CAP_ITEMS, 'fpsCap'); } if (key === 'bowSnd') bwsApply(); };
     el.appendChild(b);
   }
 }
@@ -14449,7 +14451,7 @@ function buildMenu() {
   chips($('trcS'), [['bf', 'طلقات مضيئة'], ['classic', 'كلاسيكي'], ['off', 'إيقاف']], 'tracers');
   if (!GAME.opts.smoke) GAME.opts.smoke = 'on';
   chips($('smkS'), [['on', 'كامل'], ['soft', 'خفيف'], ['off', 'إيقاف']], 'smoke');
-  fpsChips($('fpsS'));
+  fpsChips($('fpsS')); chips($('capS'), CAP_ITEMS, 'fpsCap');
   if (!GAME.opts.corpseT) GAME.opts.corpseT = '4';
   chips($('corS'), [['2', 'ثانيتان'], ['4', '4 ثوانٍ'], ['8', '8 ثوانٍ']], 'corpseT');
   if (!GAME.opts.bowSlow) GAME.opts.bowSlow = 'on';
@@ -14492,6 +14494,7 @@ function buildMenu() {
   setTimeout(() => netConnect(), 1500);   // fill the room list early (no-op outside claude.ai)
 }
 function applyQuality() {
+  if (typeof paceReset === 'function') paceReset();
   const q = GAME.opts.quality;
   R.dpr = IS_TOUCH ? (q === 'low' ? 0.6 : q === 'med' ? 0.82 : 1.0) : (q === 'low' ? 0.6 : q === 'med' ? 0.85 : 1.0);
   const ss = q === 'low' ? 1024 : q === 'med' ? 2048 : 3072;
@@ -14983,7 +14986,7 @@ function beginPlay(fresh) {
   if (IS_TOUCH) { $('touch').classList.add('on'); reqFS(); } else lockPointer();
   IN.fire = false; IN.adsHeld = false; IN.lx = IN.ly = 0; $('bAds') && $('bAds').classList.remove('act');
 }
-function pausePlay() { if (GAME.state !== 'play') return; GAME.state = 'pause'; if (PLY.lookQ) PLY.lookQ[0] = PLY.lookQ[1] = 0; $('pHand').style.display = NET.active ? 'none' : ''; $('pHand').style.display = NET.active ? 'none' : ''; fpsChips($('fpsS2')); $('restart').style.display = NET.active ? 'none' : ''; $('pauseNote').style.display = NET.active ? '' : 'none'; IN.fire = false; IN.keys = {}; IN.sprint = false; showScr('pause'); $('sens2').value = GAME.opts.sens; $('sens2V').textContent = (+GAME.opts.sens).toFixed(2); $('adsSens2').value = GAME.opts.adsSens ?? 1; $('adsSens2V').textContent = Math.round((GAME.opts.adsSens ?? 1) * 100) + '%'; $('vol').value = GAME.opts.vol; $('volV').textContent = Math.round(GAME.opts.vol * 100); $('gvol').value = GAME.opts.gunVol || 1; $('gvolV').textContent = Math.round((GAME.opts.gunVol || 1) * 100); if (document.pointerLockElement) document.exitPointerLock(); }
+function pausePlay() { if (GAME.state !== 'play') return; GAME.state = 'pause'; if (PLY.lookQ) PLY.lookQ[0] = PLY.lookQ[1] = 0; $('pHand').style.display = NET.active ? 'none' : ''; $('pHand').style.display = NET.active ? 'none' : ''; fpsChips($('fpsS2')); chips($('capS2'), CAP_ITEMS, 'fpsCap'); $('restart').style.display = NET.active ? 'none' : ''; $('pauseNote').style.display = NET.active ? '' : 'none'; IN.fire = false; IN.keys = {}; IN.sprint = false; showScr('pause'); $('sens2').value = GAME.opts.sens; $('sens2V').textContent = (+GAME.opts.sens).toFixed(2); $('adsSens2').value = GAME.opts.adsSens ?? 1; $('adsSens2V').textContent = Math.round((GAME.opts.adsSens ?? 1) * 100) + '%'; $('vol').value = GAME.opts.vol; $('volV').textContent = Math.round(GAME.opts.vol * 100); $('gvol').value = GAME.opts.gunVol || 1; $('gvolV').textContent = Math.round((GAME.opts.gunVol || 1) * 100); if (document.pointerLockElement) document.exitPointerLock(); }
 function resumePlay() { GAME.state = 'play'; showScr(null); if (IS_TOUCH) reqFS(); else lockPointer(); }
 function toMenu() { if (NET.active) netLeave(); GAME.state = 'menu'; setupMenuScene(); CORPSES.length = 0; HELM.list.length = 0; GRENS.length = 0; $('hud').classList.remove('on'); $('touch').classList.remove('on'); document.body.classList.remove('playing'); showScr('menu'); setMuffle(20000, 0.2); }
 
@@ -15227,6 +15230,58 @@ function setupMenuScene() {
   for (let i = 0; i < 2; i++) { const b = makeBot(i, 'regular', i ? 'kar98' : 'mp40'); ENTS.push(b); botSpawn(b, 0); b.body.p = pick(NAV.ok).p.slice(); b.team = i ? 'B' : 'C'; b.uni = 'us'; }
 }
 let last = performance.now(), fpsAcc = 0, fpsN = 0;
+// ===== frame pacing =====
+// A frame rate that swings 80-50-70-40 stutters even when it is high on average: the screen refreshes at a fixed rate
+// (60/90/120/144 Hz) and a frame that misses a refresh is held for two, so motion goes fast-slow-fast. The pacer
+// measures the screen's refresh rate (the shortest rAF intervals, snapped to the usual rates) and draws only on a
+// steady whole fraction of it: 120 Hz -> 120, 60 or 40 fps; 90 Hz -> 90 or 45; 144 Hz -> 144, 72 or 48; 60 Hz -> 60.
+// 'auto' starts at the full rate and steps down to the next fraction when the device misses it (frame rate under
+// miss x target for two 2-second windows in a row). At 72 fps and below the auto resolution gets the first go at
+// holding the rate; the cap steps down only once the resolution is at its floor. Fixed caps: 60, 30, or none.
+const FPACE = { raw: new Float32Array(120), ri: 0, rn: 0, prev: 0, hz: 60, cands: [60], lvl: 0, next: 0, acc: 0, n: 0, slow: 0, miss: 0, skip: 1, miss0: 0.93 };
+const HZ_STD = [48, 50, 60, 72, 75, 90, 100, 120, 144, 165, 240];
+const CAP_ITEMS = [['auto', 'تلقائي'], ['60', '60'], ['30', '30'], ['max', 'بلا حد']];
+function paceCands() {
+  const F = FPACE; F.cands = [];
+  for (let k = 1; k <= 4; k++) { const c = F.hz / k; if (c >= 40) F.cands.push(c); }   // auto never locks below 40 (30 is a manual choice)
+  if (!F.cands.length) F.cands = [F.hz];
+  F.lvl = Math.min(F.lvl, F.cands.length - 1);
+}
+function paceReset() { const F = FPACE; F.lvl = 0; F.miss = 0; F.acc = F.n = F.slow = 0; F.skip = 1; }
+function paceHz(raw) {
+  const F = FPACE; if (!(raw > 2 && raw < 100)) return;
+  F.raw[F.ri] = raw; F.ri = (F.ri + 1) % F.raw.length; if (F.rn < F.raw.length) F.rn++;
+  if (F.ri % 30 || F.rn < 60) return;
+  const a = Array.from(F.raw.subarray(0, F.rn)).sort((x, y) => x - y);
+  let hz = 1000 / a[Math.floor(a.length * 0.1)];
+  for (const r of HZ_STD) if (Math.abs(hz - r) / r < 0.06) { hz = r; break; }
+  hz = Math.round(hz);
+  if (Math.abs(hz - F.hz) > 2) { F.hz = hz; F.lvl = 0; F.miss = 0; paceCands(); }
+}
+// the frame rate the pacer holds (0 = draw every refresh)
+function paceCap() {
+  const m = GAME.opts.fpsCap || 'auto', F = FPACE;
+  if (m === 'max') return 0;
+  const c = m === 'auto' ? F.cands[F.lvl] : +m;
+  return c < F.hz * 0.97 ? c : 0;
+}
+// the frame rate the auto resolution aims to hold
+function paceTarget() { const m = GAME.opts.fpsCap || 'auto'; return m === 'max' ? 60 : m === 'auto' ? FPACE.cands[FPACE.lvl] : Math.min(+m, FPACE.hz); }
+// auto: above 72 fps the cap settles first and the resolution waits; true while that is the case
+const paceSettling = () => (GAME.opts.fpsCap || 'auto') === 'auto' && FPACE.cands[FPACE.lvl] > 72 && FPACE.lvl < FPACE.cands.length - 1;
+function paceAuto(ms) {
+  const F = FPACE;
+  if ((GAME.opts.fpsCap || 'auto') !== 'auto' || GAME.state !== 'play' || !(ms > 0) || ms > 500) { F.acc = F.n = F.slow = 0; return; }
+  const T = F.cands[F.lvl];
+  F.acc += ms; F.n++; if (ms > 1500 / T) F.slow++;
+  if (F.acc < 2000) return;
+  const fps = 1000 * F.n / F.acc, jank = F.slow / F.n; F.acc = F.n = F.slow = 0;
+  if (F.skip > 0) { F.skip--; return; }   // the window right after a change
+  const bad = fps < T * F.miss0 || jank > 0.08;
+  F.miss = bad ? F.miss + 1 : 0;
+  const resFloor = GAME.opts.autoRes === 'off' || (R.dyn || 1) <= DYN_MIN + 0.001;
+  if (F.miss >= 2 && F.lvl < F.cands.length - 1 && (T > 72 || resFloor)) { F.lvl++; F.miss = 0; F.skip = 1; F.next = 0; }
+}
 // ===== frame counter: 'full' = FPS + frame time + 1% low + frame-time graph, 'min' = FPS only =====
 const FPSM = { buf: new Float32Array(240), i: 0, n: 0, acc: 0, frames: 0, upd: 0, el: null, ctx: null, mode: 'off' };
 const FPS_ITEMS = [['min', 'تشغيل'], ['off', 'إيقاف']];
@@ -15268,12 +15323,13 @@ function setDyn(v) {
 }
 function dynResTick(ms, t) {
   if (GAME.opts.autoRes === 'off') { if (R.dyn !== 1) setDyn(1); return; }
-  if (GAME.state !== 'play' || !(ms > 0) || ms > 500) { DYNR.acc = DYNR.n = DYNR.slow = 0; return; }
-  DYNR.acc += ms; DYNR.n++; if (ms > 28) DYNR.slow++;
+  if (GAME.state !== 'play' || !(ms > 0) || ms > 500 || paceSettling()) { DYNR.acc = DYNR.n = DYNR.slow = 0; return; }
+  const T = paceTarget();   // 60 unless the pacer holds another rate (thresholds below were 54 / 50 / 57 at 60)
+  DYNR.acc += ms; DYNR.n++; if (ms > 1680 / T) DYNR.slow++;
   if (DYNR.acc < 1000) return;
   const fps = 1000 * DYNR.n / DYNR.acc, slow = DYNR.slow, now = t / 1000; DYNR.acc = DYNR.n = DYNR.slow = 0;
   if (DYNR.probe) {   // we raised the resolution a second ago: keep it only if the frame rate held
-    if (fps < 54) { setDyn(DYNR.probe.from); DYNR.cool = now + Math.min(64, 8 * 2 ** DYNR.probe.fails); DYNR.fails = DYNR.probe.fails + 1; }
+    if (fps < T * 0.9) { setDyn(DYNR.probe.from); DYNR.cool = now + Math.min(64, 8 * 2 ** DYNR.probe.fails); DYNR.fails = DYNR.probe.fails + 1; }
     else DYNR.fails = Math.max(0, (DYNR.fails || 0) - 1);
     DYNR.probe = null; DYNR.good = 0; return;
   }
@@ -15282,10 +15338,10 @@ function dynResTick(ms, t) {
     else DYNR.noGain = 0;
     DYNR.cut = null;
   }
-  if (fps < 50 || slow >= 6) {
+  if (fps < T * 0.834 || slow >= 6) {
     DYNR.good = 0;
-    if (R.dyn > DYN_MIN && now > DYNR.freeze) { DYNR.cut = { fps, from: R.dyn }; setDyn(R.dyn * clamp(Math.sqrt(fps / 58), 0.85, 0.95)); }
-  } else if (fps >= 57 && slow <= 1) {
+    if (R.dyn > DYN_MIN && now > DYNR.freeze) { DYNR.cut = { fps, from: R.dyn }; setDyn(R.dyn * clamp(Math.sqrt(fps / (T * 0.967)), 0.85, 0.95)); }
+  } else if (fps >= T * 0.95 && slow <= 1) {
     if (++DYNR.good >= 3 && R.dyn < 1 && now > DYNR.cool) { DYNR.probe = { from: R.dyn, fails: DYNR.fails || 0 }; setDyn(R.dyn + 0.06); DYNR.good = 0; }
   } else DYNR.good = 0;
 }
@@ -15303,7 +15359,17 @@ function fpsGraph() {
 }
 function loop(t) {
   requestAnimationFrame(loop);
-  fpsTick(t - last); dynResTick(t - last, t);
+  const F = FPACE; paceHz(t - F.prev); F.prev = t;
+  const cap = paceCap();
+  if (cap > 0) {
+    // draw on every k-th refresh: the next due time steps by the frame interval (half a refresh of slack absorbs
+    // timestamp noise), and restarts if it has fallen behind (a long frame, a hidden tab)
+    const iv = 1000 / cap, half = 500 / F.hz;
+    if (!F.next || t - F.next > iv * 2) F.next = t;
+    if (t < F.next - half) return;
+    F.next += iv;
+  } else F.next = 0;
+  fpsTick(t - last); dynResTick(t - last, t); paceAuto(t - last);
   let dt = (t - last) / 1000; last = t; if (dt > 0.05) dt = 0.05; if (dt <= 0) dt = 0.001;
   resize();
   DYN.length = 0;
@@ -15420,6 +15486,7 @@ function simulate(sec, renderEvery = 0) {
 }
 boot();
 window.__AU = AU; window.__AUX = { mkBuf, mkLoop, gunSynth, GUNSND, hitSynth }; window.__G = { hitMarker, killStreak, killSound, killOnce, KILLSND, surfaceAt, footstep, STEP_CREDITS, VOICES, BWS, audioInit, gunshot, updateAmbience, AMBf: () => AMB, ECHO, GUNMIX, HX, HXP, HXW, HXE, HGRIP: () => HGRIP, hgSave, hxInspect, hxeOpen, hxeClose, hxTick, hxDyn, hxContacts, HELM, helmKnock, helmPrep,  gunIcon, hudUpdate, dynResTick, R, DYNR, raycast, LIGHTS, spawnBolt, QB, handPenDetail, handSelfPen, hcDist, hcSDF, handUpdate, m4unit, KPOSE, HANDS, handsInit, handFK, handSolve, handSolve1, handPenetration, karHandCols, renderScene, stepRender: (dt) => { simulate(dt); DYN.length = 0; renderScene(true, 0); }, renderAt: (p, yaw, pitch) => { DYN.length = 0; CAM.p = p; CAM.yaw = yaw; CAM.pitch = pitch; CAM.roll = 0; renderScene(false, 0, true); }, ANIM, VMS, CHR, KARM, KAR, THM, MP4G, UGS, ugsVMState, ugsReloadPlan, ugsKnobHand, karQ, kFrameAt, karDraw, karBoltM, karReloadPlan, karReloadEvents, karVMState, startReload, chNew, chPose, chJoints, chClipAt, chFingers, chArmTo, chPalette, clipAt, animJoints, hitMarker, playerShoot, VMR, handMesh, HAND_POSES, HANDMESH, m4trs, m4mul, m4xf, VM_SKIN, HITSEQ, LAY, throwGrenade, NET, netJoin, netConnect, netLeave, openNet, buildSoldierMeshes, vmProject, camProject, MODELS, FX_FLASH, addWorldFlash, curAds, equipLoadout, openArmory, OPTICS, PLY_OPT: () => PLY.optics, gripHand, GRIP_THUMB, buildHandMesh, UNIF, botGrenade, endMatch, showEnd, simulate, updateBot, botSpawn, makeBot, fireBullet, die, GAME, ENTS, PLY, CAM, W, NAV, RANGE, rangeHud, chTexLoad, useMap, MAPS, FOR, FL, TERR, groundH, moveChar, IN, FX, VM, startMatch, beginPlay, damageEntity, poseSoldier, R, WEAPONS, CORPSES, GRENS, explode, ARROWS, LB_BODY, LBM, LBC, LBS, LBVM, LBH, LBT, lbK, lbTipAt, lbDZ, TK, tkLine, tkLen, tkLeave, lbLHand, lbRHook, handFrame, HAND_POSES, lbSlowmo, lbPop, lbWarp, IN, VM };
+window.__G.FPACE = FPACE; window.__G.paceCap = paceCap; window.__G.FPSM = FPSM;
 
 })();</script>
 <script>
