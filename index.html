@@ -343,6 +343,7 @@ body.touch #ammo .m{font-size:20px}body.touch #ammo .r{font-size:11px}
     <div class="sec"><h3>دخان الرصاصة</h3><div class="chips" id="smkS"></div></div>
     <div class="sec"><h3>بقاء الجثث</h3><div class="chips" id="corS"></div></div>
     <div class="sec"><h3>لقطة القوس البطيئة</h3><div class="chips" id="lbS"></div></div>
+    <div class="sec"><h3>ميلان القوس على الشاشة</h3><div class="chips" id="lbCantS"></div></div>
     <div class="sec"><h3>سقوط الخوذة <small style="font-weight:400;color:var(--dim)">(عند إصابة الرأس)</small></h3><div class="chips" id="hlmS"></div></div>
     <div class="sec"><h3>فيزياء اليد والأصابع <small style="font-weight:400;color:var(--dim)">(محرر القبضة: F8 أو من الاستراحة — تفقد السلاح: I)</small></h3><div class="chips" id="hfxS"></div></div>
     <div class="sec"><h3>فيزياء اليد والأصابع <small style="font-weight:400;color:var(--dim)">(محرر القبضة: F8 أو من الاستراحة — تفقد السلاح: I)</small></h3><div class="chips" id="hfxS"></div></div>
@@ -4899,6 +4900,7 @@ function hitSynth(kind) {
 function buildSounds(ctx) {
   const B = AU.buf;
   try { lbSounds(ctx); } catch (e) { console.warn('longbow sounds', e); }
+  bwsDecode(ctx);   // the bow's real recordings over the synthesized ones once they are decoded
   try { helmSounds(ctx); } catch (e) { console.warn('helmet sounds', e); }
   B.hitBody = [0, 1, 2].map(() => mkBuf(ctx, 0.2, hitSynth('body')));
   B.hitLimb = [0, 1, 2].map(() => mkBuf(ctx, 0.16, hitSynth('limb')));
@@ -5092,6 +5094,40 @@ function wgsDecode(ctx) {
   }
 }
 wgsInit();
+// The bow's real recordings (bow/bow_snd.json, MP3s in base64): a recurve and an English longbow recorded close up by
+// Ben Jaszczak & Brian Nelson ("Medieval sound effects - Weapon Textures", OpenGameArt, CC0: free to use, no credit
+// needed). Each take was cut out, the rumble under 90 Hz taken off, the start kept sharp and the end faded: 7 draws (the
+// fingers settling on the string, then the shaft hissing back over the rest), 14 looses (the string's slap and its short
+// thrum), 17 nocks, 19 arrows laid on the rest and 9 arrows going past. Decoded, they take the place of the synthesized
+// lb_draw / lb_loose / lb_nock / lb_lay / lb_by; BWS.gain sets each one's level against the rest of the mix.
+const BWS = { url: 'bow/bow_snd.json', map: { brs_draw: 'lb_draw', brs_loose: 'lb_loose', brs_nock: 'lb_nock', brs_lay: 'lb_lay', brs_by: 'lb_by' },
+  gain: { brs_draw: 2, brs_loose: 2.25, brs_nock: 1.5, brs_lay: 1.7, brs_by: 1.25 }, data: null, ctx: null, busy: false, done: false, syn: {} };
+async function bwsInit() {
+  try { const r = await fetch(BWS.url); if (!r.ok) throw new Error('HTTP ' + r.status); BWS.data = await r.json(); if (BWS.ctx) bwsDecode(BWS.ctx); }
+  catch (err) { console.warn('bow recordings unavailable:', err && err.message); }
+}
+function bwsDecode(ctx) {
+  BWS.ctx = ctx; if (!BWS.data || BWS.busy) return; BWS.busy = true;
+  const names = Object.keys(BWS.data), got = {}, rx = /^(.*)_(\d+)$/; let left = names.length;
+  const fin = () => {
+    if (--left > 0) return; const B = AU.buf;
+    for (const k in got) {
+      const v = got[k].filter(Boolean); if (!v.length) continue; const g = BWS.gain[k] ?? 1;
+      if (g !== 1) for (const b of v) for (let c = 0; c < b.numberOfChannels; c++) { const d = b.getChannelData(c); for (let i = 0; i < d.length; i++) d[i] *= g; }
+      B[k] = v; const to = BWS.map[k]; if (to) { if (!(to in BWS.syn)) BWS.syn[to] = B[to]; B[to] = v; }
+    }
+    BWS.done = true;
+  };
+  for (const n of names) {
+    let ab;
+    try { const s = atob(BWS.data[n]), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); ab = u.buffer; } catch (e) { fin(); continue; }
+    let once = false;
+    const ok = (b) => { if (once) return; once = true; b._off = leadTrim(b); const m = rx.exec(n); if (m) (got[m[1]] || (got[m[1]] = []))[+m[2]] = b; fin(); };
+    const bad = () => { if (once) return; once = true; fin(); };
+    try { const pr = ctx.decodeAudioData(ab, ok, bad); if (pr && pr.then) pr.then(ok, bad); } catch (e) { bad(); }
+  }
+}
+bwsInit();
 function lugerVoice(ctx) {
   lgsDecode(ctx);
   const B = AU.buf, arr = (x) => Array.isArray(x) ? x : x ? [x] : [];
@@ -12051,7 +12087,11 @@ function lbVisD(B, now) {
 const LBVM = {
   carry: { pos: [0.04, -0.245, -0.56], yaw: 0.1, pitch: -0.12, roll: 0.95 },
   A: [0.004, -0.078, 0.012], conv: 30, roll: -0.33, Aa: [0.002, -0.083, 0.014], rollA: -0.22,
-  kA: 0, equip: 1, base: null, dt: 0.016, hand: 1 };
+  kA: 0, equip: 1, base: null, dt: 0.016, hand: 1,
+  // cant: which way the bow leans on the screen. -1 (the person's choice): carried with its top limb over to the RIGHT and
+  // drawn canted a little to the LEFT, the shelf (the arrow is on the right of the riser) tipped up so the arrow lies
+  // into the window; 1: the old way, carried leaning left and drawn canted right. Menu: GAME.opts.bowCant
+  cant: -1, cantYaw: 1, cantX: 0 };
 function lbYPR(X, Y, Z) {
   const pitch = Math.asin(clamp(-Z[1], -1, 1)), yaw = Math.atan2(Z[0], Z[2]), [X0, Y0] = rotBasis(yaw, pitch, 0);
   return { yaw, pitch, roll: Math.atan2(-vdot(Y, X0), vdot(Y, Y0)) };
@@ -12073,25 +12113,27 @@ function lbVMPose(a, ws, now, dt) {
   if (B.on) V.kA = Math.max(V.kA, smooth(clamp(B.t / 0.34, 0, 1)));
   else V.kA = want > V.kA ? Math.min(want, V.kA + dt / 0.3) : Math.max(want, V.kA - dt / (td >= 0 && td < 0.5 ? 0.45 : 0.36));
   const k = smooth(V.kA), aa = smooth(clamp(a, 0, 1));
-  const drawn = lbDrawnPose(vlerp(V.A, V.Aa, aa), lerp(V.roll, V.rollA, aa));
-  const Q = lbMix(V.carry, drawn, k), pos = Q.pos.slice(); let { yaw, pitch, roll } = Q;
+  const c = V.cant = GAME.opts.bowCant === 'r' ? 1 : -1, C0 = V.carry;
+  const carry = c > 0 ? C0 : { pos: [C0.pos[0] + LBVM.cantX, C0.pos[1], C0.pos[2]], yaw: C0.yaw * V.cantYaw, pitch: C0.pitch, roll: -C0.roll };
+  const drawn = lbDrawnPose(vlerp(V.A, V.Aa, aa), c * lerp(V.roll, V.rollA, aa));
+  const Q = lbMix(carry, drawn, k), pos = Q.pos.slice(); let { yaw, pitch, roll } = Q;
   // on the way up the bow swings out to the left a little (it sweeps round, not straight through)
-  const sw = Math.sin(k * PI) * (B.on ? 1 : 0.6); pos[0] -= 0.05 * sw; pos[1] += 0.015 * sw; roll += 0.12 * sw;
+  const sw = Math.sin(k * PI) * (B.on ? 1 : 0.6); pos[0] -= 0.05 * sw; pos[1] += 0.015 * sw; roll += 0.12 * sw * c;
   // the loose: the bow hand opens, the bow springs forward and its top rolls over to the right, caught by the fingers
-  if (tr >= 0 && tr < 0.7) { const q = Math.sin(clamp(tr / 0.5, 0, 1) * PI) * Math.exp(-tr * 3.2) * B.relP; pos[2] -= 0.03 * q; pitch -= 0.2 * q; roll -= 0.3 * q; pos[0] += 0.012 * q; }
+  if (tr >= 0 && tr < 0.7) { const q = Math.sin(clamp(tr / 0.5, 0, 1) * PI) * Math.exp(-tr * 3.2) * B.relP; pos[2] -= 0.03 * q; pitch -= 0.2 * q; roll -= 0.3 * q * c; pos[0] += 0.012 * q; }
   // at full draw: a slow drift of breath; held long the arm starts to shake (steadied while aiming)
   if (B.on && B.p > 0.5) {
     const br = (1 - 0.75 * aa) * (B.steady > 0 && B.steady < LBC.steady ? 0.35 : 1), sh = lbShake(B);
     pos[0] += Math.sin(now * 1.3) * 0.0016 * br; pos[1] += Math.sin(now * 2.1 + 0.7) * 0.0012 * br;
-    if (sh > 0) { pos[0] += (Math.sin(now * 23) + 0.6 * Math.sin(now * 37 + 1)) * 0.0011 * sh; pos[1] += Math.sin(now * 29 + 2) * 0.0013 * sh; roll += Math.sin(now * 19) * 0.006 * sh; }
+    if (sh > 0) { pos[0] += (Math.sin(now * 23) + 0.6 * Math.sin(now * 37 + 1)) * 0.0011 * sh; pos[1] += Math.sin(now * 29 + 2) * 0.0013 * sh; roll += Math.sin(now * 19) * 0.006 * sh * c; }
   }
   // taking it up: it comes up from below on the left, still canted over, and settles into the carry
   let e = 1;
   if (ws.s === 'raise') e = clamp(ws.t / ws.d, 0, 1);
   else if (ws.s === 'switch' && ws.swapped) e = clamp((ws.t / ws.d - 0.45) / 0.55, 0, 1);
-  else if (ws.s === 'switch') { const d = smooth(clamp(ws.t / ws.d / 0.45, 0, 1)); pos[1] -= 0.36 * d; pos[0] -= 0.08 * d; pitch -= 0.5 * d; roll += 0.5 * d; }
+  else if (ws.s === 'switch') { const d = smooth(clamp(ws.t / ws.d / 0.45, 0, 1)); pos[1] -= 0.36 * d; pos[0] -= 0.08 * d; pitch -= 0.5 * d; roll += 0.5 * d * c; }
   V.equip = e;
-  if (e < 1) { const u = 1 - smooth(e); pos[1] -= 0.34 * u; pos[0] -= 0.12 * u; pitch -= 0.4 * u; roll += 0.45 * u; yaw += 0.2 * u; }
+  if (e < 1) { const u = 1 - smooth(e); pos[1] -= 0.34 * u; pos[0] -= 0.12 * u; pitch -= 0.4 * u; roll += 0.45 * u * c; yaw += 0.2 * u; }
   V.base = { pos, yaw, pitch, roll };
   return { pos, yaw, pitch, roll };
 }
@@ -14254,6 +14296,8 @@ function buildMenu() {
   chips($('corS'), [['2', 'ثانيتان'], ['4', '4 ثوانٍ'], ['8', '8 ثوانٍ']], 'corpseT');
   if (!GAME.opts.bowSlow) GAME.opts.bowSlow = 'on';
   chips($('lbS'), [['on', 'تشغيل'], ['off', 'إيقاف']], 'bowSlow');
+  if (GAME.opts.bowCant !== 'r') GAME.opts.bowCant = 'l';
+  chips($('lbCantS'), [['l', 'معكوس (جديد)'], ['r', 'الاتجاه الأول']], 'bowCant');
   if (!GAME.opts.helmDrop) GAME.opts.helmDrop = 'on';
   chips($('hlmS'), [['on', 'تشغيل'], ['off', 'إيقاف']], 'helmDrop');
   if (!GAME.opts.handFx) GAME.opts.handFx = 'full';
@@ -15168,7 +15212,7 @@ function simulate(sec, renderEvery = 0) {
   return (performance.now() - t0) / frames;
 }
 boot();
-window.__AU = AU; window.__AUX = { mkBuf, mkLoop, gunSynth, GUNSND, hitSynth }; window.__G = { gunshot, updateAmbience, AMBf: () => AMB, ECHO, GUNMIX, HX, HXP, HXW, HXE, HGRIP: () => HGRIP, hgSave, hxInspect, hxeOpen, hxeClose, hxTick, hxDyn, hxContacts, HELM, helmKnock, helmPrep,  gunIcon, hudUpdate, dynResTick, R, DYNR, raycast, LIGHTS, spawnBolt, QB, handPenDetail, handSelfPen, hcDist, hcSDF, handUpdate, m4unit, KPOSE, HANDS, handsInit, handFK, handSolve, handSolve1, handPenetration, karHandCols, renderScene, stepRender: (dt) => { simulate(dt); DYN.length = 0; renderScene(true, 0); }, renderAt: (p, yaw, pitch) => { DYN.length = 0; CAM.p = p; CAM.yaw = yaw; CAM.pitch = pitch; CAM.roll = 0; renderScene(false, 0, true); }, ANIM, VMS, CHR, KARM, KAR, THM, MP4G, UGS, ugsVMState, ugsReloadPlan, ugsKnobHand, karQ, kFrameAt, karDraw, karBoltM, karReloadPlan, karReloadEvents, karVMState, startReload, chNew, chPose, chJoints, chClipAt, chFingers, chArmTo, chPalette, clipAt, animJoints, hitMarker, playerShoot, VMR, handMesh, HAND_POSES, HANDMESH, m4trs, m4mul, m4xf, VM_SKIN, HITSEQ, LAY, throwGrenade, NET, netJoin, netConnect, netLeave, openNet, buildSoldierMeshes, vmProject, camProject, MODELS, FX_FLASH, addWorldFlash, curAds, equipLoadout, openArmory, OPTICS, PLY_OPT: () => PLY.optics, gripHand, GRIP_THUMB, buildHandMesh, UNIF, botGrenade, endMatch, showEnd, simulate, updateBot, botSpawn, makeBot, fireBullet, die, GAME, ENTS, PLY, CAM, W, NAV, RANGE, rangeHud, chTexLoad, useMap, MAPS, FOR, FL, TERR, groundH, moveChar, IN, FX, VM, startMatch, beginPlay, damageEntity, poseSoldier, R, WEAPONS, CORPSES, GRENS, explode, ARROWS, LB_BODY, LBM, LBC, LBS, LBVM, LBH, LBT, lbK, lbTipAt, lbDZ, TK, tkLine, tkLen, tkLeave, lbLHand, lbRHook, handFrame, HAND_POSES, lbSlowmo, lbPop, lbWarp, IN, VM };
+window.__AU = AU; window.__AUX = { mkBuf, mkLoop, gunSynth, GUNSND, hitSynth }; window.__G = { BWS, audioInit, gunshot, updateAmbience, AMBf: () => AMB, ECHO, GUNMIX, HX, HXP, HXW, HXE, HGRIP: () => HGRIP, hgSave, hxInspect, hxeOpen, hxeClose, hxTick, hxDyn, hxContacts, HELM, helmKnock, helmPrep,  gunIcon, hudUpdate, dynResTick, R, DYNR, raycast, LIGHTS, spawnBolt, QB, handPenDetail, handSelfPen, hcDist, hcSDF, handUpdate, m4unit, KPOSE, HANDS, handsInit, handFK, handSolve, handSolve1, handPenetration, karHandCols, renderScene, stepRender: (dt) => { simulate(dt); DYN.length = 0; renderScene(true, 0); }, renderAt: (p, yaw, pitch) => { DYN.length = 0; CAM.p = p; CAM.yaw = yaw; CAM.pitch = pitch; CAM.roll = 0; renderScene(false, 0, true); }, ANIM, VMS, CHR, KARM, KAR, THM, MP4G, UGS, ugsVMState, ugsReloadPlan, ugsKnobHand, karQ, kFrameAt, karDraw, karBoltM, karReloadPlan, karReloadEvents, karVMState, startReload, chNew, chPose, chJoints, chClipAt, chFingers, chArmTo, chPalette, clipAt, animJoints, hitMarker, playerShoot, VMR, handMesh, HAND_POSES, HANDMESH, m4trs, m4mul, m4xf, VM_SKIN, HITSEQ, LAY, throwGrenade, NET, netJoin, netConnect, netLeave, openNet, buildSoldierMeshes, vmProject, camProject, MODELS, FX_FLASH, addWorldFlash, curAds, equipLoadout, openArmory, OPTICS, PLY_OPT: () => PLY.optics, gripHand, GRIP_THUMB, buildHandMesh, UNIF, botGrenade, endMatch, showEnd, simulate, updateBot, botSpawn, makeBot, fireBullet, die, GAME, ENTS, PLY, CAM, W, NAV, RANGE, rangeHud, chTexLoad, useMap, MAPS, FOR, FL, TERR, groundH, moveChar, IN, FX, VM, startMatch, beginPlay, damageEntity, poseSoldier, R, WEAPONS, CORPSES, GRENS, explode, ARROWS, LB_BODY, LBM, LBC, LBS, LBVM, LBH, LBT, lbK, lbTipAt, lbDZ, TK, tkLine, tkLen, tkLeave, lbLHand, lbRHook, handFrame, HAND_POSES, lbSlowmo, lbPop, lbWarp, IN, VM };
 
 })();</script>
 <script>
