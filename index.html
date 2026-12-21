@@ -12679,9 +12679,10 @@ function lbSounds(ctx) {
 // The limbs bend the way such a limb does: the working part over its length, the curled ends stiffer, unrolling as
 // the string comes back; the string lies along the belly of each curl and leaves it where it must (it wraps less the
 // further it is drawn). The lower limb is the upper one turned over about the bow's middle (TK.my).
-// mir: the model turned over left to right, so the sight window, the shelf and the arrow are on the RIGHT of the riser
-// (as the person asked) while the left hand still holds the grip
-const TK = { ready: false, mir: true };
+// mir: the model turned over left to right (window, shelf and arrow on the RIGHT of the riser). Off since 2026-12-21: with
+// the bow carried leaning right the person wanted it turned back the other way, so the sight window and the shelf the
+// arrow rests on face the player and can be seen; the left hand still holds the grip
+const TK = { ready: false, mir: false };
 async function tkInit() {
   if (typeof DecompressionStream === 'undefined' || typeof createImageBitmap === 'undefined' || typeof fetch === 'undefined') return;
   try {
