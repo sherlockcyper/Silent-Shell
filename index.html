@@ -15234,16 +15234,17 @@ let last = performance.now(), fpsAcc = 0, fpsN = 0;
 // A frame rate that swings 80-50-70-40 stutters even when it is high on average: the screen refreshes at a fixed rate
 // (60/90/120/144 Hz) and a frame that misses a refresh is held for two, so motion goes fast-slow-fast. The pacer
 // measures the screen's refresh rate (the shortest rAF intervals, snapped to the usual rates) and draws only on a
-// steady whole fraction of it: 120 Hz -> 120, 60 or 40 fps; 90 Hz -> 90 or 45; 144 Hz -> 144, 72 or 48; 60 Hz -> 60.
-// 'auto' starts at the full rate and steps down to the next fraction when the device misses it (frame rate under
-// miss x target for two 2-second windows in a row). At 72 fps and below the auto resolution gets the first go at
-// holding the rate; the cap steps down only once the resolution is at its floor. Fixed caps: 60, 30, or none.
+// steady whole fraction of it, never under 55 fps in auto: 120 Hz -> 120 or 60; 144 Hz -> 144 or 72; 90 and 60 Hz ->
+// the full rate (no fraction of those stays smooth). 'auto' starts at the full rate and steps down to the next fraction
+// when the device misses it (frame rate under miss x target, or >8% of frames late, for two 2-second windows in a row).
+// The auto resolution keeps aiming at 60 fps as before (30 with the fixed 30 cap): a lower lock (45 or 40, the first
+// version) let it raise the resolution until the frames ran 20-40. Fixed caps: 60, 30, or none.
 const FPACE = { raw: new Float32Array(120), ri: 0, rn: 0, prev: 0, hz: 60, cands: [60], lvl: 0, next: 0, acc: 0, n: 0, slow: 0, miss: 0, skip: 1, miss0: 0.93 };
 const HZ_STD = [48, 50, 60, 72, 75, 90, 100, 120, 144, 165, 240];
 const CAP_ITEMS = [['auto', 'تلقائي'], ['60', '60'], ['30', '30'], ['max', 'بلا حد']];
 function paceCands() {
   const F = FPACE; F.cands = [];
-  for (let k = 1; k <= 4; k++) { const c = F.hz / k; if (c >= 40) F.cands.push(c); }   // auto never locks below 40 (30 is a manual choice)
+  for (let k = 1; k <= 4; k++) { const c = F.hz / k; if (c >= 55) F.cands.push(c); }   // auto never locks below 55 (30 is a manual choice)
   if (!F.cands.length) F.cands = [F.hz];
   F.lvl = Math.min(F.lvl, F.cands.length - 1);
 }
@@ -15266,9 +15267,7 @@ function paceCap() {
   return c < F.hz * 0.97 ? c : 0;
 }
 // the frame rate the auto resolution aims to hold
-function paceTarget() { const m = GAME.opts.fpsCap || 'auto'; return m === 'max' ? 60 : m === 'auto' ? FPACE.cands[FPACE.lvl] : Math.min(+m, FPACE.hz); }
-// auto: above 72 fps the cap settles first and the resolution waits; true while that is the case
-const paceSettling = () => (GAME.opts.fpsCap || 'auto') === 'auto' && FPACE.cands[FPACE.lvl] > 72 && FPACE.lvl < FPACE.cands.length - 1;
+function paceTarget() { return (GAME.opts.fpsCap === '30' && FPACE.hz > 31) ? 30 : 60; }
 function paceAuto(ms) {
   const F = FPACE;
   if ((GAME.opts.fpsCap || 'auto') !== 'auto' || GAME.state !== 'play' || !(ms > 0) || ms > 500) { F.acc = F.n = F.slow = 0; return; }
@@ -15279,8 +15278,7 @@ function paceAuto(ms) {
   if (F.skip > 0) { F.skip--; return; }   // the window right after a change
   const bad = fps < T * F.miss0 || jank > 0.08;
   F.miss = bad ? F.miss + 1 : 0;
-  const resFloor = GAME.opts.autoRes === 'off' || (R.dyn || 1) <= DYN_MIN + 0.001;
-  if (F.miss >= 2 && F.lvl < F.cands.length - 1 && (T > 72 || resFloor)) { F.lvl++; F.miss = 0; F.skip = 1; F.next = 0; }
+  if (F.miss >= 2 && F.lvl < F.cands.length - 1) { F.lvl++; F.miss = 0; F.skip = 1; F.next = 0; }
 }
 // ===== frame counter: 'full' = FPS + frame time + 1% low + frame-time graph, 'min' = FPS only =====
 const FPSM = { buf: new Float32Array(240), i: 0, n: 0, acc: 0, frames: 0, upd: 0, el: null, ctx: null, mode: 'off' };
@@ -15323,7 +15321,7 @@ function setDyn(v) {
 }
 function dynResTick(ms, t) {
   if (GAME.opts.autoRes === 'off') { if (R.dyn !== 1) setDyn(1); return; }
-  if (GAME.state !== 'play' || !(ms > 0) || ms > 500 || paceSettling()) { DYNR.acc = DYNR.n = DYNR.slow = 0; return; }
+  if (GAME.state !== 'play' || !(ms > 0) || ms > 500) { DYNR.acc = DYNR.n = DYNR.slow = 0; return; }
   const T = paceTarget();   // 60 unless the pacer holds another rate (thresholds below were 54 / 50 / 57 at 60)
   DYNR.acc += ms; DYNR.n++; if (ms > 1680 / T) DYNR.slow++;
   if (DYNR.acc < 1000) return;
