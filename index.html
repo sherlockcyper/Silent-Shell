@@ -11068,6 +11068,11 @@ const AIM_ASSIST = {
   med: { slowHip: 0.25, slowAds: 0.32, stick: 0.45, stickAds: 0.6, pull: 1.6, snap: 0.6, snapDeg: 7 },
 };
 const aaEnemy = (o) => o !== PLY.ent && o.alive && (GAME.mode !== 'pvp' || o.team !== PLY.ent.team);
+function aaPoint(o, dt) {
+  const t = chestOf(o);
+  if (!o.aaP || vdist2(o.aaP, t) > 4) o.aaP = t.slice(); else { const k = 1 - Math.exp(-18 * dt); for (let i = 0; i < 3; i++) o.aaP[i] += (t[i] - o.aaP[i]) * k; }
+  return o.aaP;
+}
 function aimAssistPre(dt) {
   const L = AIM_ASSIST[GAME.opts.aimAssist ?? 'light'], A = PLY.aa || (PLY.aa = { prev: null, snap: null, ads0: false });
   const out = { slow: 1, L, tgt: null };
@@ -11076,7 +11081,9 @@ function aimAssistPre(dt) {
   let best = null;
   for (const o of ENTS) {
     if (!aaEnemy(o)) continue;
-    const c = o.J && o.J.chest ? o.J.chest : chestOf(o), d = vsub(c, eye), dist = vlen(d);
+    // aim at a steady point that moves only with his body (and smoothed again for online players' 20 Hz updates):
+    // his animated chest bone bobs every stride and breath, and a view that follows it shakes
+    const c = aaPoint(o, dt), d = vsub(c, eye), dist = vlen(d);
     if (dist > range || dist < 0.8) continue;
     const yaw = Math.atan2(-d[0], -d[2]), pitch = Math.atan2(d[1], Math.hypot(d[0], d[2]));
     const dy = angWrap(yaw - PLY.yaw), dp = pitch - PLY.pitch, err = Math.hypot(dy * Math.cos(PLY.pitch), dp);
@@ -11097,7 +11104,10 @@ function aimAssistPre(dt) {
 function aimAssistPost(dt, aa, looked) {
   const L = aa.L, A = PLY.aa, T = aa.tgt;
   if (!L || !A) return;
-  const ads = smooth(PLY.ads), b = PLY.ent.body, moving = Math.hypot(b.v[0], b.v[2]) > 0.5, active = looked || moving;
+  // "active" is held 0.2 s after the last look input: slow turns send input on some frames and not others, and the
+  // assist switching on and off frame by frame made the sights twitch
+  if (looked) A.lookAt = GAME.now;
+  const ads = smooth(PLY.ads), b = PLY.ent.body, moving = Math.hypot(b.v[0], b.v[2]) > 0.5, active = moving || GAME.now - (A.lookAt ?? -9) < 0.2;
   // snap on pressing aim
   const adsNow = !!IN.adsHeld;
   if (adsNow && !A.ads0 && T && T.err < L.snapDeg * PI / 180) A.snap = { o: T.o, t: 0 };
@@ -11112,7 +11122,7 @@ function aimAssistPost(dt, aa, looked) {
     // stick: follow part of his motion across the view since last frame (his strafing, or the player's own)
     if (A.prev && A.prev.o === T.o && active) {
       const k = lerp(L.stick, L.stickAds, ads) * smooth(Math.min(1, w * 1.5));
-      PLY.yaw += clamp(angWrap(T.yaw - A.prev.yaw), -0.05, 0.05) * k; PLY.pitch += clamp(T.pitch - A.prev.pitch, -0.05, 0.05) * k;
+      PLY.yaw += clamp(angWrap(T.yaw - A.prev.yaw), -0.02, 0.02) * k; PLY.pitch += clamp(T.pitch - A.prev.pitch, -0.02, 0.02) * k;
     }
     // pull: gentle, aimed only, and only while the player is doing something
     if (active && ads > 0.5) {
@@ -11154,8 +11164,11 @@ function slideMoveEnd(b, standUp) {
 // touch panel sampling at 120 Hz on a 60 Hz phone), so some frames get two events and some none and the turn
 // stutters. The input goes through a very short queue (tau seconds) that hands most of it to this frame and the rest
 // to the next one or two: the turn is spread evenly over the frames and none of it is lost (the full swipe always
-// arrives). 6 ms for a mouse is below what a hand can feel; 14 ms for a thumb.
-const LOOK = { aaRate: 10, tauMouse: 0.006, tauTouch: 0.014 };
+// arrives). The queue adapts to the hand's speed (as the One-Euro filter): a slow, careful turn (the sights creeping
+// onto a head) gets the long time (slow*), which irons out the 0-1-0-2 pixel steps a slow finger or mouse sends and made
+// slow aimed turns stutter; a fast turn gets the short one (fast*), so flicks stay instant. Speeds are hip-equivalent
+// rad/s of input (r0 = slow, r1 = fast), so aiming down sights does not change which is which.
+const LOOK = { aaRate: 10, slowMouse: 0.04, fastMouse: 0.005, slowTouch: 0.06, fastTouch: 0.012, r0: 0.15, r1: 2.5, rRate: 14 };
 const lookAdsK = () => { const a = smooth(PLY.ads); return a <= 0 ? 1 : lerp(1, curAds().fov * (GAME.opts.adsSens ?? 1), a); };
 function updatePlayer(dt, now) {
   const e = PLY.ent, b = e.body, w = wCur();
@@ -11163,10 +11176,14 @@ function updatePlayer(dt, now) {
   const aa = aimAssistPre(dt);
   PLY.aaSlow = damp(PLY.aaSlow ?? 1, aa.slow, LOOK.aaRate, dt);
   const sensK = IN.sens * lookAdsK() * Math.min(1, PLY.aaSlow);
-  const Q = PLY.lookQ || (PLY.lookQ = [0, 0]), tau = IS_TOUCH ? LOOK.tauTouch : LOOK.tauMouse, lf = tau > 0 ? 1 - Math.exp(-dt / tau) : 1;
+  const rawR = Math.hypot(IN.mx, IN.my) * IN.sens / Math.max(dt, 1e-3);
+  PLY.lookR = damp(PLY.lookR || 0, rawR, LOOK.rRate, dt);
+  const fastK = smooth(clamp((PLY.lookR - LOOK.r0) / (LOOK.r1 - LOOK.r0), 0, 1));
+  const tau = IS_TOUCH ? lerp(LOOK.slowTouch, LOOK.fastTouch, fastK) : lerp(LOOK.slowMouse, LOOK.fastMouse, fastK);
+  const Q = PLY.lookQ || (PLY.lookQ = [0, 0]), lf = tau > 0 ? 1 - Math.exp(-dt / tau) : 1;
   Q[0] += IN.mx * sensK; Q[1] += IN.my * sensK;
   let lx = Q[0] * lf, ly = Q[1] * lf; Q[0] -= lx; Q[1] -= ly;
-  if (Math.abs(Q[0]) + Math.abs(Q[1]) < 1e-5) { lx += Q[0]; ly += Q[1]; Q[0] = Q[1] = 0; }
+  if (Math.abs(Q[0]) + Math.abs(Q[1]) < 2e-6) { lx += Q[0]; ly += Q[1]; Q[0] = Q[1] = 0; }
   const looked = Math.hypot(lx, ly) > 1e-5;
   PLY.yaw -= lx; PLY.pitch -= ly;
   aimAssistPost(dt, aa, looked);
@@ -11314,8 +11331,12 @@ function updatePlayer(dt, now) {
   // when standing still, settle the gait to a neutral (mid-stride) pose
   if (gaitSp < 0.3) PLY.gait = damp(PLY.gait, Math.round(PLY.gait / PI) * PI, 3, dt);
   // inertia: smoothed acceleration in view space
-  const ax = (b.v[0] - PLY.pv[0]) / Math.max(dt, 1e-3), az = (b.v[2] - PLY.pv[2]) / Math.max(dt, 1e-3); PLY.pv = [b.v[0], b.v[1], b.v[2]];
-  PLY.acc = [damp(PLY.acc[0], clamp(ax * rt[0] + az * rt[2], -40, 40), 7, dt), damp(PLY.acc[1], clamp(ax * fwd[0] + az * fwd[2], -40, 40), 7, dt)];
+  // measured in the view's own frame: speeding up, braking and side-stepping sway the weapon and the head, but a steady
+  // turn on the run does not (in world space the velocity swinging round with the view read as a sideways shove, and
+  // tilted the horizon for as long as the turn lasted)
+  const vR = b.v[0] * rt[0] + b.v[2] * rt[2], vF = b.v[0] * fwd[0] + b.v[2] * fwd[2], pvv = PLY.pvv || [vR, vF];
+  const ax = (vR - pvv[0]) / Math.max(dt, 1e-3), az = (vF - pvv[1]) / Math.max(dt, 1e-3); PLY.pvv = [vR, vF]; PLY.pv = [b.v[0], b.v[1], b.v[2]];
+  PLY.acc = [damp(PLY.acc[0], clamp(ax, -40, 40), 7, dt), damp(PLY.acc[1], clamp(az, -40, 40), 7, dt)];
   // ---- camera ----
   const eyeT = b.h - 0.12;
   PLY.eye = damp(PLY.eye, eyeT, 12, dt);
@@ -11329,7 +11350,8 @@ function updatePlayer(dt, now) {
   const gph = PLY.gait, sc = Math.pow(Math.abs(Math.cos(gph)), 0.7), sprK = PLY.spr;
   const bobY = (sc - 0.6) * (0.026 + sprK * 0.022) * PLY.bobAmp * adsK + PLY.head * 0.05 * adsK;
   const bobX = Math.sin(gph) * (0.018 + sprK * 0.012) * PLY.bobAmp * adsK;
-  const lv = (b.v[0] * rt[0] + b.v[2] * rt[2]);
+  // strafe lean from the side-step the player asks for (the stick / A-D), not from the velocity lagging a turn
+  const lv = PLY.mantle || PLY.slideT > 0 ? 0 : mx * speed;
   PLY.strafeRoll = damp(PLY.strafeRoll, -lv * 0.0045 + (PLY.slideK || 0) * 0.08, 8, dt);
   CAM.shake = Math.max(0, CAM.shake - dt * 1.8);
   const sh = CAM.shake * CAM.shake;
