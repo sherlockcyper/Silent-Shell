@@ -345,6 +345,7 @@ body.touch #ammo .m{font-size:20px}body.touch #ammo .r{font-size:11px}
     <div class="sec"><h3>لقطة القوس البطيئة</h3><div class="chips" id="lbS"></div></div>
     <div class="sec"><h3>سقوط الخوذة <small style="font-weight:400;color:var(--dim)">(عند إصابة الرأس)</small></h3><div class="chips" id="hlmS"></div></div>
     <div class="sec"><h3>فيزياء اليد والأصابع <small style="font-weight:400;color:var(--dim)">(محرر القبضة: F8 أو من الاستراحة — تفقد السلاح: I)</small></h3><div class="chips" id="hfxS"></div></div>
+    <div class="sec"><h3>فيزياء اليد والأصابع <small style="font-weight:400;color:var(--dim)">(محرر القبضة: F8 أو من الاستراحة — تفقد السلاح: I)</small></h3><div class="chips" id="hfxS"></div></div>
     <div class="sec"><h3>عداد الفريمات <small style="font-weight:400;color:var(--dim)">(F3 أثناء اللعب)</small></h3><div class="chips" id="fpsS"></div></div>
     <div class="sec"><h3>الدقة التلقائية <small style="font-weight:400;color:var(--dim)">(تخفّض الدقة قليلاً عند الضغط لتبقى الحركة سلسة)</small></h3><div class="chips" id="arS"></div></div>
     <div class="sec" id="laySec"><h3>أزرار اللمس</h3><button class="chip" id="mLay">تخصيص الأزرار <small>المكان · الحجم · الإخفاء</small></button></div>
@@ -387,7 +388,7 @@ body.touch #ammo .m{font-size:20px}body.touch #ammo .r{font-size:11px}
   <div class="sec"><h3>عداد الفريمات <small style="font-weight:400;color:var(--dim)">(F3)</small></h3><div class="chips" id="fpsS2"></div></div>
   <div class="sec"><h3>مستوى الصوت</h3><div class="rng"><input id="vol" type="range" min="0" max="1" step="0.05" value="0.9"><span class="num" id="volV">90</span></div></div>
   <div class="sec"><h3>صوت إطلاق النار</h3><div class="rng"><input id="gvol" type="range" min="0.4" max="1.6" step="0.05" value="1"><span class="num" id="gvolV">100</span></div></div>
-  <button class="btn pri" id="resume">متابعة القتال</button><button class="btn" id="pArm">تغيير السلاح والمنظار</button><button class="btn" id="pHand">✋ محرر قبضة اليد</button><button class="btn" id="pLay">تخصيص أزرار اللمس</button><button class="btn" id="restart">إعادة المباراة</button><button class="btn" id="toMenu">القائمة الرئيسية</button></div></div>
+  <button class="btn pri" id="resume">متابعة القتال</button><button class="btn" id="pArm">تغيير السلاح والمنظار</button><button class="btn" id="pHand">✋ محرر قبضة اليد</button><button class="btn" id="pHand">✋ محرر قبضة اليد</button><button class="btn" id="pLay">تخصيص أزرار اللمس</button><button class="btn" id="restart">إعادة المباراة</button><button class="btn" id="toMenu">القائمة الرئيسية</button></div></div>
 <!-- armory: change weapon & optic mid-match -->
 <div id="arm" class="scr modal"><div class="card wide"><h2>تغيير السلاح</h2>
   <div class="sec"><h3>السلاح الأساسي</h3><div class="guns" id="armGuns"></div></div>
@@ -10473,6 +10474,37 @@ function hxeTick(dt) {
     pe.textContent = mm > 1.5 ? `تداخل مع السلاح: ${mm.toFixed(1)} مم — الحلّال يدفع الأصابع للخارج` : 'الأصابع على سطح السلاح بلا تداخل ✓'; pe.className = 'pen' + (mm > 1.5 ? ' bad' : '');
   }
 }
+// ---- 5) the whole arm takes part: while a hand works away from its grip (reload, bolt, grenade, inspecting), the
+// shoulder and collar bone reach after it, the elbow swings to keep the wrist near straight (the forearm lies along the
+// hand's own line), the forearm takes more of the hand's roll, and the elbow follows with a little lag (it has weight)
+const HXA = { follow: 0.45, maxS: 0.1, elbow: 0.9, lag: 11, tw: [0.6, 0.86], down: -0.45 };
+function hxArm(k, S, W, Hm, pole, ws, dt, FA, UA) {
+  const A = (HX.arm || (HX.arm = {}))[k] || (HX.arm[k] = { w: 0, wr0: W.slice(), pv: null, sh: null });
+  const busy = HX.on && !HXE.on && (ws.s === 'reload' || ws.s === 'bolt' || ws.s === 'grenade' || ws.s === 'nock' || !!HX.ins);
+  const h = dt || 1 / 60;
+  A.w = damp(A.w, busy ? 1 : 0, busy ? 9 : 4, h);
+  if (A.w < 0.03) A.wr0 = vlerp(A.wr0, W, 1 - Math.exp(-h * 4));   // the rest grip, tracked while the hand is home
+  if (A.w < 0.002) { A.pv = null; A.sh = null; return [S, pole]; }
+  UA = UA || 0.35; FA = FA || 0.31;
+  // how close an arm comes to the eye (the camera is at the origin): a pose may never bring it nearer than the plain one
+  const near = (Sx, P) => { const e = ik2(Sx, W, UA, FA, P).elbow; let m = 9; for (const t of [0.3, 0.6]) { m = Math.min(m, vlen(vlerp(e, W, t)), vlen(vlerp(Sx, e, 0.5 + t * 0.5))); } return m; };
+  const base = near(S, pole);
+  let d = vsub(W, A.wr0); const L = vlen(d), mx = HXA.maxS / HXA.follow; if (L > mx) d = vscale(d, mx / L);
+  d = [d[0], Math.min(d[1], 0.025 / HXA.follow), Math.max(d[2], -0.03 / HXA.follow)];   // the shoulder may not rise into the view or push forward much
+  const Y = vnorm([Hm[4], Hm[5], Hm[6]]), eI = vadd(W, vscale(Y, FA));
+  let S2 = S, pd = vnorm(pole);
+  for (const f of [1, 0.65, 0.35, 0.12]) {
+    const Sc = vadd(S, vscale(d, HXA.follow * A.w * f)), mid = vlerp(Sc, W, 0.5);
+    let p = vnorm(vlerp(vnorm(pole), vnorm(vsub(eI, mid)), HXA.elbow * A.w * f));
+    if (p[1] > HXA.down) { const hz = Math.hypot(p[0], p[2]) || 1, r = Math.sqrt(1 - HXA.down * HXA.down) / hz; p = [p[0] * r, HXA.down, p[2] * r]; }   // the elbow stays low
+    if (near(Sc, p) >= base - 0.006) { S2 = Sc; pd = p; break; }
+  }
+  // weight: the shoulder and the elbow follow with a short lag
+  A.sh = A.sh ? vlerp(A.sh, S2, 1 - Math.exp(-h * HXA.lag * 1.3)) : S2;
+  A.pv = A.pv ? vnorm(vlerp(A.pv, pd, 1 - Math.exp(-h * HXA.lag))) : pd;
+  return [A.sh, A.pv];
+}
+const hxTw = (k) => { const A = HX.arm && HX.arm[k]; return lerp(HXA.tw[0], HXA.tw[1], A ? A.w : 0); };
 // touch: a tap on the weapon icon (bottom right) inspects the weapon
 window.addEventListener('touchstart', (e) => {
   if (GAME.state !== 'play' || HXE.on) return; const ic = document.getElementById('aIc'); if (!ic) return; const r = ic.getBoundingClientRect();
@@ -12878,6 +12910,9 @@ function updateViewmodel(dt, now) {
   // inspecting the weapon (11i_handpro), and the grip editor's turntable
   VM.dtLast = dt;
   { const io = hxInspectPose(dt, ws); if (io) { pos = vadd(pos, [io[0], io[1], io[2]]); yaw += io[3]; pitch += io[4]; roll += io[5]; } }
+  // inspecting the weapon (11i_handpro), and the grip editor's turntable
+  VM.dtLast = dt;
+  { const io = hxInspectPose(dt, ws); if (io) { pos = vadd(pos, [io[0], io[1], io[2]]); yaw += io[3]; pitch += io[4]; roll += io[5]; } }
   // weapon local matrix (camera space)
   const [X, Y, Z] = rotBasis(yaw, pitch, roll);
   let local = m4basis(X, Y, Z, pos); if (HXE.on) local = hxeView(local, mdl.hands);
@@ -12945,6 +12980,12 @@ function updateViewmodel(dt, now) {
       const restR = !(rhT > 0.01) && ws.s !== 'bolt' && !(KS && ws.s === 'reload'), restL = !(lhT > 0.01) && ws.s !== 'reload' && ws.s !== 'grenade';
       [hR, pR] = hxGripApply(mdl, HF, 'R', hR, pR, restR, KS); [hL, pL] = hxGripApply(mdl, HF, 'L', hL, pL, restL, KS);
     }
+    // ---- living hands (11i_handpro): motion layers for this frame, the editor's grip overrides ----
+    hxTick(dt, { mdl, ws, a, sIn, KS, lhT, rhT });
+    if (CHR.ready && !VM.oldArms) {
+      const restR = !(rhT > 0.01) && ws.s !== 'bolt' && !(KS && ws.s === 'reload'), restL = !(lhT > 0.01) && ws.s !== 'reload' && ws.s !== 'grenade';
+      [hR, pR] = hxGripApply(mdl, HF, 'R', hR, pR, restR, KS); [hL, pL] = hxGripApply(mdl, HF, 'L', hL, pL, restL, KS);
+    }
     // ---- hand solver: every finger stops on the metal it reaches (weapons that list their colliders) ----
     if (CHR.ready && !VM.oldArms && mdl.handCols && !VM.noHandSolve && handsInit()) {
       const cols = mdl.handCols(KS || { gen: { magOff, magVis, cu: VM.cycU } }), inv = m4invRigid(local);
@@ -12961,13 +13002,15 @@ function updateViewmodel(dt, now) {
     const rS = [0.22, -0.36, 0.15], lS = [-0.18, -0.36, -0.03], UA = 0.35, FA = 0.31;
     const wR = [hR[12], hR[13], hR[14]], wL = [hL[12], hL[13], hL[14]];
     const aR = mdl.vmArmR, aL = mdl.vmArmL, rS_ = aR ? vlerp(aR.S, rS, a) : rS, lS_ = aL ? vlerp(aL.S, lS, a) : lS;
-  const R1 = ik2(rS_, wR, UA, FA, aR ? vlerp(aR.pole, [0.45, -1, 0.7], a) : vlerp([0.8, -1, 0.35], [0.45, -1, 0.7], a)), L1 = ik2(lS_, wL, UA, FA, aL ? vlerp(aL.pole, [-0.9, -1, 0.25], a) : [-0.9, -1, 0.25]);
+  const [rSx, poR] = hxArm('R', rS_, wR, hR, aR ? vlerp(aR.pole, [0.45, -1, 0.7], a) : vlerp([0.8, -1, 0.35], [0.45, -1, 0.7], a), ws, dt, FA, UA);
+  const [lSx, poL] = hxArm('L', lS_, wL, hL, aL ? vlerp(aL.pole, [-0.9, -1, 0.25], a) : [-0.9, -1, 0.25], ws, dt, FA, UA);
+  const R1 = ik2(rSx, wR, UA, FA, poR), L1 = ik2(lSx, wL, UA, FA, poL);
     const arm = (S, E, Wr, hm, pose, side) => {
       if (VM.dbgNoArms === side || VM.dbgNoArms === 'both') return;
       const s = toW(S), el = toW(E), wr = toW(Wr), hd = HF[side];
       if (CHR.ready && !VM.oldArms) {   // the Mixamo soldier's own forearms and hands, fingers on this weapon's solved grip
         const ch = VM.ch || (VM.ch = chNew()), pz = typeof pose === 'object' ? pose : hd && hd.solved && pose === hd.pose ? hd.solved : (HAND_POSES[pose] || HAND_POSES.hold);
-        chArmFP(ch, side, s, el, wr, m4mul(CAM.world, hm), pz, VM.chSc ?? 1.1);
+        chArmFP(ch, side, s, el, wr, m4mul(CAM.world, hm), pz, VM.chSc ?? 1.1, hxTw(side));
         const pk = 'pal' + side, pal = chPalette(ch, CHR.side[side].follow, ch[pk] || (ch[pk] = new Float32Array(CHR.nsk * 12)));
         DYN.push({ ch: true, vm: true, mesh: CHR.mesh, range: CHR.mesh.ranges['arm' + side], pal, emis: 0.08 + (1 - (VM.sunK ?? 1)) * 0.22 });
         return;
@@ -12979,7 +13022,7 @@ function updateViewmodel(dt, now) {
       DYN.push({ mesh: hd && hd.vm && pose === hd.pose ? hd.vm : handMesh(pose, side, 'vm'), m: m4mul(CAM.world, hm), vm: true, emis: 0.05 + (1 - (VM.sunK ?? 1)) * 0.2 });
     };
     VM._hR = hR; VM._R1 = R1;
-    arm(rS_, R1.elbow, R1.hand, hR, pR, 'R'); VM.armR = [R1.elbow, R1.hand]; arm(lS_, L1.elbow, L1.hand, hL, pL, 'L'); VM.armL = [L1.elbow, L1.hand];
+    arm(rSx, R1.elbow, R1.hand, hR, pR, 'R'); VM.armR = [R1.elbow, R1.hand]; arm(lSx, L1.elbow, L1.hand, hL, pL, 'L'); VM.armL = [L1.elbow, L1.hand];
   }
   if (VM.dbgExtra) VM.dbgExtra(DYN);   // test hook: extra view-model meshes
   // muzzle flash quads (world space, drawn in VM pass)
@@ -14215,6 +14258,8 @@ function buildMenu() {
   chips($('hlmS'), [['on', 'تشغيل'], ['off', 'إيقاف']], 'helmDrop');
   if (!GAME.opts.handFx) GAME.opts.handFx = 'full';
   chips($('hfxS'), [['full', 'كاملة'], ['lite', 'خفيفة'], ['off', 'إيقاف']], 'handFx');
+  if (!GAME.opts.handFx) GAME.opts.handFx = 'full';
+  chips($('hfxS'), [['full', 'كاملة'], ['lite', 'خفيفة'], ['off', 'إيقاف']], 'handFx');
   if (!GAME.opts.autoRes) GAME.opts.autoRes = 'on';
   chips($('arS'), [['on', 'تشغيل'], ['off', 'إيقاف']], 'autoRes');
   chips($('aaS'), [['off', 'إيقاف'], ['light', 'خفيفة'], ['med', 'متوسطة']], 'aimAssist');
@@ -14565,6 +14610,7 @@ function initInput() {
   $('resume').onclick = () => resumePlay();
   $('pArm').onclick = () => openArmory();
   $('pHand').onclick = () => hxeOpen();
+  $('pHand').onclick = () => hxeOpen();
   $('pLay').onclick = () => openLayout('pause'); $('mLay').onclick = () => openLayout('menu');
   if (!IS_TOUCH) { $('pLay').style.display = 'none'; $('laySec').style.display = 'none'; }
   $('armGo').onclick = () => { equipLoadout(ARM.w, ARM.o, ARM.p); resumePlay(); };
@@ -14686,7 +14732,7 @@ function beginPlay(fresh) {
   if (IS_TOUCH) { $('touch').classList.add('on'); reqFS(); } else lockPointer();
   IN.fire = false; IN.adsHeld = false; IN.lx = IN.ly = 0; $('bAds') && $('bAds').classList.remove('act');
 }
-function pausePlay() { if (GAME.state !== 'play') return; GAME.state = 'pause'; $('pHand').style.display = NET.active ? 'none' : ''; fpsChips($('fpsS2')); $('restart').style.display = NET.active ? 'none' : ''; $('pauseNote').style.display = NET.active ? '' : 'none'; IN.fire = false; IN.keys = {}; IN.sprint = false; showScr('pause'); $('sens2').value = GAME.opts.sens; $('sens2V').textContent = (+GAME.opts.sens).toFixed(1); $('vol').value = GAME.opts.vol; $('volV').textContent = Math.round(GAME.opts.vol * 100); $('gvol').value = GAME.opts.gunVol || 1; $('gvolV').textContent = Math.round((GAME.opts.gunVol || 1) * 100); if (document.pointerLockElement) document.exitPointerLock(); }
+function pausePlay() { if (GAME.state !== 'play') return; GAME.state = 'pause'; $('pHand').style.display = NET.active ? 'none' : ''; $('pHand').style.display = NET.active ? 'none' : ''; fpsChips($('fpsS2')); $('restart').style.display = NET.active ? 'none' : ''; $('pauseNote').style.display = NET.active ? '' : 'none'; IN.fire = false; IN.keys = {}; IN.sprint = false; showScr('pause'); $('sens2').value = GAME.opts.sens; $('sens2V').textContent = (+GAME.opts.sens).toFixed(1); $('vol').value = GAME.opts.vol; $('volV').textContent = Math.round(GAME.opts.vol * 100); $('gvol').value = GAME.opts.gunVol || 1; $('gvolV').textContent = Math.round((GAME.opts.gunVol || 1) * 100); if (document.pointerLockElement) document.exitPointerLock(); }
 function resumePlay() { GAME.state = 'play'; showScr(null); if (IS_TOUCH) reqFS(); else lockPointer(); }
 function toMenu() { if (NET.active) netLeave(); GAME.state = 'menu'; setupMenuScene(); CORPSES.length = 0; HELM.list.length = 0; GRENS.length = 0; $('hud').classList.remove('on'); $('touch').classList.remove('on'); document.body.classList.remove('playing'); showScr('menu'); setMuffle(20000, 0.2); }
 
