@@ -11263,6 +11263,9 @@ function updatePlayer(dt, now) {
     CAM.yaw += Math.sin(now * 0.9) * 0.006 * k; CAM.pitch += Math.sin(now * 1.7) * 0.005 * k;
   } else { PLY.breath = clamp(PLY.breath + dt / 3, 0, 1); PLY.holdBreath = false; }
   e.lowReady = PLY.carry * 0.9;
+  // the view's axes for this frame, before any shot: a round fired now leaves from this frame's eye along this frame's
+  // line of sight (the frame drawn with the shot), not along the last frame's while the eye has already moved on
+  { const [X, Y, Z] = rotBasis(CAM.yaw, CAM.pitch, CAM.roll); CAM.fwd = [-Z[0], -Z[1], -Z[2]]; CAM.right = X; CAM.up = Y; }
   // ---- weapon logic ----
   updateWeapon(dt, now, sprinting);
 }
@@ -11311,7 +11314,7 @@ function updateWeapon(dt, now, sprinting) {
       const need = w.mag - A.mag, take = PLY.cur === 'garand' ? Math.min(w.mag, A.res + A.mag) : Math.min(need, A.res);
       if (PLY.cur === 'garand') { A.res = Math.max(0, A.res + A.mag - take); A.mag = take; } else { A.mag += take; A.res -= take; }
     }
-    if (ws.s === 'switch') { /* raise handled by setting state */ }
+    if (ws.s === 'switch') PLY.boltReady = true;   // a bolt cycle cut short by a weapon change is finished while the rifle is away
     if (ws.s === 'bolt') PLY.boltReady = true;
     ws.s = 'idle'; ws.t = 0;
   }
@@ -11391,17 +11394,24 @@ function startReload(fromShot) {
   NOISES.push({ p: PLY.ent.body.p.slice(), r: 8, t: 0, ent: PLY.ent });
 }
 const HIP_STEADY = { spread: 0.8, move: 0.85, bloom: 0.75, kick: 0.85 };   // multipliers at the hip (1 = as before)
+const MOVE_ADS = 2;   // how fast the moving-spread fades as the sights come up ((1 - ads)^k: half aimed = a quarter)
 function curSpread() {
   const w = wCur(), b = PLY.ent.body, hs = Math.hypot(b.v[0], b.v[2]);
   // hip fire is steadied a little (HIP_STEADY): a tighter cone, less spread from moving and from sustained fire
   const hip = 1 - PLY.ads;
-  let s = lerp(w.spread[0] * HIP_STEADY.spread, w.spread[1], PLY.ads);
-  // a slide glides without footfalls: firing from it is steadier than firing on the run
-  s += (PLY.slideT > 0 ? hs * 0.45 : hs) / 6 * (w.fire === 'bolt' ? 3.5 : 1.6) * (1 - PLY.ads * 0.6) * lerp(1, HIP_STEADY.move, hip);
-  if (!b.onGround) s += 4;
+  // the cone closes with the sights as they are seen to come up (eased), so a shot taken the moment they line up is a
+  // sighted shot, not a half-hip one
+  let s = lerp(w.spread[0] * HIP_STEADY.spread, w.spread[1], smooth(PLY.ads));
+  // a slide glides without footfalls: firing from it is steadier than firing on the run.
+  // Moving costs accuracy only from the hip: aimed down the sights the round goes where the sights are (the walk is
+  // already in the sight picture: bob, sway, the step jolts), so walking while aimed no longer throws shots off a
+  // target that is on the reticle. The cost fades out with the aim (MOVE_ADS), gone once fully aimed.
+  s += (PLY.slideT > 0 ? hs * 0.45 : hs) / 6 * (w.fire === 'bolt' ? 3.5 : 1.6) * (1 - PLY.ads * 0.6) * lerp(1, HIP_STEADY.move, hip) * Math.pow(hip, MOVE_ADS);
+  if (!b.onGround) s += 4 * lerp(1, 0.35, PLY.ads);
   if (PLY.crouch && b.onGround) s *= 0.75;
   s += PLY.bloom * lerp(1, HIP_STEADY.bloom, hip);
-  if (curAds().scope && PLY.ads > 0.95) s = (hs > 0.5 ? 1.2 : 0) + PLY.bloom * 0.2;
+  // through the 4x scope (from the moment its eyepiece fills the view, VM.scoped at 0.92) the round goes to the reticle
+  if (curAds().scope && PLY.ads > 0.92) s = (b.onGround ? 0 : 1.2) + PLY.bloom * 0.2;
   return s;
 }
 function playerShoot(now) {
