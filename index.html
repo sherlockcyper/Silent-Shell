@@ -344,6 +344,7 @@ body.touch #ammo .m{font-size:20px}body.touch #ammo .r{font-size:11px}
     <div class="sec"><h3>بقاء الجثث</h3><div class="chips" id="corS"></div></div>
     <div class="sec"><h3>لقطة القوس البطيئة</h3><div class="chips" id="lbS"></div></div>
     <div class="sec"><h3>سقوط الخوذة <small style="font-weight:400;color:var(--dim)">(عند إصابة الرأس)</small></h3><div class="chips" id="hlmS"></div></div>
+    <div class="sec"><h3>فيزياء اليد والأصابع <small style="font-weight:400;color:var(--dim)">(محرر القبضة: F8 أو من الاستراحة — تفقد السلاح: I)</small></h3><div class="chips" id="hfxS"></div></div>
     <div class="sec"><h3>عداد الفريمات <small style="font-weight:400;color:var(--dim)">(F3 أثناء اللعب)</small></h3><div class="chips" id="fpsS"></div></div>
     <div class="sec"><h3>الدقة التلقائية <small style="font-weight:400;color:var(--dim)">(تخفّض الدقة قليلاً عند الضغط لتبقى الحركة سلسة)</small></h3><div class="chips" id="arS"></div></div>
     <div class="sec" id="laySec"><h3>أزرار اللمس</h3><button class="chip" id="mLay">تخصيص الأزرار <small>المكان · الحجم · الإخفاء</small></button></div>
@@ -385,7 +386,7 @@ body.touch #ammo .m{font-size:20px}body.touch #ammo .r{font-size:11px}
   <div class="sec"><h3>حساسية التصويب</h3><div class="rng"><input id="sens2" type="range" min="0.3" max="2.5" step="0.05" value="1"><span class="num" id="sens2V">1.0</span></div></div>
   <div class="sec"><h3>عداد الفريمات <small style="font-weight:400;color:var(--dim)">(F3)</small></h3><div class="chips" id="fpsS2"></div></div>
   <div class="sec"><h3>مستوى الصوت</h3><div class="rng"><input id="vol" type="range" min="0" max="1" step="0.05" value="0.9"><span class="num" id="volV">90</span></div></div>
-  <button class="btn pri" id="resume">متابعة القتال</button><button class="btn" id="pArm">تغيير السلاح والمنظار</button><button class="btn" id="pLay">تخصيص أزرار اللمس</button><button class="btn" id="restart">إعادة المباراة</button><button class="btn" id="toMenu">القائمة الرئيسية</button></div></div>
+  <button class="btn pri" id="resume">متابعة القتال</button><button class="btn" id="pArm">تغيير السلاح والمنظار</button><button class="btn" id="pHand">✋ محرر قبضة اليد</button><button class="btn" id="pLay">تخصيص أزرار اللمس</button><button class="btn" id="restart">إعادة المباراة</button><button class="btn" id="toMenu">القائمة الرئيسية</button></div></div>
 <!-- armory: change weapon & optic mid-match -->
 <div id="arm" class="scr modal"><div class="card wide"><h2>تغيير السلاح</h2>
   <div class="sec"><h3>السلاح الأساسي</h3><div class="guns" id="armGuns"></div></div>
@@ -9876,16 +9877,14 @@ function handUpdate(k, M, pose, cols, dt, Mv = null) {
   const frameD = (q, t) => m4basis(qRot(q, [1, 0, 0]), qRot(q, [0, 1, 0]), qRot(q, [0, 0, 1]), t);
   if (!st || dt <= 0 || dt > 0.2) { HANDS.state[k] = { f: P.f.map(r => r.slice()), sp: P.sp.slice(), th: { abd: P.th.abd, opp: P.th.opp, f: P.th.f.slice() }, dq: DQ.slice(), dt: DT.slice() }; return { pose: HANDS.state[k], M: m4mul(M, frameD(DQ, DT)) }; }
   const kp = 1 - Math.exp(-dt * 30);
-  handDyn(k, st, P, pose.g || [0, 0, 0, 0, 0], M, Mv, dt);
-  for (let i = 0; i < 4; i++) st.sp[i] += (P.sp[i] - st.sp[i]) * kp;
-  st.th.abd += (P.th.abd - st.th.abd) * kp; st.th.opp += (P.th.opp - st.th.opp) * kp;
+  hxDyn(k, st, P, pose.g || [0, 0, 0, 0, 0], M, Mv, dt, kp, sol, cols);
   // the hand's own correction (a slide and, for a pinch, a swing about the pinch) eases in like the rest
   st.dq = qSlerpN(st.dq || [0, 0, 0, 1], DQ, kp); st.dt = vlerp(st.dt || [0, 0, 0], DT, kp);
   let Mo = m4mul(M, frameD(st.dq, st.dt));
   // smoothing must never push the hand into the part: when the filtered posture goes deeper than the solution,
   // move it toward the solution just enough (bisection on the blend)
   const lim = sol.pen + 0.001, slim = (sol.selfPen ?? (sol.selfPen = handSelfPen(k, sol.pose))) + 0.001;
-  const bad = () => handPenetration(k, Mo, st, cols) > lim || handSelfPen(k, st) > slim;
+  const bad = () => handPenetration(k, Mo, hxChk(k, st, P), cols) > lim || handSelfPen(k, st) > slim;
   let isBad = false; HANDS.inSolve = true;
   try { isBad = bad(); } catch (e) { HANDS.inSolve = false; if (e !== HC_LATE) throw e; }
   HANDS.inSolve = false;
@@ -9942,6 +9941,455 @@ function handPenDetail(k, M, pose, cols) {
   const T = [0, 1, 2].map(j => mm(Math.max(...[0.34, 0.67, 1].map(t => pen(vlerp(fk.T[j], fk.T[j + 1], t), lerp(H.rad.t[j], j < 2 ? H.rad.t[j + 1] : H.rad.t[j] * 0.85, t) * 0.96)))));
   return { palm: mm(palm), F, T };
 }
+
+// ---- 11i_handpro.js ----
+// ===== Professional hands: living fingers on every weapon =====
+// Builds on the contact solver (11g_hand): the solver says where each finger may lie on the weapon; this module makes
+// the fingers alive around that solution and gives a simple way to tune any grip:
+//   1) finger physics: every joint (3 per finger, the thumb's 3 + its base swing and opposition, the four spreads) is a
+//      damped spring with its own inertia. The hand's acceleration along all three of its axes, its turning, gravity and
+//      the camera's turn act on the fingers; neighbouring fingers drag each other (shared tendons); a finger resting on
+//      the weapon can be pushed open but never through it; fine physiological tremor (8-12 Hz) grows with fatigue/pain.
+//   2) a library of finger motions layered on the solved grip: trigger pull and release (per shot), trigger discipline
+//      (index straight along the receiver while running, reloading, switching or idle), re-grip waves after a reload,
+//      switch, landing or sprint, idle fidgets (drumming, stretching, thumb on the safety, tapping), pre-shaping (the
+//      hand opens while it travels to a new part and closes on arrival), recoil jolts, flinch when hit.
+//      Voluntary finger moves spread to the neighbours through an enslaving matrix, as in a real hand.
+//   3) weapon inspection (I, or a tap on the weapon icon): the weapon is turned to show both sides, fingers re-grip.
+//   4) the grip editor (pause menu or F8): hand position / rotation and every joint of every finger, per weapon and per
+//      hand, live on the real weapon with the solver keeping the fingers out of the metal; saved in the browser,
+//      exportable as JSON (paste into HGRIP_DEF to ship it). A weapon added later only needs its hands + colliders.
+const HXP = {
+  k: [330, 290, 240],          // free finger stiffness per joint (MCP, PIP, DIP), closing; opening is HXP.kOpen x
+  kOpen: 1.35, kContact: 1100, kSp: 520, kTh: 380,
+  zeta: 0.42,                  // damping ratio of a free finger (under-damped: it overshoots a little and settles)
+  zetaC: 0.95,                 // a finger on the weapon is near critically damped
+  mass: [1.0, 1.12, 0.96, 0.68],   // relative inertia (index .. little)
+  aZ: [2.3, 3.1, 3.8],         // curl from acceleration along the palm normal, per joint
+  aY: 1.1,                     // straightening from acceleration toward the wrist
+  aX: 0.55,                    // spread from acceleration across the hand
+  grav: 0.32,                  // share of gravity felt as droop (the forearm muscles hold most of it)
+  cen: 0.0035,                 // centrifugal straightening from the hand's turn rate
+  couple: 7,                   // viscous coupling between neighbouring fingers (1/s)
+  enslave: [[1, 0.22, 0.07, 0.03], [0.18, 1, 0.32, 0.1], [0.05, 0.3, 1, 0.42], [0.02, 0.12, 0.48, 1]],
+  trem: 0.0022,                // base tremor (rad)
+  reach: [0.35, 1.1],          // hand speed (m/s, relative to the weapon) where pre-shaping starts / is full
+  pre: [0.38, 0.32, 0.2],      // pre-shaping opening per joint at full reach
+};
+// per weapon motion tuning: trigger pull per joint, trigger discipline target (index straight + lifted), recoil feel
+const HXW = {
+  def: { pull: [0.1, 0.24, 0.14], dsc: { f: [0.06, 0.12, 0.08], sp: -0.26 }, rk: 1, wrap: { R: [0, 1, 1, 1, 0], L: [1, 1, 1, 1, 0] } },
+  garand: { dsc: { f: [0.04, 0.1, 0.06], sp: -0.3 } }, kar98: { dsc: { f: [0.04, 0.1, 0.06], sp: -0.3 }, rk: 1.2 },
+  webley: { pull: [0.14, 0.32, 0.18], rk: 1.3 }, colt: { pull: [0.1, 0.22, 0.12] }, bow: { pull: null, dsc: null, rk: 0.4, wrap: null }
+};
+const hxW = (k) => Object.assign({}, HXW.def, HXW[k] || {});
+const HX = { on: true, lite: false, t: 0, off: { R: null, L: null }, st: { R: null, L: null }, ins: null, fat: 0, hurtK: 0, idleT: 0, ev: {}, trigEx: { R: false, L: false }, nextFid: 3, fidSide: 'L', memo: new WeakMap(), ver: 1 };
+// grips shipped with the game (paste the editor's export here); the player's own edits (localStorage) go on top
+const HGRIP_DEF = {};
+let HGRIP = {};
+function hgLoad() { let u = {}; try { u = JSON.parse(localStorage.getItem('ss_hgrip') || '{}') || {}; } catch (e) { } HGRIP = JSON.parse(JSON.stringify(HGRIP_DEF)); for (const w in u) HGRIP[w] = Object.assign(HGRIP[w] || {}, u[w]); HX.ver++; }
+function hgSave() { try { localStorage.setItem('ss_hgrip', JSON.stringify(HGRIP)); } catch (e) { } HX.ver++; }
+hgLoad();
+const hxZ4 = () => [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]];
+function hxOff() { return { f: hxZ4(), sp: [0, 0, 0, 0], th: { abd: 0, opp: 0, f: [0, 0, 0] }, dsc: 0, trig: 0, pull: null, dscT: null }; }
+function hxClearOff(o) { for (let i = 0; i < 4; i++) { o.f[i][0] = o.f[i][1] = o.f[i][2] = 0; o.sp[i] = 0; } o.th.abd = o.th.opp = 0; o.th.f[0] = o.th.f[1] = o.th.f[2] = 0; o.dsc = 0; o.trig = 0; }
+// a smooth bump over [0,1]
+const hxBump = (u) => u <= 0 || u >= 1 ? 0 : Math.pow(Math.sin(u * PI), 1.4);
+// a fast-up, slower-down tap over [0,1]
+const hxTap = (u) => u <= 0 || u >= 1 ? 0 : u < 0.4 ? smooth(u / 0.4) : 1 - smooth((u - 0.4) / 0.6);
+// deterministic per-joint noise (sum of incommensurate sines): tremor without allocation
+const hxN = (t, s) => Math.sin(t * (8.3 + s * 1.7) + s * 4.1) * 0.6 + Math.sin(t * (11.1 + s * 0.9) + s * 7.3) * 0.4 + Math.sin(t * (1.3 + s * 0.21) + s) * 0.35;
+// how far each finger and the thumb lies from the weapon in a solution (m, < 0 inside): which fingers rest on it
+function hxContacts(k, M, pose, cols) {
+  const H = HANDS[k], fk = handFK(k, pose), W = (lp) => m4xf(M, lp), out = [1, 1, 1, 1, 1];
+  const near = cols.filter(o => o.t === 'm' || o.t === 'f' || hcDist(o, [M[12], M[13], M[14]]) < 0.26);
+  for (let i = 0; i < 4; i++) { const J = fk.F[i]; for (let j = 0; j < 3; j++) { const p = vlerp(J[j], J[j + 1], 0.8), d = hcSDF(near, W(p)) - H.rad.f[i][j]; if (d < out[i]) out[i] = d; } }
+  for (let j = 0; j < 3; j++) { const p = vlerp(fk.T[j], fk.T[j + 1], 0.8), d = hcSDF(near, W(p)) - H.rad.t[j]; if (d < out[4]) out[4] = d; }
+  let pg = 1; for (const [lp, r] of H.palm) pg = Math.min(pg, hcSDF(near, W(lp)) - r); out.pg = pg;   // the palm's gap to the weapon
+  return out;
+}
+// what the post-filter penetration test sees: the trigger finger pressing the trigger blade home is not an intrusion
+function hxChk(k, st, P) { if (!HX.trigEx[k]) return st; return { f: [P.f[0], st.f[1], st.f[2], st.f[3]], sp: st.sp, th: st.th }; }
+// ---- 1) finger physics: replaces the simple filter. st = filtered posture (kept between frames), P = solved posture ----
+function hxDyn(k, st, P, g, M, Mv, dt, kp, sol, cols) {
+  if (!HX.on) {   // the plain filter
+    handDyn(k, st, P, g, M, Mv, dt);
+    for (let i = 0; i < 4; i++) st.sp[i] += (P.sp[i] - st.sp[i]) * kp;
+    st.th.abd += (P.th.abd - st.th.abd) * kp; st.th.opp += (P.th.opp - st.th.opp) * kp; return;
+  }
+  const D = st.hx || (st.hx = { vf: hxZ4(), vs: [0, 0, 0, 0], vt: [0, 0, 0], va: 0, vo: 0, spd: 0, seed: k === 'R' ? 0 : 5, Y1: null, Z1: null });
+  if (sol && !sol.cf) { try { sol.cf = hxContacts(k, sol.M, sol.pose, cols); } catch (e) { if (e !== HC_LATE) throw e; } }
+  const cf = (sol && sol.cf) || [1, 1, 1, 1, 1], H = HANDS[k], mir = H.mir;
+  // hand kinematics in view space: linear acceleration (finite differences), turn rate, gravity
+  const pw = [M[12], M[13], M[14]];
+  if (D.pw) D.spd = lerp(D.spd, vdist(pw, D.pw) / dt, clamp(dt * 18, 0, 1));
+  D.pw = pw;
+  let aX = 0, aY = 0, aZ = 0, gX = 0, gY = 0, gZ = 0, w2 = 0;
+  if (Mv) {
+    const X = vnorm([Mv[0], Mv[1], Mv[2]]), Y = vnorm([Mv[4], Mv[5], Mv[6]]), Z = vnorm([Mv[8], Mv[9], Mv[10]]), pv = [Mv[12], Mv[13], Mv[14]];
+    if (D.pv1 && D.pv2 && D.dt1) {
+      const a = vscale(vadd(vsub(pv, vscale(D.pv1, 2)), D.pv2), 1 / (dt * D.dt1));
+      aX = clamp(vdot(a, X), -40, 40); aY = clamp(vdot(a, Y), -40, 40); aZ = clamp(vdot(a, Z), -40, 40);
+    }
+    if (D.Y1) { const w = (vdist(Y, D.Y1) + vdist(Z, D.Z1)) / (2 * dt); w2 = Math.min(w * w, 400); }
+    // the camera's own turn swings the hand round the eye: its tangential acceleration is in Mv's history already;
+    // gravity is not: world down seen from the camera
+    const Wc = CAM.world, gv = [-9.8 * Wc[1], -9.8 * Wc[5], -9.8 * Wc[9]];
+    gX = vdot(gv, X); gY = vdot(gv, Y); gZ = vdot(gv, Z);
+    D.pv2 = D.pv1; D.pv1 = pv; D.dt1 = dt; D.Y1 = Y; D.Z1 = Z;
+  }
+  const O = HX.off[k], lite = HX.lite;
+  // effective acceleration felt by the fingers (inertial + a share of gravity)
+  const fZ = gZ * HXP.grav - aZ, fY = gY * HXP.grav - aY, fX = (gX * HXP.grav - aX) * mir;
+  const reach = clamp((D.spd - HXP.reach[0]) / (HXP.reach[1] - HXP.reach[0]), 0, 1);
+  const ten = 1 + 0.45 * (HX.ads || 0);   // aiming: a firmer hand
+  const tA = lite ? 0 : HX.tremA || 0, tt = HX.t;
+  // targets
+  const TG = D.tg || (D.tg = hxZ4()), TS = D.ts || (D.ts = [0, 0, 0, 0]), TT = D.tt || (D.tt = [0, 0, 0]);
+  for (let i = 0; i < 4; i++) {
+    for (let j = 0; j < 3; j++) {
+      let t = P.f[i][j];
+      if (O) {
+        let o = O.f[i][j];
+        if (cf[i] < 0.0025 && o > 0 && !(i === 0 && O.trig > 0)) o = 0;   // resting on the weapon: may open, never press in
+        t += o;
+        if (i === 0 && O.dsc > 0 && O.dscT) t = lerp(t, O.dscT.f[j], O.dsc);
+      }
+      t -= HXP.pre[j] * reach * (i === 0 && O && O.trig > 0 ? 0 : 1);
+      if (tA) t += tA * hxN(tt, D.seed + i * 3 + j) * (j === 0 ? 0.6 : 1);
+      TG[i][j] = clamp(t, H_LIM.f[j][0], H_LIM.f[j][1]);
+    }
+    let s = P.sp[i] + (O ? O.sp[i] : 0);
+    if (i === 0 && O && O.dsc > 0 && O.dscT) s = lerp(s, P.sp[0] + O.dscT.sp, O.dsc);
+    TS[i] = clamp(s + reach * (i - 1.5) * 0.05, -0.45, 0.45);
+  }
+  for (let j = 0; j < 3; j++) { let t = P.th.f[j] + (O ? O.th.f[j] : 0); if (cf[4] < 0.0025 && O && O.th.f[j] > 0) t = P.th.f[j]; if (tA) t += tA * 0.8 * hxN(tt, D.seed + 20 + j); TT[j] = clamp(t - reach * 0.25, H_LIM.t[j][0], H_LIM.t[j][1]); }
+  const tAbd = P.th.abd + (O ? O.th.abd : 0) + reach * 0.22, tOpp = P.th.opp + (O ? O.th.opp : 0) - reach * 0.15;
+  // integrate (semi-implicit, sub-stepped)
+  const n = Math.max(1, Math.ceil(dt * 240)), h = dt / n;
+  for (let s = 0; s < n; s++) {
+    for (let i = 0; i < 4; i++) {
+      const m = HXP.mass[i], onW = cf[i] < 0.0025 || !!g[i];
+      let cum = 0;
+      for (let j = 0; j < 3; j++) {
+        const th = st.f[i][j], v = D.vf[i][j], tg = TG[i][j], closing = tg > th;
+        let kS = onW ? HXP.kContact * (closing ? 1 - 0.7 * reach : 1) : HXP.k[j] * (closing ? 1 : HXP.kOpen);
+        kS *= ten;
+        const c = 2 * (onW ? HXP.zetaC : HXP.zeta) * Math.sqrt(kS * m);
+        cum += th;
+        // inertial torques: along the palm normal (curl), toward the wrist (straightens a bent finger), the turn
+        const f = (fZ * HXP.aZ[j] + fY * HXP.aY * Math.sin(Math.min(cum, 2.4)) - w2 * HXP.cen * Math.sin(Math.min(cum, 2.4)) * 60) * m * (onW ? 0.15 : 1);
+        D.vf[i][j] = v + ((kS * (tg - th) - c * v + f) / m) * h;
+      }
+    }
+    // shared tendons: the middle, ring and little fingers drag each other; the index is the most independent
+    if (!lite) for (let j = 0; j < 3; j++) {
+      const v0 = D.vf[0][j], v1 = D.vf[1][j], v2 = D.vf[2][j], v3 = D.vf[3][j], c = HXP.couple * h;
+      D.vf[0][j] += (v1 - v0) * c * 0.35; D.vf[1][j] += ((v0 * 0.4 + v2) / 1.4 - v1) * c; D.vf[2][j] += ((v1 + v3) / 2 - v2) * c * 1.2; D.vf[3][j] += (v2 - v3) * c * 1.3;
+    }
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) {
+      let th = st.f[i][j] + D.vf[i][j] * h; const lo = H_LIM.f[j][0], hi = H_LIM.f[j][1];
+      if (th < lo) { th = lo; D.vf[i][j] = Math.max(D.vf[i][j], 0); } else if (th > hi) { th = hi; D.vf[i][j] = Math.min(D.vf[i][j], 0); }
+      // a finger on the weapon stops at its contact (the trigger finger may press the blade home)
+      const onW = cf[i] < 0.0025 || !!g[i];
+      if (onW && th > TG[i][j] && !(i === 0 && O && O.trig > 0)) { const lim = Math.max(TG[i][j], P.f[i][j] + (O && O.f[i][j] < 0 ? O.f[i][j] : 0)); if (th > lim) { th = lim; D.vf[i][j] = Math.min(D.vf[i][j], 0); } }
+      st.f[i][j] = th;
+    }
+    // spreads: stiffer (ligaments), swung by acceleration across the hand, the little finger most
+    for (let i = 0; i < 4; i++) {
+      const m = HXP.mass[i], kS = HXP.kSp * ten, c = 2 * 0.6 * Math.sqrt(kS * m), f = fX * HXP.aX * (0.6 + i * 0.35) * m;
+      D.vs[i] += ((kS * (TS[i] - st.sp[i]) - c * D.vs[i] + f) / m) * h; st.sp[i] = clamp(st.sp[i] + D.vs[i] * h, -0.45, 0.45);
+    }
+    // thumb: three flexion joints and the base's two swings
+    for (let j = 0; j < 3; j++) {
+      const kS = (cf[4] < 0.0025 || g[4] ? HXP.kContact * 0.8 : HXP.kTh) * ten, c = 2 * 0.55 * Math.sqrt(kS), f = fZ * 1.4 * (cf[4] < 0.0025 ? 0.25 : 1);
+      D.vt[j] += (kS * (TT[j] - st.th.f[j]) - c * D.vt[j] + f) * h;
+      let th = st.th.f[j] + D.vt[j] * h; th = clamp(th, H_LIM.t[j][0], H_LIM.t[j][1]); st.th.f[j] = th;
+    }
+    { const kS = HXP.kTh * 1.3 * ten, c = 2 * 0.65 * Math.sqrt(kS);
+      D.va += (kS * (tAbd - st.th.abd) - c * D.va + fX * 0.5) * h; st.th.abd = clamp(st.th.abd + D.va * h, -0.4, 1.3);
+      D.vo += (kS * (tOpp - st.th.opp) - c * D.vo - fZ * 0.4) * h; st.th.opp = clamp(st.th.opp + D.vo * h, -0.7, 1.6); }
+  }
+  // impulses queued by the motion layers (recoil, a finger hitting the weapon after a tap, a flinch)
+  const I = HX.imp && HX.imp[k];
+  if (I) { for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) D.vf[i][j] += I.f[i] * (j === 0 ? 0.6 : 1); for (let j = 0; j < 3; j++) D.vt[j] += I.t; D.va += I.a || 0; HX.imp[k] = null; }
+}
+function hxImpulse(k, f, t = 0, a = 0) {
+  const I = (HX.imp || (HX.imp = {}))[k] || (HX.imp[k] = { f: [0, 0, 0, 0], t: 0, a: 0 });
+  for (let i = 0; i < 4; i++) I.f[i] += Array.isArray(f) ? f[i] : f; I.t += t; I.a += a;
+}
+// ---- 2) the motion library: per frame, what each hand is doing beyond holding (offsets on the solved grip) ----
+function hxTick(dt, c) {
+  { const m = GAME.opts.handFx || 'full'; HX.on = m !== 'off'; HX.lite = m === 'lite'; }
+  HX.t += dt; const now = HX.t, ws = c.ws, w = WEAPONS[PLY.cur] || {}, tw = hxW(PLY.cur), bow = !!c.mdl.bow;
+  HX.ads = c.a;
+  const S = (k) => HX.st[k] || (HX.st[k] = { tp: 0, dsc: 0, rg: -9, fid: null, fidT: 0 });
+  const R = S('R'), L = S('L'), oR = HX.off.R || (HX.off.R = hxOff()), oL = HX.off.L || (HX.off.L = hxOff());
+  hxClearOff(oR); hxClearOff(oL);
+  if (!HX.on) { HX.trigEx.R = HX.trigEx.L = false; return; }
+  const E = HX.ev, busyR = c.rhT > 0.01 || ws.s === 'bolt' || (c.KS && ws.s === 'reload'), busyL = c.lhT > 0.01 || ws.s === 'reload' || ws.s === 'grenade';
+  const firing = IN.fire && !PLY.dead, moving = PLY.ent && Math.hypot(PLY.ent.body.v[0], PLY.ent.body.v[2]) > 0.4;
+  // events
+  const shot = E.shot !== VM.cycT0; E.shot = VM.cycT0;
+  const hurt = PLY.ent && E.hurt !== PLY.ent.lastHurt && E.hurt !== undefined; if (PLY.ent) E.hurt = PLY.ent.lastHurt;
+  const stEnd = E.s && E.s !== ws.s && (E.s === 'reload' || E.s === 'switch' || E.s === 'raise' || E.s === 'bolt'); E.s = ws.s;
+  const land = (PLY.landV || 0) < -0.09 && !(E.landV < -0.09); E.landV = PLY.landV || 0;
+  const sprEnd = E.spr > 0.75 && c.sIn < 0.3; E.spr = c.sIn > 0.75 ? c.sIn : c.sIn < 0.3 ? 0 : E.spr || 0;
+  if (stEnd || land || sprEnd) { R.rg = 0; L.rg = 0.04; }
+  // fatigue (sprinting), pain (hits), tremor
+  HX.fat = clamp(HX.fat + (c.sIn > 0.5 ? 0.16 : -0.07) * dt, 0, 1);
+  if (hurt) { HX.hurtK = 1; hxImpulse('R', 5, 2.5); hxImpulse('L', 6, 2); }
+  HX.hurtK = Math.max(0, HX.hurtK - dt * 0.7);
+  const hp = PLY.ent ? clamp(PLY.ent.hp / 100, 0, 1) : 1;
+  HX.tremA = (HXP.trem + 0.011 * HX.fat + 0.014 * HX.hurtK + 0.004 * (1 - hp)) * (PLY.holdBreath ? 0.45 : 1 - 0.3 * c.a);
+  // recoil: the grip hand squeezes, the support hand's fingers jolt and re-seat
+  if (shot && !bow) { const rk = Math.min(2.2, (w.recoil ? w.recoil[0] : 1) * (tw.rk || 1)); hxImpulse('R', [0, 0.9 * rk, 1.1 * rk, 1.4 * rk], -0.6 * rk, -0.25 * rk); hxImpulse('L', [-0.7 * rk, -0.8 * rk, -0.95 * rk, -1.2 * rk].map(v => v * (1 - 0.4 * c.a)), -0.5 * rk); }
+  // idle clock: standing still, not aiming, not shooting
+  const idle = !moving && !firing && c.a < 0.05 && ws.s === 'idle' && !HX.ins && c.sIn < 0.05 && !HXE.on;   // the editor shows the plain grip
+  HX.idleT = idle ? HX.idleT + dt : 0;
+  // trigger finger: pull while the trigger is held, release when it is let go; a jolt on every shot
+  const pull = tw.pull;
+  if (pull && !busyR && !bow) {
+    const want = firing && (ws.s === 'idle' || ws.s === 'nock') ? 1 : 0;
+    R.tp = want ? Math.min(1, R.tp + dt * 16) : Math.max(0, R.tp - dt * 11);
+    if (shot) hxImpulse('R', [3.5, 0, 0, 0]);
+    for (let j = 0; j < 3; j++) oR.f[0][j] += pull[j] * smooth(R.tp);
+    oR.trig = R.tp;
+  } else R.tp = 0;
+  HX.trigEx.R = oR.trig > 0.01;
+  // trigger discipline: finger straight along the receiver, off the trigger, whenever it has no business there
+  if (tw.dsc && !bow) {
+    const want = !firing && c.a < 0.3 && (c.sIn > 0.35 || PLY.mantle || PLY.slideT > 0 || ws.s === 'reload' || ws.s === 'switch' || ws.s === 'raise' || ws.s === 'grenade' || HX.idleT > 7 || (HX.ins && HX.ins.t > 0.3)) && !busyR;
+    R.dsc = want ? Math.min(1, R.dsc + dt * 3.2) : Math.max(0, R.dsc - dt * 12);
+    oR.dsc = smooth(R.dsc); oR.dscT = tw.dsc;
+  } else R.dsc = 0;
+  // re-grip: the fingers lift off one after another (little finger first) and settle back, the thumb with them
+  const regrip = (s, o, busy, amp) => {
+    if (s.rg < 0) return; s.rg += dt; const t = s.rg;
+    if (t > 0.8) { s.rg = -9; return; }
+    if (busy) return;
+    for (let i = 0; i < 4; i++) {
+      if (o === oR && i === 0 && (oR.trig > 0 || oR.dsc > 0.5)) continue;
+      const e = hxBump((t - (3 - i) * 0.055) / 0.34) * amp;
+      o.f[i][0] -= 0.34 * e; o.f[i][1] -= 0.46 * e; o.f[i][2] -= 0.3 * e; o.sp[i] += (i - 1.5) * 0.06 * e;
+      if (Math.abs(t - ((3 - i) * 0.055 + 0.34)) < dt) hxImpulse(o === oR ? 'R' : 'L', i === 0 ? [2.5, 0, 0, 0] : i === 1 ? [0, 2.5, 0, 0] : i === 2 ? [0, 0, 2.5, 0] : [0, 0, 0, 2.5]);
+    }
+    const e = hxBump((t - 0.12) / 0.4) * amp; o.th.abd += 0.22 * e; o.th.f[0] -= 0.15 * e; o.th.f[1] -= 0.3 * e; o.th.f[2] -= 0.25 * e;
+  };
+  regrip(R, oR, busyR, bow ? 0 : 0.85); regrip(L, oL, busyL, bow ? 0.45 : 1);
+  // idle fidgets, alternating hands, every few seconds once the soldier has stood still for a while
+  if (HX.idleT > 3.5 && !HX.lite) {
+    if (!R.fid && !L.fid && (HX.nextFid -= dt) <= 0) {
+      const s = HX.fidSide === 'L' ? L : R, kinds = s === L ? (bow ? ['flex'] : ['drum', 'flex', 'drum', 'thumb', 'lift']) : (bow ? [] : ['thumb', 'wiggle', 'tap', 'thumb']);
+      if (kinds.length) { s.fid = kinds[Math.floor(Math.random() * kinds.length)]; s.fidT = 0; }
+      HX.fidSide = HX.fidSide === 'L' ? 'R' : 'L'; HX.nextFid = 2.2 + Math.random() * 3.5;
+    }
+  } else { R.fid = L.fid = null; HX.nextFid = Math.min(HX.nextFid, 1.5); }
+  const fidget = (s, o, k, busy) => {
+    if (!s.fid) return; s.fidT += dt; const t = s.fidT;
+    if (busy) { s.fid = null; return; }
+    const I = (i, v) => hxImpulse(k, i === 0 ? [v, 0, 0, 0] : i === 1 ? [0, v, 0, 0] : i === 2 ? [0, 0, v, 0] : [0, 0, 0, v]);
+    switch (s.fid) {
+      case 'drum': {   // little to index, twice: each finger lifts and drops onto the weapon
+        if (t > 1.15) { s.fid = null; break; }
+        for (let r = 0; r < 2; r++) for (let i = 0; i < 4; i++) {
+          if (k === 'R' && i === 0) continue;
+          const t0 = r * 0.5 + (3 - i) * 0.085, e = hxTap((t - t0) / 0.2);
+          o.f[i][0] -= 0.4 * e; o.f[i][1] -= 0.32 * e; o.f[i][2] -= 0.12 * e;
+          if (Math.abs(t - (t0 + 0.2)) < dt) I(i, 4.5);
+        }
+        break;
+      }
+      case 'flex': {   // stretch the fingers wide open, hold, close again
+        if (t > 1.2) { s.fid = null; s.rg = 0.25; break; }
+        const e = t < 0.35 ? smooth(t / 0.35) : t < 0.7 ? 1 : 1 - smooth((t - 0.7) / 0.4);
+        for (let i = 0; i < 4; i++) { if (k === 'R' && i === 0) continue; o.f[i][0] -= 0.75 * e; o.f[i][1] -= 0.9 * e; o.f[i][2] -= 0.5 * e; o.sp[i] += (i - 1.5) * 0.14 * e; }
+        o.th.abd += 0.35 * e; o.th.f[1] -= 0.4 * e; o.th.f[2] -= 0.4 * e;
+        break;
+      }
+      case 'lift': {   // the index and middle fingers lift together and settle
+        if (t > 0.7) { s.fid = null; break; }
+        const e = hxBump(t / 0.6); o.f[0][0] -= 0.5 * e; o.f[0][1] -= 0.5 * e; o.f[1][0] -= 0.42 * e; o.f[1][1] -= 0.4 * e;
+        if (Math.abs(t - 0.6) < dt) { I(0, 3); I(1, 3); }
+        break;
+      }
+      case 'thumb': {  // the thumb flicks over the safety / the frame twice
+        if (t > 0.9) { s.fid = null; break; }
+        const e = hxBump(t / 0.42) + hxBump((t - 0.42) / 0.42); o.th.abd += 0.3 * e; o.th.opp -= 0.22 * e; o.th.f[1] -= 0.25 * e; o.th.f[2] += 0.2 * e;
+        break;
+      }
+      case 'wiggle': { // the gripping fingers loosen and squeeze in a wave
+        if (t > 0.9) { s.fid = null; break; }
+        for (let i = 1; i < 4; i++) { const e = hxBump((t - (i - 1) * 0.12) / 0.45); o.f[i][0] -= 0.28 * e; o.f[i][1] -= 0.36 * e; o.f[i][2] -= 0.2 * e; }
+        break;
+      }
+      case 'tap': {    // the straight index taps the receiver twice
+        if (t > 1.1) { s.fid = null; break; }
+        if (o.dsc < 0.5) { HX.st.R.dsc = 1; o.dsc = 1; o.dscT = hxW(PLY.cur).dsc; }
+        for (let r = 0; r < 2; r++) { const e = hxTap((t - 0.25 - r * 0.32) / 0.22); o.sp[0] += 0.1 * e; o.f[0][0] -= 0.12 * e; }
+        break;
+      }
+    }
+  };
+  fidget(R, oR, 'R', busyR || c.a > 0.05 || firing); fidget(L, oL, 'L', busyL || c.a > 0.05 || firing);
+  // running: the support hand holds looser (ring and little fingers ease off); a heavy landing tightens it
+  if (!busyL && c.sIn > 0.01 && !bow) { oL.f[2][0] -= 0.1 * c.sIn; oL.f[3][0] -= 0.16 * c.sIn; oL.f[3][1] -= 0.1 * c.sIn; }
+  // voluntary moves spread to the neighbours (finger enslaving)
+  for (const o of [oR, oL]) {
+    const m = o.f.map(r => r[0]), q = o.f.map(r => r[1]), E2 = HXP.enslave;
+    for (let i = 0; i < 4; i++) { let a = 0, b = 0; for (let j = 0; j < 4; j++) if (j !== i) { a += E2[i][j] * m[j]; b += E2[i][j] * q[j]; } o.f[i][0] += a; o.f[i][1] += b; }
+  }
+}
+// ---- 3) inspecting the weapon: turned to show its left side, then its right and underside, then back ----
+const HXI_KEYS = [   // t (s), pos x y z, yaw, pitch, roll
+  [0, 0, 0, 0, 0, 0, 0], [0.55, -0.06, 0.05, 0.03, 0.42, 0.12, 0.95], [1.35, -0.07, 0.06, 0.02, 0.48, 0.16, 1.05],
+  [1.95, 0.02, 0.04, 0.01, -0.28, 0.32, -0.55], [2.6, 0.03, 0.05, 0.0, -0.34, 0.38, -0.62], [3.15, 0, 0, 0, 0, 0, 0]];
+function hxInspect() {
+  if (!HX.on || GAME.state !== 'play' || !PLY.ent || !PLY.ent.alive || PLY.ws.s !== 'idle' || PLY.ads > 0.1 || HX.ins) return false;
+  HX.ins = { t: 0, out: 1 }; HX.st.R && (HX.st.R.rg = 0.45); return true;
+}
+function hxInspectPose(dt, ws) {
+  const I = HX.ins; if (!I) return null;
+  I.t += dt;
+  const cancel = IN.fire || PLY.ads > 0.1 || ws.s !== 'idle' || (VM.spr || 0) > 0.3;
+  if (cancel) { I.out = Math.max(0, I.out - dt * 6); if (I.out <= 0) { HX.ins = null; if (HX.st.L) HX.st.L.rg = 0; return null; } }
+  const K = HXI_KEYS, T = K[K.length - 1][0];
+  if (I.t >= T) { HX.ins = null; if (HX.st.L) HX.st.L.rg = 0; if (HX.st.R) HX.st.R.rg = 0.06; return null; }
+  let i = 0; while (i < K.length - 2 && I.t > K[i + 1][0]) i++;
+  const a = K[i], b = K[i + 1], u = smooth(clamp((I.t - a[0]) / (b[0] - a[0]), 0, 1)), o = [];
+  for (let j = 1; j < 7; j++) o.push(lerp(a[j], b[j], u) * I.out);
+  // mid-way, the support hand re-grips as the weapon turns over
+  if (Math.abs(I.t - 1.5) < dt && HX.st.L) HX.st.L.rg = 0;
+  return o;
+}
+// ---- 4) the grip editor's overrides, applied to the hand frames and postures before the contact solve ----
+function hxGripApply(mdl, HF, side, hm, pose, rest, KS) {
+  const ov = HGRIP[PLY.cur] && HGRIP[PLY.cur][side], wr = HX.on && hxW(PLY.cur).wrap, auto = wr && !(mdl.pistol && side === 'L') && wr[side];   // a pistol's support hand cups the other hand, not the metal
+  if (!ov && !auto) return [hm, pose];
+  const S = HX.st[side] || (HX.st[side] = { tp: 0, dsc: 0, rg: -9, fid: null, fidT: 0 });
+  S.gw = damp(S.gw ?? (rest ? 1 : 0), rest ? 1 : 0, 10, VM.dtLast || 1 / 60);
+  const w = S.gw; if (w < 0.002) return [hm, pose];
+  const d2r = PI / 180;
+  if (ov) { const p = ov.p || [0, 0, 0], r = ov.r || [0, 0, 0];
+    if (p[0] || p[1] || p[2] || r[0] || r[1] || r[2]) hm = m4mul(hm, m4trs([p[0] * 0.001 * w, p[1] * 0.001 * w, p[2] * 0.001 * w], r[1] * d2r * w, r[0] * d2r * w, r[2] * d2r * w)); }
+  if (w < 0.5) return [hm, pose];
+  const hd = HF[side], base = typeof pose === 'object' ? pose : hd && hd.solved && pose === hd.pose ? hd.solved : (HAND_POSES[pose] || HAND_POSES.hold);
+  if (!base || !base.f) return [hm, pose];
+  // the grip fingers wrap the part until they lie on it (the solver closes them from open to contact); the editor's
+  // own settings come on top
+  const mm = HX.memo.get(base), tag = PLY.cur + side + (auto ? auto.join('') : '');
+  if (mm && mm.ver === HX.ver && mm.w === tag) return [hm, mm.out];
+  const out = { f: base.f.map(r => r.slice()), sp: (base.sp || [0, 0, 0, 0]).slice(), th: { abd: base.th.abd, opp: base.th.opp, f: base.th.f.slice() }, g: (base.g || [0, 0, 0, 0, 0]).slice() };
+  if (auto && !base.g) for (let i = 0; i < 5; i++) out.g[i] = auto[i];
+  if (ov) {
+    if (ov.f) for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) out.f[i][j] += ((ov.f[i] || [])[j] || 0) * d2r;
+    if (ov.sp) for (let i = 0; i < 4; i++) out.sp[i] += (ov.sp[i] || 0) * d2r;
+    if (ov.th) { out.th.abd += (ov.th.abd || 0) * d2r; out.th.opp += (ov.th.opp || 0) * d2r; for (let j = 0; j < 3; j++) out.th.f[j] += ((ov.th.f || [])[j] || 0) * d2r; }
+    if (ov.g) for (let i = 0; i < 5; i++) if (ov.g[i] != null) out.g[i] = ov.g[i];
+  }
+  HX.memo.set(base, { ver: HX.ver, w: tag, out });
+  return [hm, out];
+}
+// ---- the editor itself ----
+const HXE = { on: false, side: 'R', ads: false, view: [0, 0, 0, 0], el: null };
+const HXE_F = ['السبابة', 'الوسطى', 'البنصر', 'الخنصر'], HXE_J = ['القاعدة', 'الوسط', 'الطرف'];
+function hxeOv(create) { const w = PLY.cur; if (!HGRIP[w]) { if (!create) return null; HGRIP[w] = {}; } const o = HGRIP[w][HXE.side]; if (o || !create) return o; return (HGRIP[w][HXE.side] = { p: [0, 0, 0], r: [0, 0, 0], f: [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]], sp: [0, 0, 0, 0], th: { abd: 0, opp: 0, f: [0, 0, 0] }, g: [null, null, null, null, null] }); }
+function hxeBuild() {
+  if (HXE.el) return HXE.el;
+  const st = document.createElement('style');
+  st.textContent = `#hxe{position:fixed;top:0;bottom:0;left:0;width:min(330px,44vw);z-index:60;background:rgba(14,16,14,.88);color:#e8e4d8;font:13px/1.35 system-ui,sans-serif;direction:rtl;display:none;flex-direction:column;border-right:1px solid rgba(255,255,255,.12);backdrop-filter:blur(4px)}
+#hxe.on{display:flex}#hxe .hd{padding:10px 12px 8px;border-bottom:1px solid rgba(255,255,255,.1)}#hxe .hd b{font-size:15px}#hxe .hd small{color:#a9a48f;display:block;margin-top:2px}
+#hxe .bd{overflow-y:auto;padding:4px 12px 12px;flex:1}#hxe h4{margin:12px 0 4px;font-size:12.5px;color:#d9c79a;font-weight:600}
+#hxe .rw{display:grid;grid-template-columns:62px 1fr 44px;align-items:center;gap:6px;margin:2px 0}#hxe .rw span{color:#bdb8a6;font-size:12px}#hxe .rw i{font-style:normal;text-align:left;font-variant-numeric:tabular-nums;color:#fff;font-size:12px}
+#hxe input[type=range]{width:100%;accent-color:#c9a45c;height:18px}#hxe .hxtb{display:flex;gap:6px;margin:8px 0 2px;flex-wrap:wrap}
+#hxe .hxtb button,#hxe .ft button{flex:1 1 28%;padding:7px 6px;border-radius:6px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:#eee;font:inherit;cursor:pointer;white-space:nowrap}
+#hxe .hxtb button.on{background:#c9a45c;color:#141410;border-color:#c9a45c;font-weight:600}#hxe .ft{display:flex;gap:6px;flex-wrap:wrap;padding:8px 12px;border-top:1px solid rgba(255,255,255,.1)}
+#hxe .fg{display:flex;align-items:center;gap:6px;font-size:12px;color:#bdb8a6;margin:2px 0 0}#hxe .pen{font-size:12px;margin-top:4px;color:#9fd39a}#hxe .pen.bad{color:#f08a6a}
+#hxe textarea{width:100%;height:90px;background:#0b0c0b;color:#dfe;border:1px solid #444;border-radius:6px;font:11px monospace;direction:ltr;margin-top:6px}`;
+  document.head.appendChild(st);
+  const el = document.createElement('div'); el.id = 'hxe'; document.body.appendChild(el);
+  for (const ev of ['mousedown', 'touchstart', 'touchmove', 'wheel', 'keydown']) el.addEventListener(ev, (e) => e.stopPropagation(), { passive: true });
+  HXE.el = el; return el;
+}
+function hxeRender() {
+  const el = hxeBuild(), ov = hxeOv(false) || { p: [0, 0, 0], r: [0, 0, 0], f: [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]], sp: [0, 0, 0, 0], th: { abd: 0, opp: 0, f: [0, 0, 0] }, g: [] };
+  const W = WEAPONS[PLY.cur] || {}, rows = [];
+  const rng = (id, lab, v, lo, hi, st, unit = '') => `<div class="rw"><span>${lab}</span><input type="range" data-k="${id}" min="${lo}" max="${hi}" step="${st}" value="${v}"><i data-v="${id}">${(+v).toFixed(st < 1 ? 1 : 0)}${unit}</i></div>`;
+  rows.push(`<div class="hxtb"><button data-a="side" data-s="R" class="${HXE.side === 'R' ? 'on' : ''}">اليد اليمنى</button><button data-a="side" data-s="L" class="${HXE.side === 'L' ? 'on' : ''}">اليد اليسرى</button></div>`);
+  rows.push(`<div class="hxtb"><button data-a="ads" class="${HXE.ads ? 'on' : ''}">معاينة التصويب</button><button data-a="phys" class="${HX.on ? 'on' : ''}">فيزياء الأصابع</button></div>`);
+  rows.push('<h4>زاوية المعاينة</h4>' + rng('v0', 'دوران', HXE.view[0], -180, 180, 1, '°') + rng('v1', 'ميلان', HXE.view[1], -80, 80, 1, '°') + rng('v2', 'لفّ', HXE.view[2], -180, 180, 1, '°') + rng('v3', 'تقريب', HXE.view[3], -10, 30, 0.5, 'سم'));
+  rows.push('<h4>موضع اليد على السلاح</h4>' + rng('p0', 'يمين/يسار', ov.p[0], -40, 40, 0.5, 'مم') + rng('p1', 'أعلى/أسفل', ov.p[1], -40, 40, 0.5, 'مم') + rng('p2', 'أمام/خلف', ov.p[2], -40, 40, 0.5, 'مم')
+    + rng('r0', 'ميلان', ov.r[0], -35, 35, 0.5, '°') + rng('r1', 'دوران', ov.r[1], -35, 35, 0.5, '°') + rng('r2', 'لفّ', ov.r[2], -35, 35, 0.5, '°'));
+  const T = ov.th || { abd: 0, opp: 0, f: [0, 0, 0] };
+  rows.push('<h4>الإبهام</h4>' + rng('ta', 'إبعاد', T.abd, -40, 40, 0.5, '°') + rng('to', 'تقابل', T.opp, -40, 40, 0.5, '°') + [0, 1, 2].map(j => rng('t' + j, HXE_J[j], T.f[j], -60, 60, 0.5, '°')).join('')
+    + `<label class="fg"><input type="checkbox" data-g="4" ${ov.g && ov.g[4] ? 'checked' : ''}> يلتف حتى يلامس السلاح</label>`);
+  for (let i = 0; i < 4; i++) rows.push(`<h4>${HXE_F[i]}</h4>` + [0, 1, 2].map(j => rng('f' + i + j, HXE_J[j], (ov.f[i] || [])[j] || 0, -60, 60, 0.5, '°')).join('') + rng('s' + i, 'انفراج', ov.sp[i] || 0, -25, 25, 0.5, '°')
+    + `<label class="fg"><input type="checkbox" data-g="${i}" ${ov.g && ov.g[i] ? 'checked' : ''}> يلتف حتى يلامس السلاح</label>`);
+  el.innerHTML = `<div class="hd"><b>✋ محرر قبضة اليد</b><small>${W.ar || PLY.cur} — كل تعديل يُطبَّق فوراً ويُحفظ تلقائياً، والأصابع تبقى خارج المعدن</small><div class="pen" id="hxePen"></div></div><div class="bd">${rows.join('')}<textarea id="hxeTxt" style="display:none"></textarea></div>
+<div class="ft"><button data-a="rsH">تصفير اليد</button><button data-a="rsW">تصفير السلاح</button><button data-a="exp">نسخ</button><button data-a="imp">استيراد</button><button data-a="x" style="background:#c9a45c;color:#141410;font-weight:600">تم</button></div>`;
+  el.querySelectorAll('input[type=range]').forEach(inp => inp.addEventListener('input', () => hxeSet(inp.dataset.k, +inp.value)));
+  el.querySelectorAll('input[type=checkbox]').forEach(cb => cb.addEventListener('change', () => { const o = hxeOv(true); o.g = o.g || [null, null, null, null, null]; o.g[+cb.dataset.g] = cb.checked ? 1 : null; hgSave(); }));
+  el.querySelectorAll('button[data-a]').forEach(b => b.addEventListener('click', () => hxeAct(b.dataset.a, b)));
+}
+function hxeSet(k, v) {
+  const lab = HXE.el.querySelector(`[data-v="${k}"]`); if (lab) lab.textContent = (Math.abs(v % 1) > 0 ? v.toFixed(1) : v.toFixed(0)) + (lab.textContent.replace(/^[-\d.]+/, ''));
+  if (k[0] === 'v') { HXE.view[+k[1]] = v; return; }
+  const o = hxeOv(true);
+  if (k[0] === 'p') o.p[+k[1]] = v; else if (k[0] === 'r') o.r[+k[1]] = v;
+  else if (k === 'ta') o.th.abd = v; else if (k === 'to') o.th.opp = v; else if (k[0] === 't') o.th.f[+k[1]] = v;
+  else if (k[0] === 'f') o.f[+k[1]][+k[2]] = v; else if (k[0] === 's') o.sp[+k[1]] = v;
+  clearTimeout(HXE.sv); HXE.sv = setTimeout(hgSave, 120); HX.ver++;
+}
+function hxeAct(a, b) {
+  if (a === 'side') { HXE.side = b.dataset.s; hxeRender(); }
+  else if (a === 'ads') { HXE.ads = !HXE.ads; b.classList.toggle('on', HXE.ads); }
+  else if (a === 'phys') { GAME.opts.handFx = HX.on ? 'off' : 'full'; HX.on = !HX.on; saveSettings(); b.classList.toggle('on', HX.on); }
+  else if (a === 'rsH') { if (HGRIP[PLY.cur]) delete HGRIP[PLY.cur][HXE.side]; hgSave(); hxeRender(); }
+  else if (a === 'rsW') { delete HGRIP[PLY.cur]; hgSave(); hxeRender(); }
+  else if (a === 'exp') { const t = HXE.el.querySelector('#hxeTxt'), s = JSON.stringify(HGRIP); t.style.display = ''; t.value = s; t.select(); try { navigator.clipboard && navigator.clipboard.writeText(s); } catch (e) { } b.textContent = 'نُسخ ✓'; }
+  else if (a === 'imp') {
+    const t = HXE.el.querySelector('#hxeTxt');
+    if (t.style.display === 'none' || !t.value.trim()) { t.style.display = ''; t.value = ''; t.placeholder = 'الصق الإعدادات هنا ثم اضغط استيراد مرة أخرى'; t.focus(); return; }
+    try { const o = JSON.parse(t.value); for (const w in o) HGRIP[w] = o[w]; hgSave(); hxeRender(); } catch (e) { b.textContent = 'نص غير صالح'; }
+  }
+  else if (a === 'x') hxeClose();
+}
+function hxeOpen() {
+  if (NET.active || !PLY.ent || !PLY.ent.alive || !CHR.ready) return false;
+  GAME.state = 'play'; showScr(null);
+  HXE.on = true; HXE.ads = false; IN.fire = false; IN.keys = {}; IN.sprint = false;
+  if (document.pointerLockElement) document.exitPointerLock();
+  hxeRender(); HXE.el.classList.add('on'); return true;
+}
+function hxeClose() {   // back to the pause menu: "continue" there re-captures the mouse inside a click, as browsers require
+  HXE.on = false; HXE.view = [0, 0, 0, 0]; PLY.ads = 0; if (HXE.el) HXE.el.classList.remove('on');
+  GAME.state = 'play'; pausePlay();
+}
+// the editor's view: the weapon turned about the hand being edited, that hand brought to the middle of the view
+function hxeView(local, HF) {
+  const h = HF && HF[HXE.side]; if (!h) return local;
+  const c = m4xf(local, vadd(h.K, [0, 0, 0.03])), v = HXE.view, d = PI / 180, tgt = [0.04, -0.05, -0.6 + v[3] * 0.012];
+  // untouched, the view is the game's own; turning or zooming brings the hand to the middle of the screen
+  const fo = Math.min(1, (Math.abs(v[0]) + Math.abs(v[1]) + Math.abs(v[2])) / 15 + Math.abs(v[3]) / 4);
+  const R = m4trs([0, 0, 0], v[0] * d, v[1] * d, v[2] * d), T1 = m4trs(vscale(c, -1), 0, 0, 0), T2 = m4trs(vlerp(c, tgt, fo), 0, 0, 0);
+  return m4mul(T2, m4mul(R, m4mul(T1, local)));
+}
+// the frozen world while the editor is open: only the view model moves (aim preview eases in and out)
+function hxeTick(dt) {
+  PLY.ads = damp(PLY.ads, HXE.ads ? 1 : 0, 9, dt); VM.lastLook = [0, 0];
+  renderScene(true, dt); hudUpdate(dt);
+  const pe = HXE.el && HXE.el.querySelector('#hxePen');
+  if (pe && (HXE.pt = (HXE.pt || 0) + dt) > 0.25) {
+    HXE.pt = 0; const c = HANDS.cache[HXE.side], mm = c && c.sol ? Math.max(0, c.sol.pen * 1000) : 0;
+    pe.textContent = mm > 1.5 ? `تداخل مع السلاح: ${mm.toFixed(1)} مم — الحلّال يدفع الأصابع للخارج` : 'الأصابع على سطح السلاح بلا تداخل ✓'; pe.className = 'pen' + (mm > 1.5 ? ' bad' : '');
+  }
+}
+// touch: a tap on the weapon icon (bottom right) inspects the weapon
+window.addEventListener('touchstart', (e) => {
+  if (GAME.state !== 'play' || HXE.on) return; const ic = document.getElementById('aIc'); if (!ic) return; const r = ic.getBoundingClientRect();
+  for (const t of e.changedTouches) if (t.clientX >= r.left - 12 && t.clientX <= r.right + 12 && t.clientY >= r.top - 12 && t.clientY <= r.bottom + 12) { hxInspect(); break; }
+}, { passive: true });
+// ---- end 11i_handpro.js ----
 
 // ---- 11h_helmet.js ----
 // ===== The helmet knocked off by a hit to the head =====
@@ -12338,9 +12786,12 @@ function updateViewmodel(dt, now) {
   }
   if (mdl.clipOnlyReload && ws.s !== 'reload') magVis = false;
   if (PLY.cur === 'garand' && PLY.ammo.garand && PLY.ammo.garand.mag === 0 && ws.s !== 'reload') magVis = false;
+  // inspecting the weapon (11i_handpro), and the grip editor's turntable
+  VM.dtLast = dt;
+  { const io = hxInspectPose(dt, ws); if (io) { pos = vadd(pos, [io[0], io[1], io[2]]); yaw += io[3]; pitch += io[4]; roll += io[5]; } }
   // weapon local matrix (camera space)
   const [X, Y, Z] = rotBasis(yaw, pitch, roll);
-  const local = m4basis(X, Y, Z, pos);
+  let local = m4basis(X, Y, Z, pos); if (HXE.on) local = hxeView(local, mdl.hands);
   const wm = m4mul(CAM.world, local); VM.wm = wm; VM.local = local;
   const hide = VM.hide || (ap.scope && PLY.ads > 0.92 && ws.s !== 'bolt');
   VM.scoped = hide && !VM.hide;
@@ -12398,6 +12849,12 @@ function updateViewmodel(dt, now) {
       pL = VM.grenPose || (VM.grenPose = Object.assign({}, HAND_POSES.hold, { g: [1, 1, 1, 1, 1] }));
       const gc = vadd(gp, [0.01, 0, 0]); VM.grenC = d > 0.15 ? [[vadd(gc, [0, -0.012, 0]), vadd(gc, [0, 0.012, 0]), 0.031], [vadd(gc, [0, 0.042, 0]), vadd(gc, [0, 0.064, 0]), 0.009]] : null;
       DYN.push({ mesh: MODELS.grenade, m: m4mul(CAM.world, m4trs(vadd(gp, [0.01, 0.0, 0.0]), 0, 0, 0)), vm: true });
+    }
+    // ---- living hands (11i_handpro): motion layers for this frame, the editor's grip overrides ----
+    hxTick(dt, { mdl, ws, a, sIn, KS, lhT, rhT });
+    if (CHR.ready && !VM.oldArms) {
+      const restR = !(rhT > 0.01) && ws.s !== 'bolt' && !(KS && ws.s === 'reload'), restL = !(lhT > 0.01) && ws.s !== 'reload' && ws.s !== 'grenade';
+      [hR, pR] = hxGripApply(mdl, HF, 'R', hR, pR, restR, KS); [hL, pL] = hxGripApply(mdl, HF, 'L', hL, pL, restL, KS);
     }
     // ---- hand solver: every finger stops on the metal it reaches (weapons that list their colliders) ----
     if (CHR.ready && !VM.oldArms && mdl.handCols && !VM.noHandSolve && handsInit()) {
@@ -13667,6 +14124,8 @@ function buildMenu() {
   chips($('lbS'), [['on', 'تشغيل'], ['off', 'إيقاف']], 'bowSlow');
   if (!GAME.opts.helmDrop) GAME.opts.helmDrop = 'on';
   chips($('hlmS'), [['on', 'تشغيل'], ['off', 'إيقاف']], 'helmDrop');
+  if (!GAME.opts.handFx) GAME.opts.handFx = 'full';
+  chips($('hfxS'), [['full', 'كاملة'], ['lite', 'خفيفة'], ['off', 'إيقاف']], 'handFx');
   if (!GAME.opts.autoRes) GAME.opts.autoRes = 'on';
   chips($('arS'), [['on', 'تشغيل'], ['off', 'إيقاف']], 'autoRes');
   chips($('aaS'), [['off', 'إيقاف'], ['light', 'خفيفة'], ['med', 'متوسطة']], 'aimAssist');
@@ -13977,6 +14436,8 @@ function initInput() {
   const cv = CANVAS;
   window.addEventListener('keydown', (ev) => {
     if (ev.code === 'F3') { ev.preventDefault(); if (!ev.repeat) fpsCycle(); return; }
+    if (HXE.on) { if (ev.code === 'Escape' || ev.code === 'F8') { ev.preventDefault(); hxeClose(); } return; }
+    if (ev.code === 'F8') { ev.preventDefault(); if (GAME.state === 'play' || GAME.state === 'pause') hxeOpen(); return; }
     if (GAME.state !== 'play') { if ((ev.code === 'Escape' || (ev.code === 'KeyB' && $('arm').classList.contains('on'))) && GAME.state === 'pause') resumePlay(); return; }
     if (ev.code === 'Tab') ev.preventDefault();
     if (IN.keys[ev.code]) return;
@@ -13992,27 +14453,29 @@ function initInput() {
       case 'ShiftLeft': case 'ShiftRight': IN.sprint = true; break;
       case 'Escape': pausePlay(); break;
       case 'KeyB': openArmory(); break;
+      case 'KeyI': hxInspect(); break;
     }
   });
   window.addEventListener('keyup', (ev) => { IN.keys[ev.code] = false; if (ev.code === 'ShiftLeft' || ev.code === 'ShiftRight') IN.sprint = false; });
   window.addEventListener('blur', () => { IN.keys = {}; IN.fire = false; IN.sprint = false; });
   cv.addEventListener('mousedown', (ev) => {
-    if (GAME.state !== 'play' || IS_TOUCH) return;
+    if (GAME.state !== 'play' || IS_TOUCH || HXE.on) return;
     if (!document.pointerLockElement && !IN.noLock) { lockPointer(); return; }
     if (ev.button === 0) IN.fire = true; if (ev.button === 2) IN.adsHeld = true;
   });
   window.addEventListener('mouseup', (ev) => { if (ev.button === 0) IN.fire = false; if (ev.button === 2) IN.adsHeld = false; });
   window.addEventListener('contextmenu', (ev) => ev.preventDefault());
   window.addEventListener('mousemove', (ev) => {
-    if (GAME.state !== 'play' || IS_TOUCH || (!document.pointerLockElement && !IN.noLock)) return;
+    if (GAME.state !== 'play' || IS_TOUCH || HXE.on || (!document.pointerLockElement && !IN.noLock)) return;
     IN.mx += clamp(ev.movementX, -200, 200) * 0.0022; IN.my += clamp(ev.movementY, -200, 200) * 0.0022;
   });
   let lastWheel = 0; window.addEventListener('wheel', (ev) => { const t = performance.now(); if (GAME.state === 'play' && t - lastWheel > 350) { lastWheel = t; IN.switchE = true; } }, { passive: true });
-  document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && GAME.state === 'play' && !IS_TOUCH && !IN.noLock) pausePlay(); });
+  document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && GAME.state === 'play' && !IS_TOUCH && !IN.noLock && !HXE.on) pausePlay(); });
   document.addEventListener('pointerlockerror', () => { IN.noLock = true; });
   // pause/end buttons
   $('resume').onclick = () => resumePlay();
   $('pArm').onclick = () => openArmory();
+  $('pHand').onclick = () => hxeOpen();
   $('pLay').onclick = () => openLayout('pause'); $('mLay').onclick = () => openLayout('menu');
   if (!IS_TOUCH) { $('pLay').style.display = 'none'; $('laySec').style.display = 'none'; }
   $('armGo').onclick = () => { equipLoadout(ARM.w, ARM.o, ARM.p); resumePlay(); };
@@ -14133,7 +14596,7 @@ function beginPlay(fresh) {
   if (IS_TOUCH) { $('touch').classList.add('on'); reqFS(); } else lockPointer();
   IN.fire = false; IN.adsHeld = false; IN.lx = IN.ly = 0; $('bAds') && $('bAds').classList.remove('act');
 }
-function pausePlay() { if (GAME.state !== 'play') return; GAME.state = 'pause'; fpsChips($('fpsS2')); $('restart').style.display = NET.active ? 'none' : ''; $('pauseNote').style.display = NET.active ? '' : 'none'; IN.fire = false; IN.keys = {}; IN.sprint = false; showScr('pause'); $('sens2').value = GAME.opts.sens; $('sens2V').textContent = (+GAME.opts.sens).toFixed(1); $('vol').value = GAME.opts.vol; $('volV').textContent = Math.round(GAME.opts.vol * 100); if (document.pointerLockElement) document.exitPointerLock(); }
+function pausePlay() { if (GAME.state !== 'play') return; GAME.state = 'pause'; $('pHand').style.display = NET.active ? 'none' : ''; fpsChips($('fpsS2')); $('restart').style.display = NET.active ? 'none' : ''; $('pauseNote').style.display = NET.active ? '' : 'none'; IN.fire = false; IN.keys = {}; IN.sprint = false; showScr('pause'); $('sens2').value = GAME.opts.sens; $('sens2V').textContent = (+GAME.opts.sens).toFixed(1); $('vol').value = GAME.opts.vol; $('volV').textContent = Math.round(GAME.opts.vol * 100); if (document.pointerLockElement) document.exitPointerLock(); }
 function resumePlay() { GAME.state = 'play'; showScr(null); if (IS_TOUCH) reqFS(); else lockPointer(); }
 function toMenu() { if (NET.active) netLeave(); GAME.state = 'menu'; setupMenuScene(); CORPSES.length = 0; HELM.list.length = 0; GRENS.length = 0; $('hud').classList.remove('on'); $('touch').classList.remove('on'); document.body.classList.remove('playing'); showScr('menu'); setMuffle(20000, 0.2); }
 
@@ -14461,7 +14924,8 @@ function loop(t) {
   if (window.__hold && GAME.state === 'play') { renderScene(true, 0); hudUpdate(0); return; }   // tests: redraw the current state without advancing it
   ENV.time += dt;
   // online, the world keeps going behind the pause and armory menus
-  if (GAME.state === 'play' || (NET.active && GAME.state === 'pause')) { dt = lbWarp(dt); GAME.now += dt; tickPlay(dt); }
+  if (HXE.on && GAME.state === 'play') { hxeTick(dt); }
+  else if (GAME.state === 'play' || (NET.active && GAME.state === 'pause')) { dt = lbWarp(dt); GAME.now += dt; tickPlay(dt); }
   else if (GAME.state === 'menu') { GAME.now += dt; tickMenu(dt); }
   else { // paused / end: keep rendering last frame
     renderScene(false, dt, true);
@@ -14568,7 +15032,7 @@ function simulate(sec, renderEvery = 0) {
   return (performance.now() - t0) / frames;
 }
 boot();
-window.__AU = AU; window.__AUX = { mkBuf, mkLoop, gunSynth, GUNSND, hitSynth }; window.__G = { HELM, helmKnock, helmPrep,  gunIcon, hudUpdate, dynResTick, R, DYNR, raycast, LIGHTS, spawnBolt, QB, handPenDetail, handSelfPen, hcDist, hcSDF, handUpdate, m4unit, KPOSE, HANDS, handsInit, handFK, handSolve, handSolve1, handPenetration, karHandCols, renderScene, stepRender: (dt) => { simulate(dt); DYN.length = 0; renderScene(true, 0); }, renderAt: (p, yaw, pitch) => { DYN.length = 0; CAM.p = p; CAM.yaw = yaw; CAM.pitch = pitch; CAM.roll = 0; renderScene(false, 0, true); }, ANIM, VMS, CHR, KARM, KAR, THM, MP4G, UGS, ugsVMState, ugsReloadPlan, ugsKnobHand, karQ, kFrameAt, karDraw, karBoltM, karReloadPlan, karReloadEvents, karVMState, startReload, chNew, chPose, chJoints, chClipAt, chFingers, chArmTo, chPalette, clipAt, animJoints, hitMarker, playerShoot, VMR, handMesh, HAND_POSES, HANDMESH, m4trs, m4mul, m4xf, VM_SKIN, HITSEQ, LAY, throwGrenade, NET, netJoin, netConnect, netLeave, openNet, buildSoldierMeshes, vmProject, camProject, MODELS, FX_FLASH, addWorldFlash, curAds, equipLoadout, openArmory, OPTICS, PLY_OPT: () => PLY.optics, gripHand, GRIP_THUMB, buildHandMesh, UNIF, botGrenade, endMatch, showEnd, simulate, updateBot, botSpawn, makeBot, fireBullet, die, GAME, ENTS, PLY, CAM, W, NAV, RANGE, rangeHud, chTexLoad, useMap, MAPS, FOR, FL, TERR, groundH, moveChar, IN, FX, VM, startMatch, beginPlay, damageEntity, poseSoldier, R, WEAPONS, CORPSES, GRENS, explode, ARROWS, LB_BODY, LBM, LBC, LBS, LBVM, LBH, LBT, lbK, lbTipAt, lbDZ, TK, tkLine, tkLen, tkLeave, lbLHand, lbRHook, handFrame, HAND_POSES, lbSlowmo, lbPop, lbWarp, IN, VM };
+window.__AU = AU; window.__AUX = { mkBuf, mkLoop, gunSynth, GUNSND, hitSynth }; window.__G = { HX, HXP, HXW, HXE, HGRIP: () => HGRIP, hgSave, hxInspect, hxeOpen, hxeClose, hxTick, hxDyn, hxContacts, HELM, helmKnock, helmPrep,  gunIcon, hudUpdate, dynResTick, R, DYNR, raycast, LIGHTS, spawnBolt, QB, handPenDetail, handSelfPen, hcDist, hcSDF, handUpdate, m4unit, KPOSE, HANDS, handsInit, handFK, handSolve, handSolve1, handPenetration, karHandCols, renderScene, stepRender: (dt) => { simulate(dt); DYN.length = 0; renderScene(true, 0); }, renderAt: (p, yaw, pitch) => { DYN.length = 0; CAM.p = p; CAM.yaw = yaw; CAM.pitch = pitch; CAM.roll = 0; renderScene(false, 0, true); }, ANIM, VMS, CHR, KARM, KAR, THM, MP4G, UGS, ugsVMState, ugsReloadPlan, ugsKnobHand, karQ, kFrameAt, karDraw, karBoltM, karReloadPlan, karReloadEvents, karVMState, startReload, chNew, chPose, chJoints, chClipAt, chFingers, chArmTo, chPalette, clipAt, animJoints, hitMarker, playerShoot, VMR, handMesh, HAND_POSES, HANDMESH, m4trs, m4mul, m4xf, VM_SKIN, HITSEQ, LAY, throwGrenade, NET, netJoin, netConnect, netLeave, openNet, buildSoldierMeshes, vmProject, camProject, MODELS, FX_FLASH, addWorldFlash, curAds, equipLoadout, openArmory, OPTICS, PLY_OPT: () => PLY.optics, gripHand, GRIP_THUMB, buildHandMesh, UNIF, botGrenade, endMatch, showEnd, simulate, updateBot, botSpawn, makeBot, fireBullet, die, GAME, ENTS, PLY, CAM, W, NAV, RANGE, rangeHud, chTexLoad, useMap, MAPS, FOR, FL, TERR, groundH, moveChar, IN, FX, VM, startMatch, beginPlay, damageEntity, poseSoldier, R, WEAPONS, CORPSES, GRENS, explode, ARROWS, LB_BODY, LBM, LBC, LBS, LBVM, LBH, LBT, lbK, lbTipAt, lbDZ, TK, tkLine, tkLen, tkLeave, lbLHand, lbRHook, handFrame, HAND_POSES, lbSlowmo, lbPop, lbWarp, IN, VM };
 
 })();</script>
 <script>
