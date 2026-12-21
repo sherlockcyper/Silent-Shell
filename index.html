@@ -4651,33 +4651,43 @@ const AU = { ctx: null, buf: {}, ok: false, vol: 0.9 };
 function audioInit() {
   if (AU.ctx) { if (AU.ctx.state !== 'running' && AU.ctx.resume) { const p = AU.ctx.resume(); if (p && p.catch) p.catch(() => { }); } return; }
   try {
-    const ctx = new (window.AudioContext || window.webkitAudioContext)(); AU.ctx = ctx;
-    const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -16; comp.knee.value = 8; comp.ratio.value = 5; comp.attack.value = 0.002; comp.release.value = 0.2;
+    // phones: a slightly bigger output buffer (~30 ms) so a busy frame can't starve the audio thread into crackling
+    const AC = window.AudioContext || window.webkitAudioContext;
+    let ctx; try { ctx = new AC({ latencyHint: AUDIO_LITE ? AUDIO_LITE_LAT : 'interactive' }); } catch (e) { ctx = new AC(); }
+    AU.ctx = ctx; if (AUDIO_LITE) ECHO.n = ECHO.nLite;
+    // glue compressor for everything but gunfire: release long enough not to ride the waveform (that was distortion)
+    const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -16; comp.knee.value = 8; comp.ratio.value = 5; comp.attack.value = 0.003; comp.release.value = 0.25;
     const muffle = ctx.createBiquadFilter(); muffle.type = 'lowpass'; muffle.frequency.value = 20000; muffle.Q.value = 0.5;
     const master = ctx.createGain(); master.gain.value = AU.vol;
     const duck = ctx.createGain(); master.connect(duck); duck.connect(muffle); muffle.connect(comp); AU.duck = duck;
-    // everything sums into AU.out, then a brick-wall limiter keeps the louder gunfire from ever clipping
-    const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -2.5; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0; lim.release.value = 0.12;
-    AU.out = ctx.createGain(); comp.connect(AU.out); AU.out.connect(lim); lim.connect(ctx.destination);
+    // everything sums into AU.out, then a limiter keeps the louder gunfire from clipping. Its release is slow (0.3 s):
+    // a fast one rode the low end of every shot and bent the waveform, which is what changed the guns' voices.
+    // The UI bus joins after it, and a last safety stage catches the rare sum of both.
+    const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -2.5; lim.knee.value = 1; lim.ratio.value = 20; lim.attack.value = 0.003; lim.release.value = 0.3;
+    const fin = ctx.createDynamicsCompressor(); fin.threshold.value = -1.2; fin.knee.value = 0; fin.ratio.value = 20; fin.attack.value = 0.001; fin.release.value = 0.25;
+    AU.out = ctx.createGain(); comp.connect(AU.out); AU.out.connect(lim); lim.connect(fin); fin.connect(ctx.destination); AU.lim = lim; AU.fin = fin;
     AU.master = master; AU.muffle = muffle;
     // gunfire bus: skips the -16 dB glue compressor that flattened every report to a pop, and goes through its own
     // gentle, slower-attack one so the crack comes through. Twins of the hit-confirm duck and the damage muffle.
-    const gComp = ctx.createDynamicsCompressor(); gComp.threshold.value = GUNMIX.thr; gComp.knee.value = 6; gComp.ratio.value = GUNMIX.ratio; gComp.attack.value = 0.005; gComp.release.value = 0.16;
+    const gComp = ctx.createDynamicsCompressor(); gComp.threshold.value = GUNMIX.thr; gComp.knee.value = 12; gComp.ratio.value = GUNMIX.ratio; gComp.attack.value = 0.008; gComp.release.value = 0.3; AU.gComp = gComp;
     AU.gMuf = ctx.createBiquadFilter(); AU.gMuf.type = 'lowpass'; AU.gMuf.frequency.value = 20000; AU.gMuf.Q.value = 0.5;
     AU.gun = ctx.createGain(); AU.gDuck = ctx.createGain(); AU.gun.gain.value = gunGain();
     AU.gun.connect(AU.gDuck); AU.gDuck.connect(AU.gMuf); AU.gMuf.connect(gComp); gComp.connect(AU.out);
     // UI bus (hit confirms): bypasses the master compressor and the damage muffle, so gunfire can't duck or bury it
     const uiLim = ctx.createDynamicsCompressor(); uiLim.threshold.value = -1.5; uiLim.knee.value = 0; uiLim.ratio.value = 20; uiLim.attack.value = 0.001; uiLim.release.value = 0.08;
-    AU.ui = ctx.createGain(); AU.ui.gain.value = 1; AU.ui.connect(uiLim); uiLim.connect(ctx.destination);
-    // reverb (village courtyard): synthesized impulse response
-    const conv = ctx.createConvolver(); conv.buffer = makeIR(ctx, 2.6); const revOut = ctx.createGain(); revOut.gain.value = 0.55;
-    AU.revOut = ctx.createGain(); AU.revOut.connect(conv); conv.connect(revOut); revOut.connect(master);
+    AU.ui = ctx.createGain(); AU.ui.gain.value = 1; AU.ui.connect(uiLim); uiLim.connect(fin);
+    // reverbs. Convolution is among the heaviest work the audio thread does, so there is ONE outdoor convolver (the
+    // map's far-field response): the old courtyard reverb and the echo's rolling tail were two long ones side by side.
+    AU.revOut = ctx.createGain(); AU.revOut.gain.value = REVMIX.out;   // the reverb sends
+    AU.rollIn = ctx.createGain(); AU.rollIn.gain.value = 0;             // the echo bus (level set by the probe)
+    AU.wet = ctx.createGain(); AU.wet.connect(master);
     const convIn = ctx.createConvolver(); convIn.buffer = makeRoomIR(ctx, 0.7); const revInO = ctx.createGain(); revInO.gain.value = 0.75;
     AU.revIn = ctx.createGain(); AU.revIn.connect(convIn); convIn.connect(revInO); revInO.connect(master);
     // AU.rev is a crossfader feeding outdoor/indoor reverbs depending on where the listener stands
     AU.rev = ctx.createGain(); AU.revO = ctx.createGain(); AU.revI = ctx.createGain(); AU.revI.gain.value = 0;
     AU.rev.connect(AU.revO); AU.rev.connect(AU.revI); AU.revO.connect(AU.revOut); AU.revI.connect(AU.revIn);
     echoInit(ctx);
+    audioKeepAlive(ctx);
     buildSounds(ctx);
     AU.ok = true;
     decodeLibrary(ctx);
@@ -4690,34 +4700,63 @@ function audioInit() {
 // the farther it is, strongest when the wall faces you square-on, panned to the side it is on; open directions stay
 // silent. Behind them a rolling far-field tail per map: in the village the houses, hedgerows and the far hills answer
 // in distinct slaps; in the forest the trunks scatter it into a long dark rumble that rolls away through the trees.
-const GUNMIX = { boost: 1.6, thr: -12, ratio: 3 };
-const ECHO = { n: 12, range: 95, k: 0.62, ref: 14, out: 0.62, outIn: 0.12, roll: { village: 0.2, hurtgen: 0.26 }, rollIn: 0.04, slap: 0.45, send: 0.9, sendRec: 0.6, sendBot: 0.55 };
+const GUNMIX = { boost: 1.3, thr: -12, ratio: 2.5 };
+const ECHO = { n: 12, nLite: 8, range: 95, minD: 6, k: 0.62, ref: 14, out: 0.62, outIn: 0.12, roll: { village: 0.2, hurtgen: 0.26 }, rollIn: 0.04, slap: 0.45, send: 0.9, sendRec: 0.6, sendBot: 0.55 };
+// REVMIX.out: the reverb sends into the unit-energy outdoor IR (0.23 = the level the old normalized courtyard reverb had)
+const REVMIX = { out: 0.23 };
+// AUDIO_LITE: phones and tablets. Fewer echo taps, shorter IRs, fewer voices, a ~30 ms output buffer.
+const AUDIO_LITE = ('ontouchstart' in window) || navigator.maxTouchPoints > 0, AUDIO_LITE_LAT = 0.03;
+// voices: every sound playing right now. Past the cap the least important, oldest one is faded out and stopped,
+// so a firefight can't pile up more sources than the phone can mix in time (that is what crackled).
+const VOICES = { list: [], max: AUDIO_LITE ? 40 : 72 };
+// speed of sound: shots closer than this are heard with their flash; only the distance past it is delayed
+const SOS_NEAR = 50;
+const sosDelay = (p) => Math.max(0, vdist(p, CAM.p) - SOS_NEAR) / 343;
+const holdAt = (prm, t) => { if (prm.cancelAndHoldAtTime) prm.cancelAndHoldAtTime(t); else { const v = prm.value; prm.cancelScheduledValues(t); prm.setValueAtTime(v, t); } };
+function audioResume() { const c = AU.ctx; if (c && c.state !== 'running' && c.state !== 'closed' && !document.hidden && c.resume) { const pr = c.resume(); if (pr && pr.catch) pr.catch(() => { }); } }
+// a suspended / interrupted context (call, notification, app in background) is resumed on the next touch or key, and
+// suspended while the page is hidden so nothing queues up and bursts out late when it comes back
+function audioKeepAlive(ctx) {
+  for (const ev of ['pointerdown', 'touchend', 'keydown']) window.addEventListener(ev, audioResume, { passive: true });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { if (ctx.state === 'running' && ctx.suspend) ctx.suspend().catch(() => { }); } else audioResume(); });
+  ctx.onstatechange = () => { if (ctx.state === 'running') { for (const v of VOICES.list.splice(0)) { try { v.src.stop(); } catch (e) { } } } };
+}
+function voiceAdd(src, g, pri) {
+  const v = { src, g, pri, t: AU.ctx.currentTime }, L = VOICES.list; L.push(v);
+  src.addEventListener('ended', () => { const i = L.indexOf(v); if (i >= 0) L.splice(i, 1); });
+  if (L.length > VOICES.max) {
+    let k = -1; for (let i = 0; i < L.length - 1; i++) if (k < 0 || L[i].pri < L[k].pri || (L[i].pri === L[k].pri && L[i].t < L[k].t)) k = i;
+    if (k >= 0) voiceFade(L.splice(k, 1)[0], 0.015);
+  }
+  return v;
+}
+function voiceFade(v, tc) { const t = AU.ctx.currentTime; try { holdAt(v.g.gain, t); v.g.gain.setTargetAtTime(0, t, tc); v.src.stop(t + tc * 6); } catch (e) { } }
 function gunGain() { return AU.vol * GUNMIX.boost * ((typeof GAME !== 'undefined' && GAME.opts.gunVol) || 1); }
 function audioVol() { if (AU.master) AU.master.gain.value = AU.vol; if (AU.gun) AU.gun.gain.value = gunGain(); }
 function echoInit(ctx) {
   AU.echo = ctx.createGain();
   const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 150; hp.Q.value = 0.5; AU.echo.connect(hp);
   AU.echoOut = ctx.createGain(); AU.echoOut.gain.value = ECHO.out; AU.echoOut.connect(AU.gun);
-  AU.taps = [];
+  AU.taps = []; AU.panAt = 0;
   for (let i = 0; i < ECHO.n; i++) {
     const a = i / ECHO.n * TAU, d = ctx.createDelay(1.2), lp = ctx.createBiquadFilter(), g = ctx.createGain(), sp = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
     d.delayTime.value = 0.2; lp.type = 'lowpass'; lp.frequency.value = 3000; lp.Q.value = 0.4; g.gain.value = 0;
     hp.connect(d); d.connect(lp); lp.connect(g); if (sp) { g.connect(sp); sp.connect(AU.echoOut); } else g.connect(AU.echoOut);
-    AU.taps.push({ d, lp, g, sp, dir: [Math.cos(a), 0, Math.sin(a)] });
+    AU.taps.push({ d, lp, g, sp, dir: [Math.cos(a), 0, Math.sin(a)], dl: 0.2, pan: 0, gv: 0 });
   }
-  AU.rollIn = ctx.createGain(); hp.connect(AU.rollIn);
-  AU.rollOut = ctx.createGain(); AU.rollOut.gain.value = ECHO.roll.village; AU.rollOut.connect(AU.gun);
+  hp.connect(AU.rollIn);
   setRollIR(typeof FOR !== 'undefined' && FOR.on ? 'hurtgen' : 'village');
 }
+// the outdoor convolver: swapped (not doubled) when the map changes
 function setRollIR(kind) {
   if (!AU.ctx || !AU.rollIn || AU.rollKind === kind) return; AU.rollKind = kind;
-  if (AU.roll) { try { AU.rollIn.disconnect(AU.roll); AU.roll.disconnect(); } catch (e) { } }
-  const c = AU.ctx.createConvolver(); c.normalize = false; c.buffer = makeRollIR(AU.ctx, kind);
-  AU.rollIn.connect(c); c.connect(AU.rollOut); AU.roll = c;
+  const old = AU.roll, c = AU.ctx.createConvolver(); c.normalize = false; c.buffer = makeRollIR(AU.ctx, kind);
+  AU.revOut.connect(c); AU.rollIn.connect(c); c.connect(AU.wet); AU.roll = c;
+  if (old) { try { AU.revOut.disconnect(old); AU.rollIn.disconnect(old); old.disconnect(); } catch (e) { } }
 }
 // far-field impulse response (stereo, decorrelated). A slap is a few ms of shaped noise, darker the later it comes.
 function makeRollIR(ctx, kind) {
-  const forest = kind === 'hurtgen', sr = ctx.sampleRate, sec = forest ? 3.4 : 2.8, n = Math.floor(sr * sec), b = ctx.createBuffer(2, n, sr);
+  const forest = kind === 'hurtgen', sr = ctx.sampleRate, sec = (forest ? 3.4 : 2.8) * (AUDIO_LITE ? 0.8 : 1), n = Math.floor(sr * sec), b = ctx.createBuffer(2, n, sr);
   const R = mulberry(forest ? 4471 : 1944), rr = (a, c) => a + (c - a) * R();
   // discrete reflections [time s, gain, pan -1..1]: building fronts and hedgerows, then the far hills
   const ev = [];
@@ -4757,32 +4796,35 @@ function echoProbe(hits, indoor, now) {
   setRollIR(FOR.on ? 'hurtgen' : 'village');
   for (let i = 0; i < AU.taps.length; i++) {
     const tp = AU.taps[i], h = hits[i];
-    if (!h) { tp.g.gain.setTargetAtTime(0, now, 0.12); continue; }
-    const d = clamp(h.t, 2.5, ECHO.range), face = h.n ? Math.abs(vdot(tp.dir, h.n)) : 0.6, soft = h.mat === 'wood' ? 0.75 : h.mat === 'dirt' ? 0.55 : 1;
-    tp.d.delayTime.setTargetAtTime(Math.min(1.15, 2 * d / 343), now, 0.08);
+    // open sky, or a wall so close its echo would only comb-filter the shot itself (phasey, "a different gun")
+    if (!h || h.t < ECHO.minD) { if (tp.gv !== 0) { tp.g.gain.setTargetAtTime(0, now, 0.08); tp.gv = 0; } continue; }
+    const d = Math.min(h.t, ECHO.range), face = h.n ? Math.abs(vdot(tp.dir, h.n)) : 0.6, soft = h.mat === 'wood' ? 0.75 : h.mat === 'dirt' ? 0.55 : 1;
+    const nd = Math.min(1.15, 2 * d / 343), gv = ECHO.k * (0.25 + 0.75 * face * face) * soft / (1 + 2 * d / ECHO.ref);
+    if (Math.abs(nd - tp.dl) > Math.max(0.01, tp.dl * 0.1)) {
+      // the ray found another wall: fade the tap out, move its delay while silent, fade back in. Gliding the
+      // delay instead would sweep the pitch of whatever echo is passing through (a warbling, distorted shot).
+      holdAt(tp.g.gain, now); tp.g.gain.setTargetAtTime(0, now, 0.012);
+      holdAt(tp.d.delayTime, now); tp.d.delayTime.setValueAtTime(nd, now + 0.07);
+      tp.g.gain.setTargetAtTime(gv, now + 0.075, 0.05);
+    } else {
+      if (Math.abs(nd - tp.dl) > 0.0005) tp.d.delayTime.setTargetAtTime(nd, now, 0.3);
+      if (Math.abs(gv - tp.gv) > 0.005) tp.g.gain.setTargetAtTime(gv, now, 0.12);
+    }
+    tp.dl = nd; tp.gv = gv;
     tp.lp.frequency.setTargetAtTime(clamp(5500 * Math.exp(-d / 50), 800, 5500), now, 0.1);
-    tp.g.gain.setTargetAtTime(ECHO.k * (0.25 + 0.75 * face * face) * soft / (1 + 2 * d / ECHO.ref), now, 0.12);
   }
-  AU.echoOut.gain.setTargetAtTime(indoor ? ECHO.outIn : ECHO.out, now, 0.15);
-  AU.rollOut.gain.setTargetAtTime(indoor ? ECHO.rollIn : ECHO.roll[FOR.on ? 'hurtgen' : 'village'], now, 0.2);
+  if (AU.indoorSet !== indoor || AU.mapSet !== FOR.on) {
+    AU.indoorSet = indoor; AU.mapSet = FOR.on;
+    AU.echoOut.gain.setTargetAtTime(indoor ? ECHO.outIn : ECHO.out, now, 0.15);
+    AU.rollIn.gain.setTargetAtTime((indoor ? ECHO.rollIn : ECHO.roll[FOR.on ? 'hurtgen' : 'village']) * GUNMIX.boost, now, 0.2);
+  }
 }
 // echoes pan with the head: the wall on your left stays on your left as you turn
+// (ten times a second, and only the taps that moved: a stream of automation events every frame is itself a load)
 function echoPan() {
   if (!AU.taps || !CAM.right) return; const now = AU.ctx.currentTime;
-  for (const tp of AU.taps) if (tp.sp) tp.sp.pan.setTargetAtTime(clamp(vdot(tp.dir, CAM.right) * 0.85, -0.85, 0.85), now, 0.04);
-}
-function makeIR(ctx, sec) {
-  const sr = ctx.sampleRate, n = Math.floor(sr * sec), b = ctx.createBuffer(2, n, sr);
-  for (let ch = 0; ch < 2; ch++) {
-    const d = b.getChannelData(ch); let lp = 0;
-    for (let i = 0; i < n; i++) {
-      const t = i / sr; let x = (Math.random() * 2 - 1) * Math.exp(-t * 2.6);
-      // sparse early reflections
-      if (t < 0.12 && Math.random() < 0.004) x += (Math.random() * 2 - 1) * 2.5;
-      lp += (x - lp) * (0.25 + 0.6 * Math.exp(-t * 3)); d[i] = lp * 0.5;
-    }
-  }
-  return b;
+  if (now - AU.panAt < 0.1) return; AU.panAt = now;
+  for (const tp of AU.taps) { if (!tp.sp) continue; const pv = clamp(vdot(tp.dir, CAM.right) * 0.85, -0.85, 0.85); if (Math.abs(pv - tp.pan) > 0.03) { tp.sp.pan.setTargetAtTime(pv, now, 0.06); tp.pan = pv; } }
 }
 function makeRoomIR(ctx, sec) {
   const sr = ctx.sampleRate, n = Math.floor(sr * sec), b = ctx.createBuffer(2, n, sr);
@@ -5231,21 +5273,24 @@ function gunFallback(ctx) {
 // a gunshot = the close shot (stereo, transient-rich) + its own reverberant tail. Each shooter owns one
 // tail voice: every new shot fades the previous tail, so automatic fire rolls out as one continuous
 // tail after the last round instead of piling up into mush.
-const TAILV = {};
+const TAILV = {}, SHOTV = {};
 function gunshot(snd, o = {}) {
   if (!AU.ok) return;
   const ind = AMB ? AMB.indoor : 0, key = o.key || 'player', ctx = AU.ctx;
-  const bus = AU.gun, rec = snd === 'kar98' || snd === 'luger' || snd === 'webley';   // these recordings carry some echo of their own
-  if (o.pos) sfx(snd, { pos: o.pos, vol: o.vol ?? 1, ref: o.ref || 6, roll: o.roll || 0.9, rev: 0.22, echo: ECHO.sendBot, sos: true, rate: o.rate || 1, norand: true, bus });
-  else sfx(snd, { vol: o.vol ?? 1, rev: ind ? 0.35 : 0.04, echo: ind ? 0.25 : (rec ? ECHO.sendRec : ECHO.send), rate: o.rate || 1, norand: true, bus });
+  const bus = AU.gun, rec = snd === 'kar98' || snd === 'luger' || snd === 'webley', pri = o.pos ? 2 : 3;   // these recordings carry some echo of their own
+  const sv = o.pos ? sfx(snd, { pos: o.pos, vol: o.vol ?? 1, ref: o.ref || 6, roll: o.roll || 0.9, rev: 0.22, echo: ECHO.sendBot, sos: true, rate: o.rate || 1, norand: true, bus, pri })
+    : sfx(snd, { vol: o.vol ?? 1, rev: ind ? 0.35 : 0.04, echo: ind ? 0.25 : (rec ? ECHO.sendRec : ECHO.send), rate: o.rate || 1, norand: true, bus, pri });
+  // automatic fire: a shooter keeps at most 3 reports (bots 2) ringing; the older ones fade under the new crack
+  // (their decay is masked anyway and the tail voice carries it), so a long burst stays a few voices, not dozens
+  if (sv && sv._v) { const q = SHOTV[key] || (SHOTV[key] = []); q.push(sv._v); while (q.length > (o.pos ? 2 : 3)) voiceFade(q.shift(), 0.025); }
   const tb = AU.buf[snd + '_tail']; if (!tb) return;
-  const delay = o.pos ? vdist(o.pos, CAM.p) / 343 : 0, at = ctx.currentTime + delay, prev = TAILV[key];
+  const delay = o.pos ? sosDelay(o.pos) : 0, at = ctx.currentTime + delay, prev = TAILV[key];
   if (prev && prev._g) { try { prev._g.gain.cancelScheduledValues(at); prev._g.gain.setTargetAtTime(0, at, 0.03); prev.stop(at + 0.25); } catch (e) { } }
   // indoors the open-air tail is swapped for the room: darker, shorter, mostly convolution
   const tv = (o.tail ?? 1) * (ind ? 0.35 : 1);
   TAILV[key] = o.pos
-    ? sfx(snd + '_tail', { pos: o.pos, vol: tv * (o.vol ?? 1), ref: (o.ref || 6) * 2.2, roll: 0.75, occl: false, sos: true, norand: true, lp: ind ? 2000 : 0, bus })
-    : sfx(snd + '_tail', { vol: tv, norand: true, lp: ind ? 2200 : 0, rev: ind ? 0.25 : 0, bus });
+    ? sfx(snd + '_tail', { pos: o.pos, vol: tv * (o.vol ?? 1), ref: (o.ref || 6) * 2.2, roll: 0.75, occl: false, sos: true, norand: true, lp: ind ? 2000 : 0, bus, pri })
+    : sfx(snd + '_tail', { vol: tv, norand: true, lp: ind ? 2200 : 0, rev: ind ? 0.25 : 0, bus, pri });
 }
 // ambience beds are synthesized after loading, a piece at a time, so the menu stays smooth
 function buildAmbientSounds(ctx, done) {
@@ -5300,11 +5345,13 @@ function buildAmbientSounds(ctx, done) {
 // play a buffer. o: {pos, vol, rate, rev, echo, far}
 function sfx(name, o = {}) {
   if (!AU.ok) return null;
+  if (AU.ctx.state !== 'running') { audioResume(); return null; }   // never queue sounds into a stopped clock
   let b = AU.buf[name] || (o.alt && AU.buf[o.alt]); if (!b) return null; if (Array.isArray(b)) b = pick(b);
   if (AU.log) AU.log.push(AU.buf[name] ? name : name + '>' + o.alt);
   const ctx = AU.ctx, src = ctx.createBufferSource(); src.buffer = b;
   src.playbackRate.value = (o.rate || 1) * (o.norand ? 1 : rand(0.96, 1.04));
   const g = ctx.createGain(); g.gain.value = o.vol ?? 1; src._g = g;
+  src._v = voiceAdd(src, g, o.pri ?? (o.ui ? 4 : 1));
   let node = src;
   if (o.lp) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = o.lp; f.Q.value = 0.6; node.connect(f); node = f; }
   if (o.pos) {
@@ -5325,7 +5372,7 @@ function sfx(name, o = {}) {
     if (o.echo) { const es = ctx.createGain(); es.gain.value = o.echo; g.connect(es); es.connect(AU.echo); }
   }
   // speed of sound: distant shots are heard after their muzzle flash
-  let delay = o.delay || 0; if (o.pos && o.sos) delay += vdist(o.pos, CAM.p) / 343;
+  let delay = o.delay || 0; if (o.pos && o.sos) delay += sosDelay(o.pos);
   src.start(ctx.currentTime + delay, b._off || 0);
   return src;
 }
@@ -5381,9 +5428,13 @@ function updateAmbience(dt) {
   // --- wind gusts ---
   AMB.gustT -= dt; if (AMB.gustT <= 0) { AMB.gustT = rand(2, 7); AMB.gustTgt = Math.pow(Math.random(), 1.6); }
   AMB.gust = damp(AMB.gust, AMB.gustTgt, 0.6, dt);
-  AMB.wind.g.gain.setTargetAtTime(0.1 + AMB.gust * 0.08, now, 0.3);
-  AMB.gustL.g.gain.setTargetAtTime(AMB.gust * 0.16, now, 0.4);
-  AMB.rust.g.gain.setTargetAtTime((0.02 + AMB.gust * 0.16) * AMB.nearLeaves, now, 0.3);
+  AMB.aT = (AMB.aT || 0) - dt;
+  if (AMB.aT <= 0) {
+    AMB.aT = 0.1;
+    AMB.wind.g.gain.setTargetAtTime(0.1 + AMB.gust * 0.08, now, 0.3);
+    AMB.gustL.g.gain.setTargetAtTime(AMB.gust * 0.16, now, 0.4);
+    AMB.rust.g.gain.setTargetAtTime((0.02 + AMB.gust * 0.16) * AMB.nearLeaves, now, 0.3);
+  }
   // --- distant battle ---
   AMB.next -= dt; if (AMB.next <= 0) { AMB.next = rand(3, 10); distantBattle(); }
   // --- aircraft flyover with doppler ---
@@ -5400,8 +5451,7 @@ function updateAmbience(dt) {
     const P = AMB.plane; P.t += dt; const p = vadd(P.start, vscale(P.vel, P.t));
     if (P.pn.positionX) { P.pn.positionX.value = p[0]; P.pn.positionY.value = p[1]; P.pn.positionZ.value = p[2]; } else P.pn.setPosition(...p);
     const toL = vnorm(vsub(CAM.p, p)), vr = vdot(P.vel, toL);
-    P.src.playbackRate.setTargetAtTime(clamp(343 / (343 - vr), 0.6, 1.6), now, 0.1);
-    P.g.gain.setTargetAtTime(0.9 * Math.min(1, P.t / 4, (P.dur - P.t) / 4), now, 0.2);
+    if (AMB.aT === 0.1) { P.src.playbackRate.setTargetAtTime(clamp(343 / (343 - vr), 0.6, 1.6), now, 0.1); P.g.gain.setTargetAtTime(0.9 * Math.min(1, P.t / 4, (P.dur - P.t) / 4), now, 0.2); }
     if (P.t > P.dur) { try { P.src.stop(); } catch (e) { } AMB.plane = null; }
   }
   // --- village sounds: church bell, crows, creaking shutter, settling rubble ---
@@ -14584,7 +14634,8 @@ function hitMarker(kill, head, limb) { HUDC.hm = 1; $('hm').classList.toggle('ki
   }
   if (kill) sfx('hm_kill', Object.assign({ alt: 'killConfirm', vol: 1.0 * HV }, o, { delay: head ? 0.09 : 0.03 }));
   // the world dips ~4 dB for an instant under the hit confirm, like a game mix ducks around feedback cues
-  if (AU.ok && AU.duck) for (const dk of [AU.duck, AU.gDuck]) { if (!dk) continue; const g = dk.gain, t0 = AU.ctx.currentTime + 0.03; g.cancelScheduledValues(t0); g.setTargetAtTime(0.62, t0, 0.008); g.setTargetAtTime(1, t0 + (kill ? 0.2 : 0.1), 0.06); }
+  // (gunfire is left alone: dipping it on every hit chopped a burst into stutters)
+  if (AU.ok && AU.duck) { const g = AU.duck.gain, t0 = AU.ctx.currentTime + 0.02; holdAt(g, t0); g.setTargetAtTime(0.8, t0, 0.02); g.setTargetAtTime(1, t0 + (kill ? 0.2 : 0.1), 0.08); }
 }
 function hudDamageFrom(p) { const d = document.createElement('i'); d._p = p.slice(); d._t = 1.6; $('dmg').appendChild(d); }
 function hudFlash(dmg) { HUDC.flash = Math.min(1, (HUDC.flash || 0) + dmg / 50); }
@@ -15270,7 +15321,7 @@ function simulate(sec, renderEvery = 0) {
   return (performance.now() - t0) / frames;
 }
 boot();
-window.__AU = AU; window.__AUX = { mkBuf, mkLoop, gunSynth, GUNSND, hitSynth }; window.__G = { BWS, audioInit, gunshot, updateAmbience, AMBf: () => AMB, ECHO, GUNMIX, HX, HXP, HXW, HXE, HGRIP: () => HGRIP, hgSave, hxInspect, hxeOpen, hxeClose, hxTick, hxDyn, hxContacts, HELM, helmKnock, helmPrep,  gunIcon, hudUpdate, dynResTick, R, DYNR, raycast, LIGHTS, spawnBolt, QB, handPenDetail, handSelfPen, hcDist, hcSDF, handUpdate, m4unit, KPOSE, HANDS, handsInit, handFK, handSolve, handSolve1, handPenetration, karHandCols, renderScene, stepRender: (dt) => { simulate(dt); DYN.length = 0; renderScene(true, 0); }, renderAt: (p, yaw, pitch) => { DYN.length = 0; CAM.p = p; CAM.yaw = yaw; CAM.pitch = pitch; CAM.roll = 0; renderScene(false, 0, true); }, ANIM, VMS, CHR, KARM, KAR, THM, MP4G, UGS, ugsVMState, ugsReloadPlan, ugsKnobHand, karQ, kFrameAt, karDraw, karBoltM, karReloadPlan, karReloadEvents, karVMState, startReload, chNew, chPose, chJoints, chClipAt, chFingers, chArmTo, chPalette, clipAt, animJoints, hitMarker, playerShoot, VMR, handMesh, HAND_POSES, HANDMESH, m4trs, m4mul, m4xf, VM_SKIN, HITSEQ, LAY, throwGrenade, NET, netJoin, netConnect, netLeave, openNet, buildSoldierMeshes, vmProject, camProject, MODELS, FX_FLASH, addWorldFlash, curAds, equipLoadout, openArmory, OPTICS, PLY_OPT: () => PLY.optics, gripHand, GRIP_THUMB, buildHandMesh, UNIF, botGrenade, endMatch, showEnd, simulate, updateBot, botSpawn, makeBot, fireBullet, die, GAME, ENTS, PLY, CAM, W, NAV, RANGE, rangeHud, chTexLoad, useMap, MAPS, FOR, FL, TERR, groundH, moveChar, IN, FX, VM, startMatch, beginPlay, damageEntity, poseSoldier, R, WEAPONS, CORPSES, GRENS, explode, ARROWS, LB_BODY, LBM, LBC, LBS, LBVM, LBH, LBT, lbK, lbTipAt, lbDZ, TK, tkLine, tkLen, tkLeave, lbLHand, lbRHook, handFrame, HAND_POSES, lbSlowmo, lbPop, lbWarp, IN, VM };
+window.__AU = AU; window.__AUX = { mkBuf, mkLoop, gunSynth, GUNSND, hitSynth }; window.__G = { VOICES, BWS, audioInit, gunshot, updateAmbience, AMBf: () => AMB, ECHO, GUNMIX, HX, HXP, HXW, HXE, HGRIP: () => HGRIP, hgSave, hxInspect, hxeOpen, hxeClose, hxTick, hxDyn, hxContacts, HELM, helmKnock, helmPrep,  gunIcon, hudUpdate, dynResTick, R, DYNR, raycast, LIGHTS, spawnBolt, QB, handPenDetail, handSelfPen, hcDist, hcSDF, handUpdate, m4unit, KPOSE, HANDS, handsInit, handFK, handSolve, handSolve1, handPenetration, karHandCols, renderScene, stepRender: (dt) => { simulate(dt); DYN.length = 0; renderScene(true, 0); }, renderAt: (p, yaw, pitch) => { DYN.length = 0; CAM.p = p; CAM.yaw = yaw; CAM.pitch = pitch; CAM.roll = 0; renderScene(false, 0, true); }, ANIM, VMS, CHR, KARM, KAR, THM, MP4G, UGS, ugsVMState, ugsReloadPlan, ugsKnobHand, karQ, kFrameAt, karDraw, karBoltM, karReloadPlan, karReloadEvents, karVMState, startReload, chNew, chPose, chJoints, chClipAt, chFingers, chArmTo, chPalette, clipAt, animJoints, hitMarker, playerShoot, VMR, handMesh, HAND_POSES, HANDMESH, m4trs, m4mul, m4xf, VM_SKIN, HITSEQ, LAY, throwGrenade, NET, netJoin, netConnect, netLeave, openNet, buildSoldierMeshes, vmProject, camProject, MODELS, FX_FLASH, addWorldFlash, curAds, equipLoadout, openArmory, OPTICS, PLY_OPT: () => PLY.optics, gripHand, GRIP_THUMB, buildHandMesh, UNIF, botGrenade, endMatch, showEnd, simulate, updateBot, botSpawn, makeBot, fireBullet, die, GAME, ENTS, PLY, CAM, W, NAV, RANGE, rangeHud, chTexLoad, useMap, MAPS, FOR, FL, TERR, groundH, moveChar, IN, FX, VM, startMatch, beginPlay, damageEntity, poseSoldier, R, WEAPONS, CORPSES, GRENS, explode, ARROWS, LB_BODY, LBM, LBC, LBS, LBVM, LBH, LBT, lbK, lbTipAt, lbDZ, TK, tkLine, tkLen, tkLeave, lbLHand, lbRHook, handFrame, HAND_POSES, lbSlowmo, lbPop, lbWarp, IN, VM };
 
 })();</script>
 <script>
