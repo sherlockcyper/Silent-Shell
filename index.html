@@ -7254,6 +7254,10 @@ const ENTS = [];
 const JN = ['head', 'neck', 'pelvis', 'lsh', 'rsh', 'lel', 'rel', 'lha', 'rha', 'lhi', 'rhi', 'lkn', 'rkn', 'lft', 'rft'];
 const SMESH = {};
 const BONE = { ua: 0.3, fa: 0.29, th: 0.45, sh: 0.45 };
+// build of the third-person soldier (bots, other players, bodies): taller and broader than the scanned model, his
+// uniform and gear carried along by the bones. len = along the legs, spine and arms (height); the others are girth,
+// across each bone. The head (and so the helmet) keeps its size: a bigger man, not a bigger head.
+const CH_BUILD = { len: 1.07, torso: 1.12, sh: 1.12, neck: 1.06, arm: 1.1, fore: 1.08, hand: 1.04, thigh: 1.1, shin: 1.08, foot: 1.05 };
 const UNIF = {
   us: { jacket: hexLin(0x50533e), jacket2: hexLin(0x484b38), pants: hexLin(0x4b4e3b), legging: hexLin(0xa49572), boot: hexLin(0x5c5753), helmet: hexLin(0x4d5236), gear: hexLin(0x736c52), belt: hexLin(0x736c52), skin: hexLin(0xc09078), buckle: hexLin(0x8a8a80), pack: hexLin(0x625d48), glove: hexLin(0xf0e8e0) },
   de: { jacket: hexLin(0x4c5042), jacket2: hexLin(0x44483b), pants: hexLin(0x46493d), legging: hexLin(0x1f1e1c), boot: hexLin(0x2e2c2a), helmet: hexLin(0x4d534b), gear: hexLin(0x403e3c), belt: hexLin(0x403e3c), skin: hexLin(0xc4977c), buckle: hexLin(0x9a9a92), pack: hexLin(0x5f5d4c) }
@@ -7740,6 +7744,7 @@ function poseSoldier(e, dt) {
   const ll = ik2(J.lsh, wL, BONE.ua, BONE.fa, vadd(vscale(up, -1), vadd(vscale(r, lerp(-0.6, -0.15, lowReady)), vscale(f, lerp(-0.2, 0.1, lowReady)))));
   J.rel = rr.elbow; J.rha = rr.hand; J.lel = ll.elbow; J.lha = ll.hand;
   e.hands = { R: hR, L: hL, pR: HF.R.pose, pL };
+  if (chUse(e) && !(typeof PLY !== 'undefined' && PLY.ent === e)) chBuildJ(e);
 }
 // ankle pitch over the stride: heel strike (toes up) -> flat stance -> heel rise/toe-off -> swing
 function footPitch(e, side) {
@@ -7789,7 +7794,9 @@ function nydarTP(wk, M, tint, so) {
   nydarDraw(wk, M, (mesh, m, gls) => { if (gls) { if (!so) DYN.push({ mesh, m, tint, blend: true, noShadow: true }); } else DYN.push({ mesh, m, tint, shadowOnly: so }); });
 }
 // ---- hitboxes ----
-const HB = [['head', 'head', null, 0.13], ['torso', 'pelvis', 'neck', 0.17], ['limb', 'lsh', 'lel', 0.065], ['limb', 'rsh', 'rel', 0.065], ['limb', 'lel', 'lha', 0.055], ['limb', 'rel', 'rha', 0.055], ['limb', 'lhi', 'lkn', 0.09], ['limb', 'rhi', 'rkn', 0.09], ['limb', 'lkn', 'lft', 0.075], ['limb', 'rkn', 'rft', 0.075], ['torso', 'lhi', 'rhi', 0.12]];
+// radii grow with the soldier's girth (CH_BUILD); the joints they join already carry his height
+// (the torso's top end stops short of the neck by the last number, so its round cap does not cover the back of the head)
+const HB = (() => { const C = CH_BUILD; return [['head', 'head', null, 0.13], ['torso', 'pelvis', 'neck', 0.17 * C.torso, 0.07], ['limb', 'lsh', 'lel', 0.065 * C.arm], ['limb', 'rsh', 'rel', 0.065 * C.arm], ['limb', 'lel', 'lha', 0.055 * C.fore], ['limb', 'rel', 'rha', 0.055 * C.fore], ['limb', 'lhi', 'lkn', 0.09 * C.thigh], ['limb', 'rhi', 'rkn', 0.09 * C.thigh], ['limb', 'lkn', 'lft', 0.075 * C.shin], ['limb', 'rkn', 'rft', 0.075 * C.shin], ['torso', 'lhi', 'rhi', 0.12 * C.torso]]; })();
 function raySeg(o, d, a, b, r, maxT) {
   // closest points between ray o+d t (t in [0,maxT]) and segment a-b
   const u = d, v = b ? vsub(b, a) : [0, 0, 0], w = vsub(o, a);
@@ -7816,8 +7823,10 @@ function rayCharacters(o, d, maxT, exclude) {
     const c = vadd(e.body.p, [0, 0.9, 0]), oc = vsub(c, o), tc = vdot(oc, d);
     if (tc < -1 || tc > maxT + 1) continue;
     if (vlen(vsub(oc, vscale(d, tc))) > 1.4) continue;
-    for (const [part, a, b, r] of HB) {
-      const h = raySeg(o, d, e.J[a], b ? e.J[b] : null, r, best ? best.t : maxT);
+    for (const [part, a, b, r, cut] of HB) {
+      let pb = b ? e.J[b] : null;
+      if (pb && cut) { const ab = vsub(pb, e.J[a]), L_ = vlen(ab); pb = vadd(e.J[a], vscale(ab, Math.max(0, L_ - cut) / (L_ || 1))); }
+      const h = raySeg(o, d, e.J[a], pb, r, best ? best.t : maxT);
       if (h && (!best || h.t < best.t)) best = { t: h.t, p: h.p, ent: e, part, joint: a };
     }
   }
@@ -8814,7 +8823,7 @@ let _fA = null, _fB = null, _fU = null;
 const ALLIDX = LOWER.concat(UPPER);
 // two sample formats: limb directions (procedural soldier) and the full skeleton (Mixamo soldier)
 const FMT_DIR = { at: clipAt, mix: (o, s, w, which) => animMix(o, s, w, which === 'U' ? UPPER : which === 'L' ? LOWER : ALLIDX), speed: (k) => ANIM.clips[k].speed, jump: (o) => { o[1] = 0.93; } };
-const FMT_FULL = { at: chClipAt, mix: chMix, speed: (k) => ANIM.full[k].speed * CHR.sc, jump: (o) => { o[1] = CHR.hY - 0.05 / CHR.sc; } };
+const FMT_FULL = { at: chClipAt, mix: chMix, speed: (k) => ANIM.full[k].speed * CHR.sc * (CHR.bL || 1), jump: (o) => { o[1] = CHR.hY - 0.05 / CHR.sc; } };
 function animLowerState(e, A, fmt = FMT_DIR) {
   const b = e.body, sp = Math.hypot(b.v[0], b.v[2]), crouch = (e.crouchA ?? 0) > 0.5;
   A.airT = b.onGround ? 0 : (A.airT || 0) + A.dt;
@@ -9102,6 +9111,7 @@ async function charInit() {
     // bone axes (rest) for axial stretch
     CHR.ax = []; for (let b = 0; b < n; b++) { const c = CHR.par.indexOf(b); CHR.ax[b] = c > 0 ? vnorm(vsub(R[c], R[b])) : [0, 1, 0]; }
     for (const k of ['L', 'R']) { const S = CHR.side[k]; CHR.ax[S.arm] = vnorm(vsub(R[S.fa], R[S.arm])); CHR.ax[S.fa] = vnorm(vsub(R[S.hand], R[S.fa])); }
+    chBuildInit();
     // rest joints + reference frames for rebuilding a pose from joint positions (ragdolls, procedural poses)
     const J0 = {}; chJointsRest(J0); CHR.J0 = J0;
     CHR.F0 = chRefFrames(J0);
@@ -9232,12 +9242,40 @@ function chMix(out, s, w, which) {
   }
   return out;
 }
+// ---- body build (CH_BUILD): per bone, us = girth (across), st = length / girth (along its rest axis), so a child
+// joint along the bone moves out by the length factor and one beside it (hips, shoulders) by the girth ----
+function chBuildInit() {
+  const C = CH_BUILD, B = CHR.B, n = CHR.n, g = new Float32Array(n).fill(1), l = new Float32Array(n).fill(1);
+  const set = (nm, gi, li) => { const b = B[nm]; if (b !== undefined) { g[b] = gi; l[b] = li; } };
+  for (const nm of ['Hips', 'Spine', 'Spine1', 'Spine2']) set(nm, C.torso, C.len);
+  set('Neck', C.neck, 1 + (C.len - 1) * 0.4); set('Head', 1, 1);
+  for (const s of ['Left', 'Right']) {
+    set(s + 'Shoulder', C.arm, C.sh); set(s + 'Arm', C.arm, C.len); set(s + 'ForeArm', C.fore, C.len);
+    set(s + 'UpLeg', C.thigh, C.len); set(s + 'Leg', C.shin, C.len); set(s + 'Foot', C.foot, C.foot); set(s + 'ToeBase', C.foot, C.foot);
+    for (let b = 0; b < n; b++) { let a = b; while (a >= 0 && a !== B[s + 'Hand']) a = CHR.par[a]; if (a >= 0) { g[b] = C.hand; l[b] = C.hand; } }
+  }
+  CHR.bU = g; CHR.bS = l.map((x, i) => x / g[i]); CHR.bL = C.len;
+}
+function chBuild(ch) { if (CHR.bU) { ch.us.set(CHR.bU); ch.st.set(CHR.bS); } else { ch.us.fill(1); ch.st.fill(1); } }
+// length of a bone in this pose's build (rest length times its scale along the bone)
+const chLenK = (ch, b) => ch.us[b] * ch.st[b];
+// a procedural pose (pistol) is laid out for the plain body: grow its joints about the ground point to the build; the
+// weapon and the hand frames on it move with it, unscaled (the arms reach them)
+function chBuildJ(e) {
+  const L = CHR.bL || 1; if (L === 1 || !e.J) return;
+  const J = e.J, o = e.body.p, gr = (v) => [o[0] + (v[0] - o[0]) * L, o[1] + (v[1] - o[1]) * L, o[2] + (v[2] - o[2]) * L];
+  for (const k of JN.concat(['chest'])) if (J[k]) J[k] = gr(J[k]);
+  if (!e.gunM) return;
+  const d = [(e.gunM[12] - o[0]) * (L - 1), (e.gunM[13] - o[1]) * (L - 1), (e.gunM[14] - o[2]) * (L - 1)];
+  const mv = (m) => { if (!m) return m; const r = m.slice(); r[12] += d[0]; r[13] += d[1]; r[14] += d[2]; return r; };
+  e.gunM = mv(e.gunM); if (e.hands) { e.hands.R = mv(e.hands.R); e.hands.L = mv(e.hands.L); }
+}
 // pose from a sample: base = ground point; legs turned to yawL, the torso progressively to yawU and the aim pitch
 function chPose(ch, S, base, yawL, yawU, pitch, mirror) {
   const nsk = CHR.nsk, n = CHR.n, q = ch.q, tf = CHR.tf, mir = CHR.mir, par = CHR.par;
-  ch.us.fill(1); ch.st.fill(1);
+  chBuild(ch);
   let rx = S[0]; const ry = S[1], rz = S[2]; if (mirror) rx = -rx;
-  const sc = CHR.sc, hx = rx * sc, hy = CHR.hC + (ry - CHR.hY) * sc, hz = rz * sc, cl = Math.cos(yawL), sl = Math.sin(yawL);
+  const sc = CHR.sc * (CHR.bL || 1), hx = rx * sc, hy = (CHR.hC + (ry - CHR.hY) * CHR.sc) * (CHR.bL || 1), hz = rz * sc, cl = Math.cos(yawL), sl = Math.sin(yawL);
   ch.p[0] = base[0] + hx * cl + hz * sl; ch.p[1] = base[1] + hy; ch.p[2] = base[2] - hx * sl + hz * cl;
   const dy = angWrap(yawU - yawL);
   for (let b = 0; b < nsk; b++) {
@@ -9270,7 +9308,7 @@ function chArmTo(ch, k, Hm, pole, tw = 0.55, lens) {
   const S = CHR.side[k], q = ch.q;
   const sh = chP(ch, S.arm), E0 = chP(ch, S.fa), W0 = chP(ch, S.hand), W = [Hm[12], Hm[13], Hm[14]];
   const [X, Y, Z] = m4cols(Hm), Hc = qFromBasis(X, Y, Z), Dh = qMul(Hc, qConj(S.Hr));
-  const ua = lens ? lens[0] : S.ua, fl = lens ? lens[1] : S.fl;
+  const ua = lens ? lens[0] : S.ua * chLenK(ch, S.arm), fl = lens ? lens[1] : S.fl * chLenK(ch, S.fa);
   const ik = ik2(sh, W, ua, fl, pole || vsub(E0, vlerp(sh, W0, 0.5)));
   // upper arm: swing onto the new elbow
   const qa0 = chQ(ch, S.arm), da = qSwing(vnorm(vsub(E0, sh)), vnorm(vsub(ik.elbow, sh))), qa = qMul(da, qa0);
@@ -9287,7 +9325,7 @@ function chArmTo(ch, k, Hm, pole, tw = 0.55, lens) {
   chSetQ(ch, S.hand, Dh);
   for (const f of S.fingers) chSetQ(ch, f, qN(qMul(dq, chQ(ch, f))));
   chSetP(ch, S.fa, ik.elbow);
-  if (lens) { ch.st[S.arm] = vdist(sh, ik.elbow) / S.ua; ch.st[S.fa] = vdist(ik.elbow, ik.hand) / S.fl; }
+  if (lens) { ch.st[S.arm] = vdist(sh, ik.elbow) / (S.ua * ch.us[S.arm]); ch.st[S.fa] = vdist(ik.elbow, ik.hand) / (S.fl * ch.us[S.fa]); }
   chSetP(ch, S.hand, ik.hand);
   chFK(ch, S.hand);
   return ik;
@@ -9345,7 +9383,7 @@ function chChainQ(a, b, c, fb) {
 }
 function chFromJ(ch, J, opt = {}) {
   const B = CHR.B, F0 = CHR.F0, J0 = CHR.J0, F = chRefFrames(J), q = ch.q;
-  ch.us.fill(1); ch.st.fill(1);
+  chBuild(ch);
   const qH = qMul(F.Fp, qConj(F0.Fp)), qC = qMul(F.Fc, qConj(F0.Fc)), qHd = qMul(F.Fh, qConj(F0.Fh));
   chSetQ(ch, B.Hips, qH); chSetQ(ch, B.Spine, qSlerpN(qH, qC, 1 / 3)); chSetQ(ch, B.Spine1, qSlerpN(qH, qC, 2 / 3)); chSetQ(ch, B.Spine2, qC);
   chSetQ(ch, B.Neck, qSlerpN(qC, qHd, 0.5)); chSetQ(ch, B.Head, qHd);
@@ -9372,7 +9410,7 @@ function chFromJ(ch, J, opt = {}) {
   }
   for (let b = CHR.nsk; b < CHR.n; b++) chSetQ(ch, b, chQ(ch, CHR.par[b]));
   // hips: the pelvis point is the middle of the hip joints
-  const off = qRot(qH, vsub(CHR.rp[B.Hips], J0.pelvis));
+  const off = qRot(qH, vscale(vsub(CHR.rp[B.Hips], J0.pelvis), CHR.bL || 1));
   chSetP(ch, B.Hips, vadd(J.pelvis, vadd(off, opt.drop ? [0, -opt.drop, 0] : [0, 0, 0])));
   chFK(ch, 0);
   for (const k of ['L', 'R']) chFingers(ch, k, HAND_POSES[opt.hands && opt.hands[k] ? (opt.pose && opt.pose[k]) || 'hold' : 'cup'] || HAND_POSES.hold);
@@ -9406,7 +9444,7 @@ function chDrawSoldier(e, J, opt) {
   if (e.rag) chFromJ(ch, J);
   else if (!e.clipMode) {
     // procedural pose (pistol): legs reach the ankles, hands go onto the weapon grips by IK
-    chFromJ(ch, J, { drop: 0.055 });
+    chFromJ(ch, J, { drop: 0.055 * (CHR.bL || 1) });
     chLegsIK(ch, J);
     if (e.hands) for (const k of ['L', 'R']) {
       const s = k.toLowerCase(); chArmTo(ch, k, e.hands[k], vsub(J[s + 'el'], vlerp(J[s + 'sh'], J[s + 'ha'], 0.5)));
@@ -9422,8 +9460,8 @@ function chDrawSoldier(e, J, opt) {
 function chLegsIK(ch, J) {
   for (const k of ['L', 'R']) {
     const S = CHR.side[k], s = k.toLowerCase(), hi = chP(ch, S.ul), kn0 = chP(ch, S.kn), ft0 = chP(ch, S.ft);
-    const T = vadd(J[s + 'ft'], [0, CHR.ankle - 0.075, 0]);
-    const ik = ik2(hi, T, S.th, S.shl, vsub(J[s + 'kn'], vlerp(J[s + 'hi'], J[s + 'ft'], 0.5)));
+    const T = vadd(J[s + 'ft'], [0, (CHR.ankle - 0.075) * (CHR.bL || 1), 0]);
+    const ik = ik2(hi, T, S.th * chLenK(ch, S.ul), S.shl * chLenK(ch, S.kn), vsub(J[s + 'kn'], vlerp(J[s + 'hi'], J[s + 'ft'], 0.5)));
     const dt = qSwing(vnorm(vsub(kn0, hi)), vnorm(vsub(ik.elbow, hi))); chSetQ(ch, S.ul, qMul(dt, chQ(ch, S.ul)));
     const qs = qMul(dt, chQ(ch, S.kn)), f0 = vnorm(qRot(dt, vsub(ft0, kn0))), ds = qSwing(f0, vnorm(vsub(ik.hand, ik.elbow)));
     const qs2 = qMul(ds, qs); chSetQ(ch, S.kn, qs2);
