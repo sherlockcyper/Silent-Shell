@@ -5100,8 +5100,8 @@ wgsInit();
 // needed). Each take was cut out, the rumble under 90 Hz taken off, the start kept sharp and the end faded: 7 draws (the
 // fingers settling on the string, then the shaft hissing back over the rest), 14 looses (the string's slap and its short
 // thrum), 17 nocks, 19 arrows laid on the rest and 9 arrows going past. Decoded, they take the place of the synthesized
-// lb_draw / lb_loose / lb_nock / lb_lay / lb_by, but only when chosen in the menu (GAME.opts.bowSnd 'rec'): the person
-// preferred the bow's own synthesized sounds, so those are the default. BWS.gain sets each one's level against the mix.
+// lb_draw / lb_loose / lb_nock / lb_lay / lb_by (the person's choice, the default); the menu's 'old' (GAME.opts.bowSnd)
+// brings the synthesized ones back. BWS.gain sets each one's level against the mix.
 const BWS = { url: 'bow/bow_snd.json', map: { brs_draw: 'lb_draw', brs_loose: 'lb_loose', brs_nock: 'lb_nock', brs_lay: 'lb_lay', brs_by: 'lb_by' },
   gain: { brs_draw: 2, brs_loose: 2.25, brs_nock: 1.5, brs_lay: 1.7, brs_by: 1.25 }, data: null, ctx: null, busy: false, done: false, syn: {} };
 async function bwsInit() {
@@ -5129,9 +5129,9 @@ function bwsDecode(ctx) {
     try { const pr = ctx.decodeAudioData(ab, ok, bad); if (pr && pr.then) pr.then(ok, bad); } catch (e) { bad(); }
   }
 }
-// the bow's voice: its synthesized sounds (default) or the recordings, swapped in place whenever the menu choice changes
+// the bow's voice: the recordings (default) or its synthesized sounds, swapped in place whenever the menu choice changes
 function bwsApply() {
-  const B = AU.buf, rec = GAME.opts.bowSnd === 'rec';
+  const B = AU.buf, rec = GAME.opts.bowSnd !== 'old';
   for (const k in BWS.map) { const to = BWS.map[k]; if (!(to in BWS.syn) && B[to]) BWS.syn[to] = B[to]; const r = B[k], y = BWS.syn[to]; if (rec && r) B[to] = r; else if (y) B[to] = y; }
 }
 bwsInit();
@@ -14305,8 +14305,8 @@ function buildMenu() {
   chips($('lbS'), [['on', 'تشغيل'], ['off', 'إيقاف']], 'bowSlow');
   if (GAME.opts.bowCant !== 'r') GAME.opts.bowCant = 'l';
   chips($('lbCantS'), [['l', 'معكوس (جديد)'], ['r', 'الاتجاه الأول']], 'bowCant');
-  if (GAME.opts.bowSnd !== 'rec') GAME.opts.bowSnd = 'syn';
-  chips($('lbSndS'), [['syn', 'الأصلية'], ['rec', 'تسجيلات حقيقية']], 'bowSnd');
+  if (GAME.opts.bowSnd !== 'old') GAME.opts.bowSnd = 'rec';
+  chips($('lbSndS'), [['rec', 'تسجيلات حقيقية'], ['old', 'الأصوات الأولى']], 'bowSnd');
   if (!GAME.opts.helmDrop) GAME.opts.helmDrop = 'on';
   chips($('hlmS'), [['on', 'تشغيل'], ['off', 'إيقاف']], 'helmDrop');
   if (!GAME.opts.handFx) GAME.opts.handFx = 'full';
