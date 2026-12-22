@@ -347,8 +347,7 @@ body.touch #ammo .m{font-size:20px}body.touch #ammo .r{font-size:11px}
     <div class="sec"><h3>ميلان القوس على الشاشة</h3><div class="chips" id="lbCantS"></div></div>
     <div class="sec"><h3>أصوات القوس</h3><div class="chips" id="lbSndS"></div></div>
     <div class="sec"><h3>سقوط الخوذة <small style="font-weight:400;color:var(--dim)">(عند إصابة الرأس)</small></h3><div class="chips" id="hlmS"></div></div>
-    <div class="sec"><h3>فيزياء اليد والأصابع <small style="font-weight:400;color:var(--dim)">(محرر القبضة: F8 أو من الاستراحة — تفقد السلاح: I)</small></h3><div class="chips" id="hfxS"></div></div>
-    <div class="sec"><h3>فيزياء اليد والأصابع <small style="font-weight:400;color:var(--dim)">(محرر القبضة: F8 أو من الاستراحة — تفقد السلاح: I)</small></h3><div class="chips" id="hfxS"></div></div>
+    <div class="sec"><h3>فيزياء اليد والأصابع <small style="font-weight:400;color:var(--dim)">(تفقد السلاح: I)</small></h3><div class="chips" id="hfxS"></div></div>
     <div class="sec"><h3>عداد الفريمات <small style="font-weight:400;color:var(--dim)">(F3 أثناء اللعب)</small></h3><div class="chips" id="fpsS"></div></div>
     <div class="sec"><h3>الدقة التلقائية <small style="font-weight:400;color:var(--dim)">(تخفّض الدقة قليلاً عند الضغط لتبقى الحركة سلسة)</small></h3><div class="chips" id="arS"></div></div>
     <div class="sec" id="laySec"><h3>أزرار اللمس</h3><button class="chip" id="mLay">تخصيص الأزرار <small>المكان · الحجم · الإخفاء</small></button></div>
@@ -393,7 +392,7 @@ body.touch #ammo .m{font-size:20px}body.touch #ammo .r{font-size:11px}
   <div class="sec"><h3>مستوى الصوت</h3><div class="rng"><input id="vol" type="range" min="0" max="1" step="0.05" value="0.9"><span class="num" id="volV">90</span></div></div>
   <div class="sec"><h3>صوت إطلاق النار</h3><div class="rng"><input id="gvol" type="range" min="0.4" max="1.6" step="0.05" value="1"><span class="num" id="gvolV">100</span></div></div>
   <div class="sec"><h3>صوت البيئة المحيطة</h3><div class="rng"><input id="avol" type="range" min="0" max="2" step="0.05" value="1"><span class="num" id="avolV">100</span></div></div>
-  <button class="btn pri" id="resume">متابعة القتال</button><button class="btn" id="pArm">تغيير السلاح والمنظار</button><button class="btn" id="pHand">✋ محرر قبضة اليد</button><button class="btn" id="pHand">✋ محرر قبضة اليد</button><button class="btn" id="pLay">تخصيص أزرار اللمس</button><button class="btn" id="restart">إعادة المباراة</button><button class="btn" id="toMenu">القائمة الرئيسية</button></div></div>
+  <button class="btn pri" id="resume">متابعة القتال</button><button class="btn" id="pArm">تغيير السلاح والمنظار</button><button class="btn" id="pLay">تخصيص أزرار اللمس</button><button class="btn" id="restart">إعادة المباراة</button><button class="btn" id="toMenu">القائمة الرئيسية</button></div></div>
 <!-- armory: change weapon & optic mid-match -->
 <div id="arm" class="scr modal"><div class="card wide"><h2>تغيير السلاح</h2>
   <div class="sec"><h3>السلاح الأساسي</h3><div class="guns" id="armGuns"></div></div>
@@ -12556,7 +12555,7 @@ const HX = { on: true, lite: false, t: 0, off: { R: null, L: null }, st: { R: nu
 // grips shipped with the game (paste the editor's export here); the player's own edits (localStorage) go on top
 const HGRIP_DEF = {};
 let HGRIP = {};
-function hgLoad() { let u = {}; try { u = JSON.parse(localStorage.getItem('ss_hgrip') || '{}') || {}; } catch (e) { } HGRIP = JSON.parse(JSON.stringify(HGRIP_DEF)); for (const w in u) HGRIP[w] = Object.assign(HGRIP[w] || {}, u[w]); HX.ver++; }
+function hgLoad() { let u = {}; try { localStorage.removeItem('ss_hgrip'); } catch (e) { }   /* the grip editor was removed: old edits are dropped, the shipped grips stand */ HGRIP = JSON.parse(JSON.stringify(HGRIP_DEF)); for (const w in u) HGRIP[w] = Object.assign(HGRIP[w] || {}, u[w]); HX.ver++; }
 function hgSave() { try { localStorage.setItem('ss_hgrip', JSON.stringify(HGRIP)); } catch (e) { } HX.ver++; }
 hgLoad();
 const hxZ4 = () => [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]];
@@ -15519,9 +15518,6 @@ function updateViewmodel(dt, now) {
   // inspecting the weapon (11i_handpro), and the grip editor's turntable
   VM.dtLast = dt;
   { const io = hxInspectPose(dt, ws); if (io) { pos = vadd(pos, [io[0], io[1], io[2]]); yaw += io[3]; pitch += io[4]; roll += io[5]; } }
-  // inspecting the weapon (11i_handpro), and the grip editor's turntable
-  VM.dtLast = dt;
-  { const io = hxInspectPose(dt, ws); if (io) { pos = vadd(pos, [io[0], io[1], io[2]]); yaw += io[3]; pitch += io[4]; roll += io[5]; } }
   // weapon local matrix (camera space)
   const [X, Y, Z] = rotBasis(yaw, pitch, roll);
   let local = m4basis(X, Y, Z, pos); if (HXE.on) local = hxeView(local, mdl.hands);
@@ -15582,12 +15578,6 @@ function updateViewmodel(dt, now) {
       pL = VM.grenPose || (VM.grenPose = Object.assign({}, HAND_POSES.hold, { g: [1, 1, 1, 1, 1] }));
       const gc = vadd(gp, [0.01, 0, 0]); VM.grenC = d > 0.15 ? [[vadd(gc, [0, -0.012, 0]), vadd(gc, [0, 0.012, 0]), 0.031], [vadd(gc, [0, 0.042, 0]), vadd(gc, [0, 0.064, 0]), 0.009]] : null;
       DYN.push({ mesh: MODELS.grenade, m: m4mul(CAM.world, m4trs(vadd(gp, [0.01, 0.0, 0.0]), 0, 0, 0)), vm: true });
-    }
-    // ---- living hands (11i_handpro): motion layers for this frame, the editor's grip overrides ----
-    hxTick(dt, { mdl, ws, a, sIn, KS, lhT, rhT });
-    if (CHR.ready && !VM.oldArms) {
-      const restR = !(rhT > 0.01) && ws.s !== 'bolt' && !(KS && ws.s === 'reload'), restL = !(lhT > 0.01) && ws.s !== 'reload' && ws.s !== 'grenade';
-      [hR, pR] = hxGripApply(mdl, HF, 'R', hR, pR, restR, KS); [hL, pL] = hxGripApply(mdl, HF, 'L', hL, pL, restL, KS);
     }
     // ---- living hands (11i_handpro): motion layers for this frame, the editor's grip overrides ----
     hxTick(dt, { mdl, ws, a, sIn, KS, lhT, rhT });
@@ -16972,8 +16962,6 @@ function buildMenu() {
   chips($('hlmS'), [['on', 'تشغيل'], ['off', 'إيقاف']], 'helmDrop');
   if (!GAME.opts.handFx) GAME.opts.handFx = 'full';
   chips($('hfxS'), [['full', 'كاملة'], ['lite', 'خفيفة'], ['off', 'إيقاف']], 'handFx');
-  if (!GAME.opts.handFx) GAME.opts.handFx = 'full';
-  chips($('hfxS'), [['full', 'كاملة'], ['lite', 'خفيفة'], ['off', 'إيقاف']], 'handFx');
   if (!GAME.opts.autoRes) GAME.opts.autoRes = 'on';
   chips($('arS'), [['on', 'تشغيل'], ['off', 'إيقاف']], 'autoRes');
   chips($('aaS'), [['off', 'إيقاف'], ['light', 'خفيفة'], ['med', 'متوسطة']], 'aimAssist');
@@ -17321,7 +17309,6 @@ function initInput() {
   window.addEventListener('keydown', (ev) => {
     if (ev.code === 'F3') { ev.preventDefault(); if (!ev.repeat) fpsCycle(); return; }
     if (HXE.on) { if (ev.code === 'Escape' || ev.code === 'F8') { ev.preventDefault(); hxeClose(); } return; }
-    if (ev.code === 'F8') { ev.preventDefault(); if (GAME.state === 'play' || GAME.state === 'pause') hxeOpen(); return; }
     if (GAME.state !== 'play') { if ((ev.code === 'Escape' || (ev.code === 'KeyB' && $('arm').classList.contains('on'))) && GAME.state === 'pause') resumePlay(); return; }
     if (ev.code === 'Tab') ev.preventDefault();
     if (IN.keys[ev.code]) return;
@@ -17360,8 +17347,6 @@ function initInput() {
   // pause/end buttons
   $('resume').onclick = () => resumePlay();
   $('pArm').onclick = () => openArmory();
-  $('pHand').onclick = () => hxeOpen();
-  $('pHand').onclick = () => hxeOpen();
   $('pLay').onclick = () => openLayout('pause'); $('mLay').onclick = () => openLayout('menu');
   if (!IS_TOUCH) { $('pLay').style.display = 'none'; $('laySec').style.display = 'none'; }
   $('armGo').onclick = () => { equipLoadout(ARM.w, ARM.o, ARM.p); resumePlay(); };
@@ -17500,7 +17485,7 @@ function beginPlay(fresh) {
   if (IS_TOUCH) { $('touch').classList.add('on'); reqFS(); } else lockPointer();
   IN.fire = false; IN.adsHeld = false; IN.lx = IN.ly = 0; tlsReset(); $('bAds') && $('bAds').classList.remove('act');
 }
-function pausePlay() { if (GAME.state !== 'play') return; GAME.state = 'pause'; if (PLY.lookQ) PLY.lookQ[0] = PLY.lookQ[1] = 0; tlsReset(); $('pHand').style.display = NET.active ? 'none' : ''; $('pHand').style.display = NET.active ? 'none' : ''; fpsChips($('fpsS2')); $('restart').style.display = NET.active ? 'none' : ''; $('pauseNote').style.display = NET.active ? '' : 'none'; IN.fire = false; IN.keys = {}; IN.sprint = false; showScr('pause'); $('sens2').value = GAME.opts.sens; $('sens2V').textContent = (+GAME.opts.sens).toFixed(2); $('adsSens2').value = GAME.opts.adsSens ?? 1; $('adsSens2V').textContent = Math.round((GAME.opts.adsSens ?? 1) * 100) + '%'; $('vol').value = GAME.opts.vol; $('volV').textContent = Math.round(GAME.opts.vol * 100); $('gvol').value = GAME.opts.gunVol || 1; $('gvolV').textContent = Math.round((GAME.opts.gunVol || 1) * 100); $('avol').value = GAME.opts.ambVol ?? 1; $('avolV').textContent = Math.round((GAME.opts.ambVol ?? 1) * 100); if (document.pointerLockElement) document.exitPointerLock(); }
+function pausePlay() { if (GAME.state !== 'play') return; GAME.state = 'pause'; if (PLY.lookQ) PLY.lookQ[0] = PLY.lookQ[1] = 0; tlsReset(); fpsChips($('fpsS2')); $('restart').style.display = NET.active ? 'none' : ''; $('pauseNote').style.display = NET.active ? '' : 'none'; IN.fire = false; IN.keys = {}; IN.sprint = false; showScr('pause'); $('sens2').value = GAME.opts.sens; $('sens2V').textContent = (+GAME.opts.sens).toFixed(2); $('adsSens2').value = GAME.opts.adsSens ?? 1; $('adsSens2V').textContent = Math.round((GAME.opts.adsSens ?? 1) * 100) + '%'; $('vol').value = GAME.opts.vol; $('volV').textContent = Math.round(GAME.opts.vol * 100); $('gvol').value = GAME.opts.gunVol || 1; $('gvolV').textContent = Math.round((GAME.opts.gunVol || 1) * 100); $('avol').value = GAME.opts.ambVol ?? 1; $('avolV').textContent = Math.round((GAME.opts.ambVol ?? 1) * 100); if (document.pointerLockElement) document.exitPointerLock(); }
 function resumePlay() { GAME.state = 'play'; showScr(null); if (IS_TOUCH) reqFS(); else lockPointer(); }
 function toMenu() { if (NET.active) netLeave(); GAME.state = 'menu'; setupMenuScene(); CORPSES.length = 0; HELM.list.length = 0; GRENS.length = 0; $('hud').classList.remove('on'); $('touch').classList.remove('on'); document.body.classList.remove('playing'); showScr('menu'); setMuffle(20000, 0.2); }
 
