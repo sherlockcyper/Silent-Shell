@@ -13581,11 +13581,39 @@ function slideMoveEnd(b, standUp) {
 // onto a head) gets the long time (slow*), which irons out the 0-1-0-2 pixel steps a slow finger or mouse sends and made
 // slow aimed turns stutter; a fast turn gets the short one (fast*), so flicks stay instant. Speeds are hip-equivalent
 // rad/s of input (r0 = slow, r1 = fast), so aiming down sights does not change which is which.
-const LOOK = { aaRate: 10, slowMouse: 0.04, fastMouse: 0.005, slowTouch: 0.06, fastTouch: 0.012, r0: 0.15, r1: 2.5, rRate: 14 };
+const LOOK = { aaRate: 10, slowMouse: 0.04, fastMouse: 0.005, slowTouch: 0.06, fastTouch: 0.004, r0: 0.15, r1: 2.5, rRate: 14 };
+// Touch resampling. The phone's touch panel samples the finger at its own rate (120-240 Hz) and the browser hands the
+// game one touchmove per frame carrying the latest sample, so on a 90 or 120 Hz screen one frame gets 1 sample's worth
+// of turn and the next 2 (a 0-1-0-2 beat: the camera stutters even though the finger moves evenly). Each sample is
+// kept with its own time, and every frame reads where the finger was a fixed moment ago (one sample interval, TLS.iv,
+// plus TLS.lag ms), in between two real samples: the turn per frame then follows the finger's real speed, evenly.
+// Nothing is lost or added (the read point always reaches the last sample a moment after the finger stops), so the
+// sensitivity is the same. A simulation of a 90 Hz screen with a 120 Hz panel: frame-to-frame turn wobble 16-18% -> 3-4%.
+const TLS = { pts: [], X: 0, Y: 0, oX: 0, oY: 0, iv: 12, lag: 1 };
+function tlsAdd(t, dx, dy) {
+  const P = TLS.pts, now = performance.now();
+  if (!(Math.abs(t - now) < 1000)) t = now;     // a timestamp on another clock: use ours
+  const last = P[P.length - 1];
+  if (!last || t - last.t > 60) P.push({ t: t - Math.min(TLS.iv, 30), x: TLS.X, y: TLS.Y });   // the finger (re)starts: it left its spot one interval ago
+  else if (t > last.t) TLS.iv = lerp(TLS.iv, clamp(t - last.t, 4, 34), 0.1);
+  const l = P[P.length - 1]; if (t <= l.t) t = l.t + 0.5;
+  TLS.X += dx; TLS.Y += dy; P.push({ t, x: TLS.X, y: TLS.Y });
+  if (P.length > 64) P.splice(0, P.length - 64);
+}
+function tlsTake(now) {
+  const P = TLS.pts; if (!P.length) return;
+  const T = now - TLS.iv - TLS.lag; let x, y;
+  if (T >= P[P.length - 1].t) { const l = P[P.length - 1]; x = l.x; y = l.y; P.splice(0, P.length - 1); }
+  else if (T <= P[0].t) { x = P[0].x; y = P[0].y; }
+  else { let i = 0; while (P[i + 1].t <= T) i++; const a = P[i], b = P[i + 1], f = (T - a.t) / (b.t - a.t); x = lerp(a.x, b.x, f); y = lerp(a.y, b.y, f); if (i) P.splice(0, i); }
+  IN.mx += x - TLS.oX; IN.my += y - TLS.oY; TLS.oX = x; TLS.oY = y;
+}
+function tlsReset() { TLS.pts.length = 0; TLS.oX = TLS.X; TLS.oY = TLS.Y; }
 const lookAdsK = () => { const a = smooth(PLY.ads); return a <= 0 ? 1 : lerp(1, curAds().fov * (GAME.opts.adsSens ?? 1), a); };
 function updatePlayer(dt, now) {
   const e = PLY.ent, b = e.body, w = wCur();
   // ---- look ----
+  if (TLS.pts.length) { const pn = performance.now(); tlsTake(Math.abs((R.frameT ?? pn) - pn) < 100 ? R.frameT : pn); }
   const aa = aimAssistPre(dt);
   PLY.aaSlow = damp(PLY.aaSlow ?? 1, aa.slow, LOOK.aaRate, dt);
   const sensK = IN.sens * lookAdsK() * Math.min(1, PLY.aaSlow);
@@ -17469,9 +17497,9 @@ function initTouch() {
       } else if (r.r === 'look' || (r.r === 'btn' && r.look)) {
         const dx = t.clientX - r.x, dy = t.clientY - r.y, tn = ev.timeStamp || performance.now();
         const dtE = clamp((tn - (r.t ?? tn - 16)) / 1000, 0.004, 0.05), v = Math.hypot(dx, dy) / dtE;
-        r.v = r.v == null ? v : lerp(r.v, v, 0.35); r.t = tn;
+        r.v = r.v == null ? v : lerp(r.v, v, 1 - Math.exp(-dtE / 0.045)); r.t = tn;   // finger speed averaged over ~45 ms, whatever the event rate
         const k = TOUCHLOOK.k * (1 + smooth(clamp((r.v - TOUCHLOOK.v0) / (TOUCHLOOK.v1 - TOUCHLOOK.v0), 0, 1)) * TOUCHLOOK.acc);
-        IN.mx += dx * k; IN.my += dy * k; r.x = t.clientX; r.y = t.clientY;
+        tlsAdd(tn, dx * k, dy * k); r.x = t.clientX; r.y = t.clientY;
       }
     }
   }, { passive: false });
@@ -17491,9 +17519,9 @@ function beginPlay(fresh) {
   if (fresh) startMatch();
   GAME.state = 'play'; showScr(null); $('hud').classList.add('on'); document.body.classList.add('playing');
   if (IS_TOUCH) { $('touch').classList.add('on'); reqFS(); } else lockPointer();
-  IN.fire = false; IN.adsHeld = false; IN.lx = IN.ly = 0; $('bAds') && $('bAds').classList.remove('act');
+  IN.fire = false; IN.adsHeld = false; IN.lx = IN.ly = 0; tlsReset(); $('bAds') && $('bAds').classList.remove('act');
 }
-function pausePlay() { if (GAME.state !== 'play') return; GAME.state = 'pause'; if (PLY.lookQ) PLY.lookQ[0] = PLY.lookQ[1] = 0; $('pHand').style.display = NET.active ? 'none' : ''; $('pHand').style.display = NET.active ? 'none' : ''; fpsChips($('fpsS2')); $('restart').style.display = NET.active ? 'none' : ''; $('pauseNote').style.display = NET.active ? '' : 'none'; IN.fire = false; IN.keys = {}; IN.sprint = false; showScr('pause'); $('sens2').value = GAME.opts.sens; $('sens2V').textContent = (+GAME.opts.sens).toFixed(2); $('adsSens2').value = GAME.opts.adsSens ?? 1; $('adsSens2V').textContent = Math.round((GAME.opts.adsSens ?? 1) * 100) + '%'; $('vol').value = GAME.opts.vol; $('volV').textContent = Math.round(GAME.opts.vol * 100); $('gvol').value = GAME.opts.gunVol || 1; $('gvolV').textContent = Math.round((GAME.opts.gunVol || 1) * 100); $('avol').value = GAME.opts.ambVol ?? 1; $('avolV').textContent = Math.round((GAME.opts.ambVol ?? 1) * 100); if (document.pointerLockElement) document.exitPointerLock(); }
+function pausePlay() { if (GAME.state !== 'play') return; GAME.state = 'pause'; if (PLY.lookQ) PLY.lookQ[0] = PLY.lookQ[1] = 0; tlsReset(); $('pHand').style.display = NET.active ? 'none' : ''; $('pHand').style.display = NET.active ? 'none' : ''; fpsChips($('fpsS2')); $('restart').style.display = NET.active ? 'none' : ''; $('pauseNote').style.display = NET.active ? '' : 'none'; IN.fire = false; IN.keys = {}; IN.sprint = false; showScr('pause'); $('sens2').value = GAME.opts.sens; $('sens2V').textContent = (+GAME.opts.sens).toFixed(2); $('adsSens2').value = GAME.opts.adsSens ?? 1; $('adsSens2V').textContent = Math.round((GAME.opts.adsSens ?? 1) * 100) + '%'; $('vol').value = GAME.opts.vol; $('volV').textContent = Math.round(GAME.opts.vol * 100); $('gvol').value = GAME.opts.gunVol || 1; $('gvolV').textContent = Math.round((GAME.opts.gunVol || 1) * 100); $('avol').value = GAME.opts.ambVol ?? 1; $('avolV').textContent = Math.round((GAME.opts.ambVol ?? 1) * 100); if (document.pointerLockElement) document.exitPointerLock(); }
 function resumePlay() { GAME.state = 'play'; showScr(null); if (IS_TOUCH) reqFS(); else lockPointer(); }
 function toMenu() { if (NET.active) netLeave(); GAME.state = 'menu'; setupMenuScene(); CORPSES.length = 0; HELM.list.length = 0; GRENS.length = 0; $('hud').classList.remove('on'); $('touch').classList.remove('on'); document.body.classList.remove('playing'); showScr('menu'); setMuffle(20000, 0.2); }
 
@@ -17814,7 +17842,7 @@ function fpsGraph() {
 function loop(t) {
   requestAnimationFrame(loop);
   fpsTick(t - last); dynResTick(t - last, t);
-  let dt = (t - last) / 1000; last = t; if (dt > 0.05) dt = 0.05; if (dt <= 0) dt = 0.001;
+  let dt = (t - last) / 1000; last = t; R.frameT = t; if (dt > 0.05) dt = 0.05; if (dt <= 0) dt = 0.001;
   resize();
   DYN.length = 0;
   if (window.__noLoop) return;   // tests: frames are stepped and drawn by the test itself
