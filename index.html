@@ -334,11 +334,10 @@ body.touch #ammo .m{font-size:20px}body.touch #ammo .r{font-size:11px}
       <div class="sec"><h3>الوقت</h3><div class="chips" id="times"></div></div>
     </div>
     <div class="row2">
-      <div class="sec"><h3>حساسية التصويب</h3><div class="rng"><input id="sens" type="range" min="0.3" max="2.5" step="0.05" value="1"><span class="num" id="sensV">1.00</span></div></div>
+      <div class="sec"><h3>حساسية التصويب</h3><div class="rng"><input id="sens" type="range" min="0.3" max="2.5" step="0.05" value="1"><span class="num" id="sensV">1.0</span></div></div>
       <div class="sec"><h3>جودة الرسوم</h3><div class="chips" id="qual"></div></div>
       <div class="sec"><h3>دقة الجنود</h3><div class="chips" id="chq"></div></div>
     </div>
-    <div class="sec"><h3>حساسية التصويب بالمهداف <small style="font-weight:400;color:var(--dim)">(100% = نفس سرعة النظر العادي)</small></h3><div class="rng"><input id="adsSens" type="range" min="0.5" max="1.5" step="0.05" value="1"><span class="num" id="adsSensV">100%</span></div></div>
     <div class="sec"><h3>مساعدة التصويب</h3><div class="chips" id="aaS"></div></div>
     <div class="sec"><h3>تأثير الرصاص</h3><div class="chips" id="trcS"></div></div>
     <div class="sec"><h3>دخان الرصاصة</h3><div class="chips" id="smkS"></div></div>
@@ -387,8 +386,7 @@ body.touch #ammo .m{font-size:20px}body.touch #ammo .r{font-size:11px}
 <!-- pause -->
 <div id="pause" class="scr modal"><div class="card"><h2>استراحة</h2>
   <p id="pauseNote" class="nst" style="display:none">أنت في مباراة أونلاين — المعركة مستمرة والآخرون ما زالوا يرونك.</p>
-  <div class="sec"><h3>حساسية التصويب</h3><div class="rng"><input id="sens2" type="range" min="0.3" max="2.5" step="0.05" value="1"><span class="num" id="sens2V">1.00</span></div></div>
-  <div class="sec"><h3>حساسية التصويب بالمهداف</h3><div class="rng"><input id="adsSens2" type="range" min="0.5" max="1.5" step="0.05" value="1"><span class="num" id="adsSens2V">100%</span></div></div>
+  <div class="sec"><h3>حساسية التصويب</h3><div class="rng"><input id="sens2" type="range" min="0.3" max="2.5" step="0.05" value="1"><span class="num" id="sens2V">1.0</span></div></div>
   <div class="sec"><h3>عداد الفريمات <small style="font-weight:400;color:var(--dim)">(F3)</small></h3><div class="chips" id="fpsS2"></div></div>
   <div class="sec"><h3>مستوى الصوت</h3><div class="rng"><input id="vol" type="range" min="0" max="1" step="0.05" value="0.9"><span class="num" id="volV">90</span></div></div>
   <div class="sec"><h3>صوت إطلاق النار</h3><div class="rng"><input id="gvol" type="range" min="0.4" max="1.6" step="0.05" value="1"><span class="num" id="gvolV">100</span></div></div>
@@ -11064,15 +11062,10 @@ const curAds = () => { const k = PLY.cur + ':' + curOptic(); if (PLY.apK !== k) 
 // snap: pressing aim with an enemy just off the crosshair turns part of the way onto him (0.16 s).
 // Only enemies in plain sight and range; levels: off / light (default) / medium (GAME.opts.aimAssist).
 const AIM_ASSIST = {
-  light: { slowHip: 0.12, slowAds: 0.2, stick: 0.3, stickAds: 0.4, pull: 0.9, snap: 0.4, snapDeg: 5 },
-  med: { slowHip: 0.25, slowAds: 0.32, stick: 0.45, stickAds: 0.6, pull: 1.6, snap: 0.6, snapDeg: 7 },
+  light: { slowHip: 0.25, slowAds: 0.35, stick: 0.3, stickAds: 0.4, pull: 0.9, snap: 0.4, snapDeg: 5 },
+  med: { slowHip: 0.4, slowAds: 0.5, stick: 0.45, stickAds: 0.6, pull: 1.6, snap: 0.6, snapDeg: 7 },
 };
 const aaEnemy = (o) => o !== PLY.ent && o.alive && (GAME.mode !== 'pvp' || o.team !== PLY.ent.team);
-function aaPoint(o, dt) {
-  const t = chestOf(o);
-  if (!o.aaP || vdist2(o.aaP, t) > 4) o.aaP = t.slice(); else { const k = 1 - Math.exp(-18 * dt); for (let i = 0; i < 3; i++) o.aaP[i] += (t[i] - o.aaP[i]) * k; }
-  return o.aaP;
-}
 function aimAssistPre(dt) {
   const L = AIM_ASSIST[GAME.opts.aimAssist ?? 'light'], A = PLY.aa || (PLY.aa = { prev: null, snap: null, ads0: false });
   const out = { slow: 1, L, tgt: null };
@@ -11081,9 +11074,7 @@ function aimAssistPre(dt) {
   let best = null;
   for (const o of ENTS) {
     if (!aaEnemy(o)) continue;
-    // aim at a steady point that moves only with his body (and smoothed again for online players' 20 Hz updates):
-    // his animated chest bone bobs every stride and breath, and a view that follows it shakes
-    const c = aaPoint(o, dt), d = vsub(c, eye), dist = vlen(d);
+    const c = o.J && o.J.chest ? o.J.chest : chestOf(o), d = vsub(c, eye), dist = vlen(d);
     if (dist > range || dist < 0.8) continue;
     const yaw = Math.atan2(-d[0], -d[2]), pitch = Math.atan2(d[1], Math.hypot(d[0], d[2]));
     const dy = angWrap(yaw - PLY.yaw), dp = pitch - PLY.pitch, err = Math.hypot(dy * Math.cos(PLY.pitch), dp);
@@ -11094,8 +11085,7 @@ function aimAssistPre(dt) {
     best = { o, yaw, pitch, dy, dp, err, cone, dist };
   }
   out.tgt = best;
-  // the slow-down is for thumbs only: a mouse is precise enough on its own, and a mouse that drags over an enemy feels heavy
-  if (best && best.err < best.cone && IS_TOUCH) {
+  if (best && best.err < best.cone) {
     const w = 1 - best.err / best.cone;   // 1 on his centre, 0 at the edge of the zone
     out.slow = 1 - lerp(L.slowHip, L.slowAds, ads) * smooth(Math.min(1, w * 1.4));
   }
@@ -11104,10 +11094,7 @@ function aimAssistPre(dt) {
 function aimAssistPost(dt, aa, looked) {
   const L = aa.L, A = PLY.aa, T = aa.tgt;
   if (!L || !A) return;
-  // "active" is held 0.2 s after the last look input: slow turns send input on some frames and not others, and the
-  // assist switching on and off frame by frame made the sights twitch
-  if (looked) A.lookAt = GAME.now;
-  const ads = smooth(PLY.ads), b = PLY.ent.body, moving = Math.hypot(b.v[0], b.v[2]) > 0.5, active = moving || GAME.now - (A.lookAt ?? -9) < 0.2;
+  const ads = smooth(PLY.ads), b = PLY.ent.body, moving = Math.hypot(b.v[0], b.v[2]) > 0.5, active = looked || moving;
   // snap on pressing aim
   const adsNow = !!IN.adsHeld;
   if (adsNow && !A.ads0 && T && T.err < L.snapDeg * PI / 180) A.snap = { o: T.o, t: 0 };
@@ -11122,7 +11109,7 @@ function aimAssistPost(dt, aa, looked) {
     // stick: follow part of his motion across the view since last frame (his strafing, or the player's own)
     if (A.prev && A.prev.o === T.o && active) {
       const k = lerp(L.stick, L.stickAds, ads) * smooth(Math.min(1, w * 1.5));
-      PLY.yaw += clamp(angWrap(T.yaw - A.prev.yaw), -0.02, 0.02) * k; PLY.pitch += clamp(T.pitch - A.prev.pitch, -0.02, 0.02) * k;
+      PLY.yaw += clamp(angWrap(T.yaw - A.prev.yaw), -0.05, 0.05) * k; PLY.pitch += clamp(T.pitch - A.prev.pitch, -0.05, 0.05) * k;
     }
     // pull: gentle, aimed only, and only while the player is doing something
     if (active && ads > 0.5) {
@@ -11153,43 +11140,15 @@ function slideMoveEnd(b, standUp) {
   PLY.slideT = 0; PLY.slideCD = GAME.now + SLIDEMOVE.cooldown;
   if (standUp && canStand(b, 1.8)) PLY.crouch = false;
 }
-// ===== look sensitivity =====
-// Aimed, the view turns by the zoom: the sight's FOV factor (curAds().fov, the tan of the half-angle, as the camera
-// uses it) times the player's aimed multiplier (GAME.opts.adsSens, 1 = the picture slides under the crosshair at the
-// same screen speed as at the hip, as CoD's "relative" 1.00). It blends with the same eased ads as the zoom, so the
-// feel never lags the picture. The old fixed 0.6 for iron sights against a 0.88-0.92 zoom made aiming ~35% heavier.
-// The aim-assist slow-down is eased in and out (aaRate per second) instead of snapping on when the crosshair crosses
-// an enemy's edge.
-// Smoothing: mouse and touch events do not arrive in step with the frames (a 125 Hz mouse on a 144 Hz screen, or a
-// touch panel sampling at 120 Hz on a 60 Hz phone), so some frames get two events and some none and the turn
-// stutters. The input goes through a very short queue (tau seconds) that hands most of it to this frame and the rest
-// to the next one or two: the turn is spread evenly over the frames and none of it is lost (the full swipe always
-// arrives). The queue adapts to the hand's speed (as the One-Euro filter): a slow, careful turn (the sights creeping
-// onto a head) gets the long time (slow*), which irons out the 0-1-0-2 pixel steps a slow finger or mouse sends and made
-// slow aimed turns stutter; a fast turn gets the short one (fast*), so flicks stay instant. Speeds are hip-equivalent
-// rad/s of input (r0 = slow, r1 = fast), so aiming down sights does not change which is which.
-const LOOK = { aaRate: 10, slowMouse: 0.04, fastMouse: 0.005, slowTouch: 0.06, fastTouch: 0.012, r0: 0.15, r1: 2.5, rRate: 14 };
-const lookAdsK = () => { const a = smooth(PLY.ads); return a <= 0 ? 1 : lerp(1, curAds().fov * (GAME.opts.adsSens ?? 1), a); };
 function updatePlayer(dt, now) {
   const e = PLY.ent, b = e.body, w = wCur();
   // ---- look ----
   const aa = aimAssistPre(dt);
-  PLY.aaSlow = damp(PLY.aaSlow ?? 1, aa.slow, LOOK.aaRate, dt);
-  const sensK = IN.sens * lookAdsK() * Math.min(1, PLY.aaSlow);
-  const rawR = Math.hypot(IN.mx, IN.my) * IN.sens / Math.max(dt, 1e-3);
-  PLY.lookR = damp(PLY.lookR || 0, rawR, LOOK.rRate, dt);
-  const fastK = smooth(clamp((PLY.lookR - LOOK.r0) / (LOOK.r1 - LOOK.r0), 0, 1));
-  const tau = IS_TOUCH ? lerp(LOOK.slowTouch, LOOK.fastTouch, fastK) : lerp(LOOK.slowMouse, LOOK.fastMouse, fastK);
-  const Q = PLY.lookQ || (PLY.lookQ = [0, 0]), lf = tau > 0 ? 1 - Math.exp(-dt / tau) : 1;
-  Q[0] += IN.mx * sensK; Q[1] += IN.my * sensK;
-  let lx = Q[0] * lf, ly = Q[1] * lf; Q[0] -= lx; Q[1] -= ly;
-  if (Math.abs(Q[0]) + Math.abs(Q[1]) < 2e-6) { lx += Q[0]; ly += Q[1]; Q[0] = Q[1] = 0; }
-  const looked = Math.hypot(lx, ly) > 1e-5;
-  PLY.yaw -= lx; PLY.pitch -= ly;
+  const sensK = IN.sens * (1 - PLY.ads * (1 - curAds().sens)) * aa.slow;
+  const looked = Math.hypot(IN.mx, IN.my) > 1e-5;
+  PLY.yaw -= IN.mx * sensK; PLY.pitch -= IN.my * sensK;
   aimAssistPost(dt, aa, looked);
-  // weapon sway follows the turn rate (per 60 Hz frame), so it is the same at 30 and 144 fps
-  const lk = Math.min(4, 1 / 60 / Math.max(dt, 1e-3));
-  VM.lastLook = [lx * lk, ly * lk];
+  VM.lastLook = [IN.mx * sensK, IN.my * sensK];
   IN.mx = IN.my = 0;
   // recoil recovery
   if (now - PLY.lastFire > 0.14 && PLY.climb > 0) { const r = Math.min(PLY.climb, PLY.climb * 6 * dt + 0.0005); PLY.climb -= r; PLY.pitch -= r * 0.75; }
@@ -11331,12 +11290,8 @@ function updatePlayer(dt, now) {
   // when standing still, settle the gait to a neutral (mid-stride) pose
   if (gaitSp < 0.3) PLY.gait = damp(PLY.gait, Math.round(PLY.gait / PI) * PI, 3, dt);
   // inertia: smoothed acceleration in view space
-  // measured in the view's own frame: speeding up, braking and side-stepping sway the weapon and the head, but a steady
-  // turn on the run does not (in world space the velocity swinging round with the view read as a sideways shove, and
-  // tilted the horizon for as long as the turn lasted)
-  const vR = b.v[0] * rt[0] + b.v[2] * rt[2], vF = b.v[0] * fwd[0] + b.v[2] * fwd[2], pvv = PLY.pvv || [vR, vF];
-  const ax = (vR - pvv[0]) / Math.max(dt, 1e-3), az = (vF - pvv[1]) / Math.max(dt, 1e-3); PLY.pvv = [vR, vF]; PLY.pv = [b.v[0], b.v[1], b.v[2]];
-  PLY.acc = [damp(PLY.acc[0], clamp(ax, -40, 40), 7, dt), damp(PLY.acc[1], clamp(az, -40, 40), 7, dt)];
+  const ax = (b.v[0] - PLY.pv[0]) / Math.max(dt, 1e-3), az = (b.v[2] - PLY.pv[2]) / Math.max(dt, 1e-3); PLY.pv = [b.v[0], b.v[1], b.v[2]];
+  PLY.acc = [damp(PLY.acc[0], clamp(ax * rt[0] + az * rt[2], -40, 40), 7, dt), damp(PLY.acc[1], clamp(ax * fwd[0] + az * fwd[2], -40, 40), 7, dt)];
   // ---- camera ----
   const eyeT = b.h - 0.12;
   PLY.eye = damp(PLY.eye, eyeT, 12, dt);
@@ -11350,8 +11305,7 @@ function updatePlayer(dt, now) {
   const gph = PLY.gait, sc = Math.pow(Math.abs(Math.cos(gph)), 0.7), sprK = PLY.spr;
   const bobY = (sc - 0.6) * (0.026 + sprK * 0.022) * PLY.bobAmp * adsK + PLY.head * 0.05 * adsK;
   const bobX = Math.sin(gph) * (0.018 + sprK * 0.012) * PLY.bobAmp * adsK;
-  // strafe lean from the side-step the player asks for (the stick / A-D), not from the velocity lagging a turn
-  const lv = PLY.mantle || PLY.slideT > 0 ? 0 : mx * speed;
+  const lv = (b.v[0] * rt[0] + b.v[2] * rt[2]);
   PLY.strafeRoll = damp(PLY.strafeRoll, -lv * 0.0045 + (PLY.slideK || 0) * 0.08, 8, dt);
   CAM.shake = Math.max(0, CAM.shake - dt * 1.8);
   const sh = CAM.shake * CAM.shake;
@@ -11361,8 +11315,8 @@ function updatePlayer(dt, now) {
   CAM.p = vadd(vadd(b.p, [0, PLY.eye + bobY + PLY.land + sh * rand(-0.05, 0.05), 0]), vscale(rt, bobX + sh * rand(-0.05, 0.05)));
   CAM.yaw = PLY.yaw + PLY.punch[1] + sh * rand(-0.02, 0.02);
   CAM.pitch = PLY.pitch + PLY.punch[0] + sh * rand(-0.02, 0.02) + Math.sin(now * 1.3) * 0.0015 * (1 - PLY.ads)
-    - (1 - sc) * 0.0042 * PLY.bobAmp * adsK + PLY.head * 0.045 * adsK - PLY.acc[1] * 0.0012 * adsK - sprK * 0.025;   // walking nod kept calm (smoother look)
-  CAM.roll = PLY.strafeRoll + PLY.punch[2] + Math.sin(gph) * (0.0035 + sprK * 0.006) * PLY.bobAmp * adsK - PLY.acc[0] * 0.001;
+    - (1 - sc) * 0.006 * PLY.bobAmp * adsK + PLY.head * 0.06 * adsK - PLY.acc[1] * 0.0012 * adsK - sprK * 0.025;
+  CAM.roll = PLY.strafeRoll + PLY.punch[2] + Math.sin(gph) * (0.005 + sprK * 0.006) * PLY.bobAmp * adsK - PLY.acc[0] * 0.001;
   // scope sway (kar98)
   if (curAds().scope && PLY.ads > 0.6) {
     const steady = IN.sprint && PLY.breath > 0.05; // shift = hold breath
@@ -13024,7 +12978,7 @@ function updateViewmodel(dt, now) {
   VM.fov = lerp(VM.fovH, mdl.vmFovA || 0.7, a);   // narrow view-model lens (≈65° horizontal, as in CoD WWII): the weapon reads big and undistorted
   // sway from look
   VM.sway[0] = damp(VM.sway[0], clamp(VM.lastLook[0] * 1.6, -0.05, 0.05), 9, dt); VM.sway[1] = damp(VM.sway[1], clamp(VM.lastLook[1] * 1.6, -0.05, 0.05), 9, dt);
-  const swk = (1 - a * 0.95) * (mdl.vmSwayK ? mdl.vmSwayK() : 1);
+  const swk = (1 - a * 0.8) * (mdl.vmSwayK ? mdl.vmSwayK() : 1);
   const ap = curAds();
   let pos = vlerp(mdl.hip, [0, -ap.sightY, ap.adsZ], a);
   const vr = mdl.vmRot || [0, 0, 0];
@@ -13475,7 +13429,7 @@ function botShoot(e, tgt, now) {
 
 // ---- 14_game.js ----
 // ===== Game logic: match, damage, death, grenades, spawns =====
-const GAME = { state: 'loading', mode: 'pvp', now: 0, opts: { enemies: 1, diff: 'regular', limit: 20, time: 600, primary: 'thompson', sens: 1, adsSens: 1, aimAssist: 'light', tracers: 'bf', smoke: 'on', quality: 'med', chq: 'hd', map: 'village', vol: 0.9, gunVol: 1, hpP: 200, hpE: 150, optics: {} }, scoreA: 0, scoreB: 0, tLeft: 600, deathT: 0, killer: null, over: false };
+const GAME = { state: 'loading', mode: 'pvp', now: 0, opts: { enemies: 1, diff: 'regular', limit: 20, time: 600, primary: 'thompson', sens: 1, aimAssist: 'light', tracers: 'bf', smoke: 'on', quality: 'med', chq: 'hd', map: 'village', vol: 0.9, gunVol: 1, hpP: 200, hpE: 150, optics: {} }, scoreA: 0, scoreB: 0, tLeft: 600, deathT: 0, killer: null, over: false };
 const CORPSES = [], GRENS = [];
 function pickSpawn(team) {
   // free-for-all and online: every spawn on the map is fair game
@@ -14467,10 +14421,8 @@ function buildMenu() {
   if (!GAME.opts.autoRes) GAME.opts.autoRes = 'on';
   chips($('arS'), [['on', 'تشغيل'], ['off', 'إيقاف']], 'autoRes');
   chips($('aaS'), [['off', 'إيقاف'], ['light', 'خفيفة'], ['med', 'متوسطة']], 'aimAssist');
-  const sens = $('sens'), sv = $('sensV'); sens.value = GAME.opts.sens; sv.textContent = (+GAME.opts.sens).toFixed(2);
-  sens.oninput = () => { GAME.opts.sens = +sens.value; sv.textContent = (+sens.value).toFixed(2); IN.sens = GAME.opts.sens; saveSettings(); };
-  const asl = $('adsSens'), asv = $('adsSensV'); asl.value = GAME.opts.adsSens ?? 1; asv.textContent = Math.round((GAME.opts.adsSens ?? 1) * 100) + '%';
-  asl.oninput = () => { GAME.opts.adsSens = +asl.value; asv.textContent = Math.round(asl.value * 100) + '%'; saveSettings(); };
+  const sens = $('sens'), sv = $('sensV'); sens.value = GAME.opts.sens; sv.textContent = (+GAME.opts.sens).toFixed(1);
+  sens.oninput = () => { GAME.opts.sens = +sens.value; sv.textContent = (+sens.value).toFixed(1); IN.sens = GAME.opts.sens; saveSettings(); };
   $('help').innerHTML = IS_TOUCH
     ? 'اللمس: اسحب يساراً للحركة · ارفع العصا للأعلى فوق خط «ركض» لتعدو (أو زر <b>ركض</b>) · اسحب يميناً للنظر · زر <b>نار</b> للإطلاق فقط (وجّه بإصبع آخر) · <b>انحناء</b> أثناء العدو = انزلاق (وجّهه بالعصا، واسحب للخلف للفرملة، وانحناء ثانيةً للنهوض) · <b>قفز</b> أمام حاجز منخفض = تسلّق · زر <b>السلاح</b> لتغيير السلاح والمنظار أثناء القتال.'
     : 'الحركة <kbd>W A S D</kbd> · عدو <kbd>Shift</kbd> (وحبس النفس بالمنظار) · قفز/تسلّق <kbd>Space</kbd> · انحناء/انزلاق <kbd>C</kbd> · تلقيم <kbd>R</kbd> · تبديل <kbd>Q</kbd> <kbd>1</kbd> <kbd>2</kbd> · تغيير السلاح والمنظار <kbd>B</kbd> · قنبلة <kbd>G</kbd> · النتائج <kbd>Tab</kbd> · تصويب بالزر الأيمن.';
@@ -14854,8 +14806,7 @@ function initInput() {
   $('toMenu').onclick = () => toMenu(); $('toMenu2').onclick = () => toMenu();
   $('again').onclick = () => beginPlay(true);
   const s2 = $('sens2'), vol = $('vol');
-  s2.oninput = () => { GAME.opts.sens = +s2.value; IN.sens = GAME.opts.sens; $('sens2V').textContent = (+s2.value).toFixed(2); saveSettings(); };
-  const as2 = $('adsSens2'); as2.oninput = () => { GAME.opts.adsSens = +as2.value; $('adsSens2V').textContent = Math.round(as2.value * 100) + '%'; saveSettings(); };
+  s2.oninput = () => { GAME.opts.sens = +s2.value; IN.sens = GAME.opts.sens; $('sens2V').textContent = (+s2.value).toFixed(1); saveSettings(); };
   vol.oninput = () => { GAME.opts.vol = +vol.value; AU.vol = GAME.opts.vol; audioVol(); $('volV').textContent = Math.round(vol.value * 100); saveSettings(); };
   const gvol = $('gvol'); gvol.oninput = () => { GAME.opts.gunVol = +gvol.value; audioVol(); $('gvolV').textContent = Math.round(gvol.value * 100); saveSettings(); };
   $('fs').onclick = () => { reqFS(); };
@@ -14867,17 +14818,7 @@ function initInput() {
   window.addEventListener('touchend', unlock); window.addEventListener('click', unlock);
   $('rotGo').onclick = () => { document.body.classList.add('rotok'); };
 }
-// raw mouse input (unadjustedMovement: no OS pointer acceleration, so a flick turns as far as a slow drag of the same
-// length); browsers without it fall back to the plain lock
-function lockPointer() {
-  if (!CANVAS.requestPointerLock) { IN.noLock = true; return; }
-  const plain = () => { try { const p = CANVAS.requestPointerLock(); if (p && p.catch) p.catch(() => { IN.noLock = true; }); } catch (e) { IN.noLock = true; } };
-  if (IN.noRaw) { plain(); return; }
-  try {
-    const p = CANVAS.requestPointerLock({ unadjustedMovement: true });
-    if (p && p.catch) p.catch((e) => { if (e && e.name === 'NotSupportedError') { IN.noRaw = true; plain(); } else IN.noLock = true; });
-  } catch (e) { IN.noRaw = true; plain(); }
-}
+function lockPointer() { if (!CANVAS.requestPointerLock) { IN.noLock = true; return; } try { const p = CANVAS.requestPointerLock(); if (p && p.catch) p.catch(() => { IN.noLock = true; }); } catch (e) { IN.noLock = true; } }
 // ===== fullscreen + landscape on phones: the browser allows both only inside a tap, so every tap re-enters them when they were lost =====
 const FS = { ok: !!(document.fullscreenEnabled || document.webkitFullscreenEnabled), busy: false };
 const isFS = () => !!(document.fullscreenElement || document.webkitFullscreenElement) || matchMedia('(display-mode: fullscreen)').matches;
@@ -14921,8 +14862,6 @@ function initTouch() {
   btn('bGren', () => { IN.gren = true; });
   btn('bPause', () => { pausePlay(); });
   const R0 = () => Math.min(innerWidth, innerHeight) * 0.13 * TOUCHK.joyS;
-  // touch look: k rad per px; slow, fine drags stay 1:1 and fast swipes gain up to +acc (finger speed v0..v1 px/s)
-  const TOUCHLOOK = { k: 0.0042, acc: 0.4, v0: 250, v1: 1800 };
   // the right-hand fire button (wherever the layout puts the two) also aims: drag the thumb on it to turn while firing.
   // With the other fire button hidden, the remaining one aims if it sits on the right half of the screen.
   const fireLook = (el) => {
@@ -14957,11 +14896,8 @@ function initTouch() {
         if (l > R_) { dx *= R_ / l; dy *= R_ / l; }
         IN.lx = dx / R_; IN.ly = -dy / R_; knob.style.transform = `translate(${dx}px,${dy}px)`;
       } else if (r.r === 'look' || (r.r === 'btn' && r.look)) {
-        const dx = t.clientX - r.x, dy = t.clientY - r.y, tn = ev.timeStamp || performance.now();
-        const dtE = clamp((tn - (r.t ?? tn - 16)) / 1000, 0.004, 0.05), v = Math.hypot(dx, dy) / dtE;
-        r.v = r.v == null ? v : lerp(r.v, v, 0.35); r.t = tn;
-        const k = TOUCHLOOK.k * (1 + smooth(clamp((r.v - TOUCHLOOK.v0) / (TOUCHLOOK.v1 - TOUCHLOOK.v0), 0, 1)) * TOUCHLOOK.acc);
-        IN.mx += dx * k; IN.my += dy * k; r.x = t.clientX; r.y = t.clientY;
+        const k = 0.0042 * (1 + Math.min(1, Math.hypot(t.clientX - r.x, t.clientY - r.y) / 40) * 0.4);
+        IN.mx += (t.clientX - r.x) * k; IN.my += (t.clientY - r.y) * k; r.x = t.clientX; r.y = t.clientY;
       }
     }
   }, { passive: false });
@@ -14983,7 +14919,7 @@ function beginPlay(fresh) {
   if (IS_TOUCH) { $('touch').classList.add('on'); reqFS(); } else lockPointer();
   IN.fire = false; IN.adsHeld = false; IN.lx = IN.ly = 0; $('bAds') && $('bAds').classList.remove('act');
 }
-function pausePlay() { if (GAME.state !== 'play') return; GAME.state = 'pause'; if (PLY.lookQ) PLY.lookQ[0] = PLY.lookQ[1] = 0; $('pHand').style.display = NET.active ? 'none' : ''; $('pHand').style.display = NET.active ? 'none' : ''; fpsChips($('fpsS2')); $('restart').style.display = NET.active ? 'none' : ''; $('pauseNote').style.display = NET.active ? '' : 'none'; IN.fire = false; IN.keys = {}; IN.sprint = false; showScr('pause'); $('sens2').value = GAME.opts.sens; $('sens2V').textContent = (+GAME.opts.sens).toFixed(2); $('adsSens2').value = GAME.opts.adsSens ?? 1; $('adsSens2V').textContent = Math.round((GAME.opts.adsSens ?? 1) * 100) + '%'; $('vol').value = GAME.opts.vol; $('volV').textContent = Math.round(GAME.opts.vol * 100); $('gvol').value = GAME.opts.gunVol || 1; $('gvolV').textContent = Math.round((GAME.opts.gunVol || 1) * 100); if (document.pointerLockElement) document.exitPointerLock(); }
+function pausePlay() { if (GAME.state !== 'play') return; GAME.state = 'pause'; $('pHand').style.display = NET.active ? 'none' : ''; $('pHand').style.display = NET.active ? 'none' : ''; fpsChips($('fpsS2')); $('restart').style.display = NET.active ? 'none' : ''; $('pauseNote').style.display = NET.active ? '' : 'none'; IN.fire = false; IN.keys = {}; IN.sprint = false; showScr('pause'); $('sens2').value = GAME.opts.sens; $('sens2V').textContent = (+GAME.opts.sens).toFixed(1); $('vol').value = GAME.opts.vol; $('volV').textContent = Math.round(GAME.opts.vol * 100); $('gvol').value = GAME.opts.gunVol || 1; $('gvolV').textContent = Math.round((GAME.opts.gunVol || 1) * 100); if (document.pointerLockElement) document.exitPointerLock(); }
 function resumePlay() { GAME.state = 'play'; showScr(null); if (IS_TOUCH) reqFS(); else lockPointer(); }
 function toMenu() { if (NET.active) netLeave(); GAME.state = 'menu'; setupMenuScene(); CORPSES.length = 0; HELM.list.length = 0; GRENS.length = 0; $('hud').classList.remove('on'); $('touch').classList.remove('on'); document.body.classList.remove('playing'); showScr('menu'); setMuffle(20000, 0.2); }
 
