@@ -7,6 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Silent Shell">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="claude:search" content="A browser first-person shooter set in World War II, in Arabic. The player fights AI soldiers or other players in free-for-all matches with rifles such as the Kar98k, Garand, Thompson and MP40 or an English longbow, with detailed reloads and scopes. Dark, cinematic 3D battlefield with touch controls for phones. Also called a WWII FPS or war shooter game.">
@@ -32,6 +33,12 @@ button{font:inherit;color:inherit;cursor:pointer}
 #loadTap{display:none;font-size:13px;color:var(--dim);animation:ldp 1.6s ease-in-out infinite}
 #load.tch #loadTap{display:block}
 #loadGo{display:none;margin-top:6px;background:var(--red);border:0;border-radius:3px;padding:14px 26px;font:400 26px/1 Lalezar,Cairo,sans-serif;color:#fff;box-shadow:0 4px 0 #6d1712;min-height:56px;animation:ldp 1.6s ease-in-out infinite}
+#iosHint{display:none;max-width:min(520px,92%);background:#0d0e0acc;border:1px solid #c9b98c55;border-radius:4px;padding:10px 14px;font-size:13.5px;line-height:1.65;color:var(--ink);text-align:right}
+#iosHint b{color:var(--brass);font-weight:800}#iosHint ol{margin:4px 0 0;padding-inline-start:20px}#iosHint svg{width:15px;height:15px;vertical-align:-2px;fill:none;stroke:#4da3ff;stroke-width:2}
+#iosHint a{color:var(--brass)}#iosNo{display:block;margin:6px auto 0;background:none;border:0;color:var(--dim);font:600 12px Cairo;text-decoration:underline}
+#load.ios #iosHint{display:block}
+#load.ios{gap:8px}#load.ios h1{font-size:clamp(30px,calc(5*var(--vw)),56px)}#load.ios #loadGo{padding:10px 22px;min-height:44px;font-size:22px;margin-top:0}
+@media (max-height:420px){#iosHint{font-size:12.5px;line-height:1.5;padding:8px 12px}}
 #load.gate #loadGo{display:block}#load.gate #loadTap,#load.gate .bar{display:none}
 @keyframes ldp{50%{opacity:.55}}
 .bar{width:min(340px,calc(70*var(--vw)));height:6px;background:#00000080;border:1px solid #c9b98c55}
@@ -306,7 +313,7 @@ body.touch #ammo .m{font-size:20px}body.touch #ammo .r{font-size:11px}
 <body>
 <canvas id="c"></canvas>
 <!-- loading -->
-<div id="load" class="scr on"><h1 dir="ltr">SILENT <b class="num">SHELL</b></h1><div class="bar"><i id="loadBar"></i></div><div id="loadTxt">تجهيز ساحة المعركة…</div><div id="loadTap">المس الشاشة للعب بملء الشاشة والوضع الأفقي</div><button id="loadGo">ادخل المعركة ▶</button></div>
+<div id="load" class="scr on"><h1 dir="ltr">SILENT <b class="num">SHELL</b></h1><div class="bar"><i id="loadBar"></i></div><div id="loadTxt">تجهيز ساحة المعركة…</div><div id="loadTap">المس الشاشة للعب بملء الشاشة والوضع الأفقي</div><div id="iosHint" dir="rtl"><b>ملء الشاشة على الآيفون</b>: متصفح الآيفون لا يسمح لأي موقع بإخفاء شريطه، لكن أيقونة على الشاشة الرئيسية تفتح اللعبة كاملة بلا شريط:<ol><li id="iosSite">افتح اللعبة في Safari من الموقع: <a href="https://sherlockcyper.github.io/Silent-Shell/" target="_blank" rel="noopener" dir="ltr">sherlockcyper.github.io/Silent-Shell</a></li><li>اضغط زر المشاركة <svg viewBox="0 0 24 24"><path d="M12 3v12M8 7l4-4 4 4M6 11H5v10h14V11h-1"/></svg> ثم «إضافة إلى الشاشة الرئيسية»</li><li>افتح Silent Shell من أيقونتها، وستعمل بملء الشاشة دائماً</li></ol><button id="iosNo">لا تُظهر هذا مجدداً</button></div><button id="loadGo">ادخل المعركة ▶</button></div>
 <!-- menu -->
 <div id="menu" class="scr"><div class="wrap">
   <div class="hero">
@@ -17435,7 +17442,20 @@ function fsAutoInit() {
   document.addEventListener('fullscreenchange', chg); document.addEventListener('webkitfullscreenchange', chg);
 }
 // after loading on a phone that is not in fullscreen yet: one big button whose tap enters fullscreen landscape and opens the menu
+// iPhone: Safari has no fullscreen for pages; a Home Screen icon opens the game as a web app with no browser bars, so say how once
+const IOS = /iPhone|iPod/.test(navigator.userAgent) || (/iPad/.test(navigator.userAgent) && !FS.ok);
+const isApp = () => navigator.standalone === true || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
+function iosGate() {
+  let seen = false; try { seen = localStorage.getItem('ss_ios_hint') === '1'; } catch (e) { }
+  if (!IOS || isApp() || seen) return Promise.resolve();
+  const L = $('load'), b = $('loadGo'); let framed = true; try { framed = window.top !== window.self; } catch (e) { }
+  $('iosSite').style.display = framed ? '' : 'none';
+  L.classList.add('gate', 'ios'); $('loadTxt').textContent = 'جاهز';
+  $('iosNo').onclick = () => { try { localStorage.setItem('ss_ios_hint', '1'); } catch (e) { } $('iosHint').style.display = 'none'; };
+  return new Promise(res => { b.onclick = () => { L.classList.remove('gate', 'ios'); res(); }; });
+}
 function fsGate() {
+  if (IS_TOUCH && !FS.ok && !isFS()) return iosGate();
   if (!IS_TOUCH || !FS.ok || isFS()) return Promise.resolve();
   const L = $('load'), b = $('loadGo'); L.classList.add('gate'); $('loadTxt').textContent = 'جاهز — اضغط للدخول بملء الشاشة';
   return new Promise(res => { b.onclick = () => { reqFS(); L.classList.remove('gate'); res(); }; });
