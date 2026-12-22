@@ -426,6 +426,7 @@ body.touch #ammo .m{font-size:20px}body.touch #ammo .r{font-size:11px}
   <div class="sec" id="netRoomsSec"><h3>الغرف المفتوحة</h3><div id="netRooms" class="rooms"></div></div>
   <div class="netb"><button class="btn pri" id="netQuick">بحث سريع</button><button class="btn" id="netNew">إنشاء غرفة جديدة</button></div>
   <div class="netb"><input id="netCode" class="inp num" maxlength="4" placeholder="رمز الغرفة" autocomplete="off" dir="ltr"><button class="btn" id="netJoinCode">انضمام بالرمز</button></div>
+  <p id="netSt2" class="nst"></p>
   <p class="nhelp" id="netHelp">لكي يلعب معك صديقك: شارك اللعبة معه من زر المشاركة في Claude (يجب أن يكون مسجّلاً الدخول)، ثم أنشئ غرفة وأرسل له رمزها، أو ليضغط «بحث سريع». السلاح والمنظار وحد القتل والوقت تُؤخذ من القائمة الرئيسية.</p>
   <button class="btn" id="netBack">رجوع</button>
 </div></div>
@@ -16286,8 +16287,12 @@ async function netConnect() {
         if (!(await loadPeerJS())) { NET.ok = false; NET.status = 'تعذّر تحميل مكتبة الاتصال — تأكد من اتصالك بالإنترنت ثم أعد فتح الصفحة.'; return false; }
         NET.api = peerApi(); NET.kind = 'peer'; NET.ok = true; NET.status = ''; return true;
       }
-      const api = await window.claude.use('room');
-      if (!api) { NET.ok = false; return false; }
+      let api = null;
+      try { api = await Promise.race([window.claude.use('room'), new Promise(r => setTimeout(() => r(null), 6000))]); } catch (e) { api = null; }
+      if (!api) {   // no claude.ai room here (another app, an old client): WebRTC rooms instead
+        if (!(await loadPeerJS())) { NET.ok = false; NET.status = 'تعذّر الاتصال بخدمة اللعب أونلاين. تأكد من الإنترنت ثم أعد فتح اللعبة.'; return false; }
+        NET.api = peerApi(); NET.kind = 'peer'; NET.ok = true; NET.status = ''; return true;
+      }
       NET.api = api; NET.ok = true;
       api.onPeers((ch) => {
         NET.lobbyPeers = ch.peers;
@@ -16317,7 +16322,7 @@ function netRooms() {
   return [...R.values()].sort((a, b) => b.n - a.n);
 }
 // ---- joining / leaving a match room ----
-const NET_ERR = { limit_reached: 'لا يمكن فتح غرفة جديدة الآن، حاول بعد قليل.', no_room: 'لا توجد غرفة بهذا الرمز (أو أن صاحبها أغلق اللعبة).', full: 'الغرفة ممتلئة.', taken: 'هذا الرمز مستخدم، جرّب مرة أخرى.', unsupported: 'متصفحك لا يدعم اللعب أونلاين (WebRTC).' };
+const NET_ERR = { limit_reached: 'لا يمكن فتح غرفة جديدة الآن، حاول بعد قليل.', no_room: 'لا توجد غرفة بهذا الرمز (أو أن صاحبها أغلق اللعبة).', full: 'الغرفة ممتلئة.', taken: 'هذا الرمز مستخدم، جرّب مرة أخرى.', unsupported: 'متصفحك لا يدعم اللعب أونلاين (WebRTC).', upstream_error: 'تعذّر الوصول إلى خادم الاتصال. تحقق من الإنترنت أو جرّب شبكة أخرى (Wi-Fi) ثم أعد المحاولة.' };
 async function netJoin(code, create, quiet) {
   if (!(await netConnect())) { netRoomsUI(); return false; }
   if (NET.active) netLeave(true);
@@ -16592,7 +16597,8 @@ function netRoomsUI() {
   $('netRoomsSec').style.display = NET.kind === 'peer' ? 'none' : '';
   if (NET.kind === 'peer') $('netHelp').textContent = 'لكي يلعب معك صديقك: اضغط «إنشاء غرفة جديدة» وأرسل له رمز الغرفة الظاهر أعلى الشاشة، ليكتبه ويضغط «انضمام بالرمز». أو اضغطا معاً «بحث سريع» لتلتقيا في غرفة عامة. ابقَ في اللعبة: إذا أغلق صاحب الغرفة الصفحة تنتهي الغرفة.';
   st.classList.toggle('bad', NET.ok === false);
-  for (const id of ['netQuick', 'netNew', 'netJoinCode']) $(id).disabled = !NET.ok;
+  { const s2 = $('netSt2'); if (s2) { s2.textContent = NET.status || (NET.ok === false ? st.textContent : ''); s2.classList.toggle('bad', NET.ok === false); } }
+  for (const id of ['netQuick', 'netNew', 'netJoinCode']) { $(id).disabled = false; $(id).style.opacity = NET.ok ? '' : '0.6'; }
   const rooms = netRooms();
   box.textContent = '';
   if (!rooms.length) { const d = document.createElement('div'); d.className = 'empty'; d.textContent = NET.ok ? 'لا توجد غرف مفتوحة الآن — أنشئ غرفة وشارك رمزها مع صديقك.' : '—'; box.appendChild(d); return; }
@@ -16682,9 +16688,15 @@ function loadPeerJS() {
   if (window.Peer) return Promise.resolve(true);
   if (loadPeerJS.p) return loadPeerJS.p;
   return (loadPeerJS.p = new Promise((res) => {
-    const s = document.createElement('script'); s.src = PEERJS_URL; s.async = true;
-    s.onload = () => res(!!window.Peer); s.onerror = () => { loadPeerJS.p = null; res(false); };
-    document.head.appendChild(s); setTimeout(() => res(!!window.Peer), 12000);
+    const srcs = ['peerjs.min.js', PEERJS_URL, 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js'];
+    const next = (i) => {
+      if (window.Peer) { res(true); return; }
+      if (i >= srcs.length) { loadPeerJS.p = null; res(false); return; }
+      const s = document.createElement('script'); s.src = srcs[i]; s.async = true; let over = false;
+      const go = () => { if (over) return; over = true; clearTimeout(t); if (window.Peer) res(true); else next(i + 1); };
+      const t = setTimeout(go, 8000); s.onload = go; s.onerror = go; document.head.appendChild(s);
+    };
+    next(0);
   }));
 }
 const peerId = (name) => 'khatt-alnar-44-' + name;   // namespaced so we don't collide with other PeerJS apps
@@ -16720,6 +16732,7 @@ function peerRoom(name, asHost) {
       }, 100);
     };
     const peer = asHost ? new P(peerId(name), { config: PEER_ICE, debug: 0 }) : new P({ config: PEER_ICE, debug: 0 });
+    if (asHost) setTimeout(() => fail('upstream_error', 'timeout'), 15000);   // the signalling server never answered
     const api = {
       name, isHost: asHost, reconnecting: false,
       presence: async (patch) => {
