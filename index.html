@@ -138,6 +138,41 @@ body.range #rngUI{display:block}
 .room small{color:var(--dim);font-size:11px;grid-column:2}
 .room .chip{grid-row:1/span 2;grid-column:3;min-height:36px}
 .card .btn[disabled]{opacity:.4}
+.avrow{display:flex;gap:8px;align-items:center}.avrow .inp{flex:1;min-width:0}
+.av{width:44px;height:44px;border-radius:4px;object-fit:cover;border:1px solid #c9b98c88;background:#0006;flex:none;cursor:pointer}
+.chip.sm{min-height:34px;padding:4px 10px;font-size:12px;white-space:nowrap}
+.wrh{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.wcode{display:flex;align-items:center;gap:8px;color:var(--dim);font-size:13px}
+.wcode b{font-size:28px;letter-spacing:4px;color:var(--khaki)}
+.wlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px;max-height:calc(42*var(--vh));overflow:auto}
+.wp{display:flex;align-items:center;gap:10px;background:#ffffff0a;border:1px solid #c9b98c33;padding:8px;border-radius:3px;min-width:0}
+.wp img,.wp .ph{width:56px;height:56px;border-radius:4px;object-fit:cover;border:1px solid #c9b98c66;flex:none;background:#0005}
+.wp img.mine{cursor:pointer}
+.wp .tx{display:flex;flex-direction:column;min-width:0;gap:1px}
+.wp .nm{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wp small{color:var(--dim);font-size:11px}
+.wp.host{border-color:#e8c170aa;background:#e8c17012}
+.wp.me .nm{color:#f3e8b8}
+.wp.empty{opacity:.45;border-style:dashed}
+.wp .avc{align-self:flex-start;margin-top:3px;background:none;border:1px solid #c9b98c55;color:var(--khaki);font:700 11px Cairo,sans-serif;padding:2px 8px;border-radius:3px;cursor:pointer}
+#wrCount{color:var(--dim);font-size:12px;font-weight:400}
+.ncfg{display:grid;grid-template-columns:1fr 1fr;gap:8px 14px}.ncfg .sec:first-child,.ncfg .sec:nth-child(2){grid-column:span 1}
+@media (max-width:560px){ .ncfg{grid-template-columns:1fr} }
+#wrTeam{margin-inline-start:8px;vertical-align:middle}
+#wroom .netb{position:sticky;bottom:calc(-1*clamp(12px,calc(3*var(--vw)),30px));background:linear-gradient(#14160f00,#14160f 30%);padding:10px 0 4px;margin-bottom:-4px}
+#wrList{display:flex;flex-direction:column;gap:8px}
+.wteam h4{margin:0 0 6px;font:800 13px Cairo,sans-serif;color:var(--khaki)}
+.wteam.A h4{color:#cfe0a8}.wteam.B h4{color:#ff8a72}
+.wteam.A .wp{border-inline-start:3px solid #8fae5c}.wteam.B .wp{border-inline-start:3px solid #b2573f}
+#ncd{position:absolute;left:50%;top:32%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;text-align:center;z-index:3;white-space:nowrap}
+#ncd b{font:400 clamp(28px,calc(4.6*var(--vw)),44px)/1.1 Lalezar,Cairo;color:#f3e8b8;text-shadow:0 2px 12px #000,0 0 3px #000}
+#ncd small{font:700 14px Cairo,sans-serif;color:#e8dfc0;text-shadow:0 1px 4px #000;background:#0008;padding:3px 12px;border-radius:2px}
+#ncd[data-k=n]{flex-direction:column-reverse}
+#ncd[data-k=n] b{font-size:clamp(84px,calc(17*var(--vh)),150px);line-height:1}
+#ncd[data-k=go] b{font-size:clamp(56px,calc(11*var(--vh)),100px);color:#ffcf6a}
+#ncd.pop b{animation:ncdPop .9s ease-out}
+@keyframes ncdPop{0%{transform:scale(1.7);opacity:0}14%{opacity:1}100%{transform:scale(1);opacity:.94}}
+@media (max-height:500px){ .wp img,.wp .ph{width:44px;height:44px} .wcode b{font-size:22px} .wlist{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))} }
 #timer{font-size:15px;background:#00000066;padding:2px 8px;border-radius:2px}
 #lim{font-size:10px;color:var(--dim)}
 #feed{position:absolute;top:10px;right:12px;display:flex;flex-direction:column;gap:3px;align-items:flex-end;font-size:13px}
@@ -365,6 +400,7 @@ body.touch #ammo .m{font-size:20px}body.touch #ammo .r{font-size:11px}
 <!-- HUD -->
 <div id="hud">
   <div id="sup"></div><div id="vig"></div><div id="flash"></div>
+  <div id="ncd" style="display:none"><b></b><small></small></div>
   <div id="scope"><div class="gl"></div><svg id="scR" viewBox="-100 -100 200 200"></svg><div class="sh"></div></div>
   <div id="rfx"><svg viewBox="-20 -20 40 40"><circle r="11" fill="none" stroke="#ff5a36" stroke-width="1.6"/><circle r="1.7" fill="#ff7a52"/><path d="M0 -11v-4M0 11v4M-11 0h-4M11 0h4" stroke="#ff5a36" stroke-width="1.4"/></svg></div>
   <div id="nyd"><div class="gl"></div><svg class="gw" viewBox="-50 -50 100 100"><circle r="18" fill="none" stroke="#ffa06a" stroke-width="2.1"/><circle r="2.9" fill="#ffb58a"/></svg></div>
@@ -424,19 +460,28 @@ body.touch #ammo .m{font-size:20px}body.touch #ammo .r{font-size:11px}
 <div id="net" class="scr modal"><div class="card wide"><h2>اللعب أونلاين</h2>
   <p id="netSt" class="nst">جارٍ الاتصال…</p>
   <div class="row2">
-    <div class="sec"><h3>اسمك في المعركة</h3><input id="netName" class="inp" maxlength="14" placeholder="اكتب اسمك" autocomplete="off"></div>
+    <div class="sec"><h3>اسمك وصورتك</h3><div class="avrow"><img id="netAv" class="av" alt="" title="اضغط لاختيار صورتك"><input id="netName" class="inp" maxlength="14" placeholder="اكتب اسمك" autocomplete="off"><button class="chip sm" id="netAvDel">إزالة الصورة</button></div></div>
     <div class="sec"><h3>جيشك</h3><div class="chips" id="netUni"></div></div>
   </div>
-  <div class="sec"><h3>الطور</h3><div class="chips" id="netMode"></div></div>
-  <div class="sec"><h3>الخريطة</h3><div class="chips" id="netMap"></div></div>
+  <div id="netCfg" class="ncfg"></div>
   <div class="sec" id="netRoomsSec"><h3>الغرف المفتوحة</h3><div id="netRooms" class="rooms"></div></div>
   <div class="netb"><button class="btn pri" id="netQuick">بحث سريع</button><button class="btn" id="netNew">إنشاء غرفة جديدة</button></div>
   <div class="netb"><input id="netCode" class="inp num" maxlength="4" placeholder="رمز الغرفة" autocomplete="off" dir="ltr"><button class="btn" id="netJoinCode">انضمام بالرمز</button></div>
   <p id="netSt2" class="nst"></p>
-  <p class="nhelp" id="netHelp">لكي يلعب معك صديقك: شارك اللعبة معه من زر المشاركة في Claude (يجب أن يكون مسجّلاً الدخول)، ثم أنشئ غرفة وأرسل له رمزها، أو ليضغط «بحث سريع». السلاح والمنظار وحد القتل والوقت تُؤخذ من القائمة الرئيسية.</p>
+  <p class="nhelp" id="netHelp">لكي يلعب معك صديقك: شارك اللعبة معه من زر المشاركة في Claude (يجب أن يكون مسجّلاً الدخول)، ثم أنشئ غرفة وأرسل له رمزها، أو ليضغط «بحث سريع». السلاح والمنظار من القائمة الرئيسية؛ الطور والخريطة وعدد اللاعبين والوقت وحد القتل يختارها من ينشئ الغرفة ويتبعها كل من ينضم.</p>
   <p class="nhelp" id="netSiteP">صديقك لا يستخدم Claude؟ افتحا اللعبة معاً من الموقع: <a id="netSite" href="https://sherlockcyper.github.io/Silent-Shell/" target="_blank" rel="noopener" dir="ltr" style="color:var(--acc,#e8c170)">sherlockcyper.github.io/Silent-Shell</a> ثم «إنشاء غرفة جديدة» وأرسل له الرمز.</p>
   <button class="btn" id="netBack">رجوع</button>
 </div></div>
+<!-- waiting room: who is in, the owner starts the match -->
+<div id="wroom" class="scr modal"><div class="card wide">
+  <div class="wrh"><h2>غرفة الانتظار</h2><div class="wcode">رمز الغرفة <b id="wrCode" class="num" dir="ltr">----</b><button class="chip sm" id="wrShare">مشاركة الرمز</button></div></div>
+  <p id="wrInfo" class="nhelp"></p>
+  <div id="wrCfg" class="ncfg"></div>
+  <div class="sec"><h3>اللاعبون في الغرفة <span id="wrCount"></span> <button class="chip sm" id="wrTeam" style="display:none"></button></h3><div id="wrList"></div></div>
+  <p id="wrSt" class="nst"></p>
+  <div class="netb"><button class="btn" id="wrLeave">مغادرة الغرفة</button><button class="btn pri" id="wrStart" style="display:none">ابدأ المباراة</button></div>
+</div></div>
+<input type="file" id="avFile" accept="image/*" hidden>
 <!-- end -->
 <div id="end" class="scr modal"><div class="card"><h2 id="endTitle">انتصار</h2><p id="endSub" style="margin:0;color:var(--dim)"></p>
   <div class="stats"><div><span class="num" id="stK">0</span><small>قتل</small></div><div><span class="num" id="stD">0</span><small>موت</small></div><div><span class="num" id="stA">0%</span><small>الدقة</small></div><div><span class="num" id="stH">0</span><small>ضربات رأس</small></div></div>
@@ -3674,7 +3719,7 @@ async function useMap(name, prog) {
   mapMenuText();
 }
 // the map a match is played on: the forest for fights against the AI if chosen; the range and online rooms keep the village
-const wantMap = () => GAME.mode === 'online' ? (NET.cfg && NET.cfg.map === 'market' ? 'market' : 'village') : (GAME.mode === 'pvp' || GAME.mode === 'ffa' || GAME.mode === 'explore') ? (GAME.opts.map === 'hurtgen' ? 'hurtgen' : GAME.opts.map === 'market' ? 'market' : 'village') : 'village';
+const wantMap = () => GAME.mode === 'online' ? netMapKey(NET.cfg && NET.cfg.map) : (GAME.mode === 'pvp' || GAME.mode === 'ffa' || GAME.mode === 'explore') ? (GAME.opts.map === 'hurtgen' ? 'hurtgen' : GAME.opts.map === 'market' ? 'market' : 'village') : 'village';
 async function switchMapThen(name, cb) {
   showScr('load'); const bar = $('loadBar'), txt = $('loadTxt'); MAPS.busy = true;
   try { await useMap(name, (p, t) => { bar.style.width = Math.round(p * 100) + '%'; if (t) txt.textContent = t; }); }
@@ -10224,6 +10269,7 @@ function rayCharacters(o, d, maxT, exclude) {
   let best = null;
   for (const e of ENTS) {
     if (!e.alive || e === exclude || !e.J) continue;
+    if (exclude && exclude.team === e.team && (e.team === 'A' || e.team === 'B') && netTdm()) continue;   // team match: through a teammate
     // broad phase
     const c = vadd(e.body.p, [0, 0.9, 0]), oc = vsub(c, o), tc = vdot(oc, d);
     if (tc < -1 || tc > maxT + 1) continue;
@@ -13445,7 +13491,7 @@ const AIM_ASSIST = {
   light: { slowHip: 0.12, slowAds: 0.2, stick: 0.3, stickAds: 0.4, pull: 0.9, snap: 0.4, snapDeg: 5 },
   med: { slowHip: 0.25, slowAds: 0.32, stick: 0.45, stickAds: 0.6, pull: 1.6, snap: 0.6, snapDeg: 7 },
 };
-const aaEnemy = (o) => o !== PLY.ent && o.alive && (GAME.mode !== 'pvp' || o.team !== PLY.ent.team);
+const aaEnemy = (o) => o !== PLY.ent && o.alive && ((GAME.mode !== 'pvp' && !netTdm()) || o.team !== PLY.ent.team);
 function aaPoint(o, dt) {
   const t = chestOf(o);
   if (!o.aaP || vdist2(o.aaP, t) > 4) o.aaP = t.slice(); else { const k = 1 - Math.exp(-18 * dt); for (let i = 0; i < 3; i++) o.aaP[i] += (t[i] - o.aaP[i]) * k; }
@@ -15962,9 +16008,9 @@ function startMatch() {
   const o = GAME.opts;
   ENTS.length = 0; CORPSES.length = 0; HELM.list.length = 0; GRENS.length = 0; FXQ.length = 0; FX.parts.length = 0; FX.decals.length = 0; FX.tracers.length = 0; FX.trails.length = 0; FX.casings.length = 0; NOISES.length = 0; ARROWS.length = 0; LB_BODY.length = 0;
   const online = GAME.mode === 'online', ffa = GAME.mode === 'ffa';
-  const pl = newSoldier({ name: 'أنت', uni: online ? NET.uni : 'us', team: 'A', weapon: o.primary, isPlayer: true });
-  ENTS.push(pl);
-  const range = GAME.mode === 'range', sp = range ? { p: RANGE.p, yaw: RANGE.yaw } : pickSpawn('A', pl); pl.body.p = sp.p.slice(); pl.yaw = sp.yaw;
+  const pl = newSoldier({ name: 'أنت', uni: online ? NET.uni : 'us', team: online && NET.cfg && NET.cfg.m === 'tdm' ? NET.team || 'A' : 'A', weapon: o.primary, isPlayer: true });
+  ENTS.push(pl); if (online) NET.peers.clear();
+  const range = GAME.mode === 'range', sp = range ? { p: RANGE.p, yaw: RANGE.yaw } : netTeamSpawn(pl) || pickSpawn('A', pl); pl.body.p = sp.p.slice(); pl.yaw = sp.yaw;
   pl.hpMax = online ? (NET.cfg ? NET.cfg.hp : 150) : (o.hpP || 100); pl.hp = pl.hpMax; pl.spawnT = GAME.now;
   playerSetup(pl, o.primary);
   const botW = ['mp40', 'kar98', 'mp40', 'mp40', 'kar98'];
@@ -15985,6 +16031,7 @@ function damageEntity(e, dmg, info) {
   if (!e.alive || GAME.over) return;
   const now = GAME.now;
   if (now - (e.spawnT ?? -9) < 1.5 && !info.fall && !e.isDummy) return; // spawn protection (not for the range's dummies)
+  if (info.from && info.from !== e && info.from.team === e.team && netTdm()) return;   // team match: no friendly fire
   if (info.part === 'head') helmKnock(e, info);   // the helmet comes off (11h_helmet.js)
   // an online opponent's health is theirs: send them our hit (explosions are judged by each victim's own client)
   if (e.isRemote) { if (NET.active && info.from === PLY.ent && !info.explosion) { netHit(e, dmg, info); e.hp -= dmg; } return; }
@@ -16236,7 +16283,7 @@ function updateWorld(dt) {
   for (let i = NOISES.length - 1; i >= 0; i--) { NOISES[i].t += dt; if (NOISES[i].t > 0.6) NOISES.splice(i, 1); }
   updateGrenades(dt); updateArrows(dt); updateHelmets(dt);
   if (GAME.mode === 'explore') { GAME.exploreT = (GAME.exploreT || 0) + dt; exploreTick(); }
-  else if (!GAME.over && GAME.mode !== 'range') { GAME.tLeft -= dt; if (GAME.tLeft <= 0) { GAME.tLeft = 0; if (GAME.mode !== 'online') endMatch(); } }
+  else if (!GAME.over && GAME.mode !== 'range' && !netFrozen()) { GAME.tLeft -= dt; if (GAME.tLeft <= 0) { GAME.tLeft = 0; if (GAME.mode !== 'online') endMatch(); } }
 }
 
 // kill streaks and quick multi-kills: the announcer line the fight builds toward
@@ -16262,7 +16309,9 @@ function killStreak(info) {
 const NET = {
   ok: null, api: null, room: null, me: null, code: '', active: false, peers: new Map(), lobbyPeers: [],
   out: [], seq: 0, sendT: 0, rd: 1, cfg: null, adopted: false, joinT: 0, uni: 'us', mode: 'ffa',
-  hits: new Map(), shotSeq: 0, lastDir: [0, 0, -1], roundEnd: null, conn: true, connT: 0, status: ''
+  hits: new Map(), shotSeq: 0, lastDir: [0, 0, -1], roundEnd: null, conn: true, connT: 0, status: '',
+  // waiting room (14d_wait.js): phase, start id, who must be in, the others as last seen
+  ph: 'wait', gid: 0, gidDone: 0, rdy: 0, go: 0, need: null, late: false, inGame: false, team: null, joinPerf: 0, cdEnd: 0, cdN: -1, goSeenT: 0, goEnd: 0, pendStart: null, goT: 0, startT: 0, hostGoneT: 0, wmem: new Map(), wsent: '', wsentT: 0, wkey: ''
 };
 const NET_MAX = { duel: 2, ffa: 8 };
 const NET_DELAY = 110;           // ms of interpolation buffer
@@ -16309,15 +16358,15 @@ async function netConnect() {
 function netAdvertise() {
   if (!NET.api) return;
   const c = NET.cfg || {};
-  NET.api.presence({ v: 1, n: netClean(GAME.opts.netName) || 'جندي', r: NET.active ? NET.code : null, m: NET.active ? c.m || NET.mode : null, mp: NET.active ? c.map || 'village' : null, rd: NET.active ? NET.rd : 0 }).catch(() => { });
+  NET.api.presence({ v: 1, n: netClean(GAME.opts.netName) || 'جندي', r: NET.active ? NET.code : null, m: NET.active ? c.m || NET.mode : null, mp: NET.active ? c.map || 'village' : null, cp: NET.active ? c.cap || 8 : null, rd: NET.active ? NET.rd : 0 }).catch(() => { });
 }
 // open rooms, from the lobby's presence
 function netRooms() {
   const R = new Map();
   for (const p of NET.lobbyPeers) {
     const q = p.presence || {}; if (q.v !== 1 || typeof q.r !== 'string' || !/^[a-z0-9]{4}$/.test(q.r)) continue;
-    const m = q.m === 'duel' ? 'duel' : 'ffa', r = R.get(q.r) || { code: q.r, m, mp: q.mp === 'market' ? 'market' : 'village', n: 0, names: [], mine: false };
-    r.n++; r.names.push(netClean(q.n) || 'جندي'); if (p.sameTab) r.mine = true; R.set(q.r, r);
+    const m = q.m === 'tdm' ? 'tdm' : 'ffa', cap = q.m === 'duel' ? 2 : clamp((q.cp | 0) || 8, 2, 8), r = R.get(q.r) || { code: q.r, m, cap, mp: netMapKey(q.mp), n: 0, names: [], mine: false };
+    r.n++; r.names.push(netClean(q.n) || 'جندي'); if (p.sameTab) r.mine = true; if (q.ph === 'cd' || q.ph === 'play' || q.ph === 'load') r.live = true; R.set(q.r, r);
   }
   return [...R.values()].sort((a, b) => b.n - a.n);
 }
@@ -16330,18 +16379,20 @@ async function netJoin(code, create, quiet) {
   NET.status = create ? 'جارٍ إنشاء الغرفة…' : 'جارٍ الدخول إلى الغرفة…'; netRoomsUI();
   try { R = NET.kind === 'claude' ? lobbyRoom(NET.api, code) : await NET.api.join('fl44-' + code, { create }); }
   catch (e) { NET.status = NET_ERR[e && e.code] || 'تعذّر الدخول إلى الغرفة.'; if (quiet) throw e; netRoomsUI(); return false; }
-  R.cap = NET_MAX[NET.mode] || 8; NET.status = '';
-  Object.assign(NET, { room: R, code, active: true, joinT: Date.now(), rd: 1, adopted: !!create, out: [], seq: 0, roundEnd: null, conn: true });
+  NET.cfg = netCfgMine(); R.cap = NET.cfg.cap; NET.status = '';
+  Object.assign(NET, { room: R, code, active: true, joinT: Date.now(), rd: 1, adopted: !!create, out: [], seq: 0, roundEnd: null, conn: true,
+    ph: 'wait', gid: 0, gidDone: 0, rdy: 0, go: 0, need: null, late: false, inGame: false, cdEnd: 0, goSeenT: 0, goEnd: 0, pendStart: null, goT: 0, hostGoneT: 0, wsent: '', wkey: '', team: null, joinPerf: performance.now() });
+  NET.wmem.clear();
   NET.cfgFrom = NET.joinT;
-  NET.peers.clear(); NET.hits.clear(); NET.host = !!R.isHost;
-  NET.cfg = { m: NET.mode, lim: GAME.opts.limit, t: GAME.opts.time, hp: 150, map: NET.map === 'market' ? 'market' : 'village' };
+  NET.peers.clear(); NET.hits.clear(); NET.host = NET.kind === 'claude' ? !!create : !!R.isHost;   // the room's owner starts the match
   NET.uni = GAME.opts.netUni === 'de' ? 'de' : 'us';
   R.onPeers(netOnPeers, () => netLost());
   R.onConnection((c) => { NET.conn = c; NET.connT = performance.now(); });
   // a joiner takes the room's rules from whoever is already playing; alone after a moment, our own rules stand
   if (!create) setTimeout(() => { if (NET.active && NET.room === R && !NET.adopted) { NET.adopted = true; netApplyCfg(); } }, 1800);
   GAME.mode = 'online';
-  beginPlay(true);
+  openWait();          // the waiting room first; the match begins when the owner presses start
+  netWaitPub();
   netAdvertise();
   return true;
 }
@@ -16368,13 +16419,14 @@ function lobbyRoom(api, code) {
     leave: async () => {
       if (over) return; over = true;
       for (const u of subs) { try { u(); } catch (e) { } } subs = [];
-      await api.presence({ s: null, e: null, md: null, cfg: null, u: null, w: null, o: null, k: null, d: null, j: null }).catch(() => { });
+      await api.presence({ s: null, e: null, md: null, cfg: null, u: null, w: null, o: null, k: null, d: null, j: null, av: null, h: null, ph: null, g: null, rdy: null, go: null }).catch(() => { });
     },
   };
 }
 function netLeave(silent) {
   if (!NET.active) return;
   const R = NET.room; NET.active = false; NET.room = null; NET.roundEnd = null;
+  NET.ph = 'wait'; NET.inGame = false; NET.wmem.clear(); NET.need = null; { const c = $('ncd'); if (c) { c.style.display = 'none'; c._k = ''; } }
   try { R && R.leave(); } catch (e) { }
   for (const rec of NET.peers.values()) { const i = ENTS.indexOf(rec.ent); if (i >= 0) ENTS.splice(i, 1); }
   NET.peers.clear();
@@ -16390,7 +16442,7 @@ function netApplyCfg() {
 }
 // the room plays the map of whoever set its rules: if ours differs, load theirs and come back in on it
 function netMapCheck() {
-  const want = NET.cfg && NET.cfg.map === 'market' ? 'market' : 'village';
+  const want = netMapKey(NET.cfg && NET.cfg.map);
   if (!NET.active || want === MAPS.cur || MAPS.busy || GAME.state === 'menu') return;
   switchMapThen(want, () => { if (!NET.active) return; showScr(null); $('hud').classList.add('on'); if (GAME.state === 'play' || GAME.state === 'end') respawnPlayer(); hudMsg('خريطة الغرفة: ' + MAPS.names[want], false); });
 }
@@ -16400,14 +16452,18 @@ function netOnPeers(ch) {
   const now = performance.now();
   for (const p of ch.peers) {
     if (p.sameTab) { NET.me = p.peer; continue; }
-    const q = p.presence; if (!q || q.v !== 1 || !Array.isArray(q.s)) continue;
+    const q = p.presence; if (!q || q.v !== 1) continue;
+    netWaitRead(p.peer, q);
+    if (!Array.isArray(q.s) || !NET.inGame) continue;   // soldiers appear once we are on the map ourselves
     let rec = NET.peers.get(p.peer);
     if (!rec) { rec = { peer: p.peer, snaps: [], lastSeq: null, pres: null, off: null, sc: null, rl: false, ent: null }; NET.peers.set(p.peer, rec); }
     if (rec.pres === q) continue;
     rec.pres = q;
     netReadPeer(rec, q, now);
   }
+  netPendStart();
   for (const p of ch.left) {
+    NET.wmem.delete(p.peer); NET.wkey = '';
     const rec = NET.peers.get(p.peer); if (!rec) continue;
     NET.peers.delete(p.peer);
     if (rec.ent) { const i = ENTS.indexOf(rec.ent); if (i >= 0) ENTS.splice(i, 1); hudNote((rec.ent.name || 'لاعب') + ' غادر المعركة'); }
@@ -16425,11 +16481,11 @@ function netReadPeer(rec, q, now) {
     ENTS.push(rec.ent); hudNote(name + ' دخل المعركة');
   }
   const e = rec.ent;
-  e.name = name; e.uni = uni; e.weapon = wk; e.optic = OPTICS[q.o] && opticOk(wk, q.o) ? q.o : defaultOptic(wk);
+  e.name = name; e.uni = uni; e.team = netTdm() && (q.tm === 'A' || q.tm === 'B') ? q.tm : 'R:' + rec.peer; e.weapon = wk; e.optic = OPTICS[q.o] && opticOk(wk, q.o) ? q.o : defaultOptic(wk);
   e.kills = Math.max(0, q.k | 0); e.deaths = Math.max(0, q.d | 0); rec.rd = rd; rec.j = +q.j || 0;
   // rules and round: the earliest player in the room sets the rules; everyone follows the newest round
   if (q.cfg && typeof q.cfg === 'object' && (!NET.adopted || rec.j < NET.cfgFrom)) {
-    const c = q.cfg; NET.cfg = { m: c.m === 'duel' ? 'duel' : 'ffa', lim: clamp(c.lim | 0, 1, 100), t: clamp(c.t | 0, 60, 3600), hp: clamp(c.hp | 0, 100, 300), map: c.map === 'market' ? 'market' : 'village' };
+    NET.cfg = netCfgClean(q.cfg);
     NET.adopted = true; NET.cfgFrom = rec.j || 0; netApplyCfg();
   }
   if (rd > NET.rd) netNewRound(rd);
@@ -16456,7 +16512,7 @@ function netReadPeer(rec, q, now) {
 function netEvent(rec, a, rd) {
   const e = rec.ent, type = a[1];
   if (type === 'h') {             // they hit someone: [seq,'h', to, dmg, part, dx,dy,dz, weapon, joint]
-    if (a[2] !== NET.me || rd !== NET.rd || GAME.over) return;
+    if (a[2] !== NET.me || rd !== NET.rd || GAME.over || NET.ph !== 'play') return;
     const pe = PLY.ent; if (!pe.alive) return;
     const dmg = clamp(+a[3] || 0, 0, 400), part = PARTS[a[4] | 0] || 'torso', dir = vnorm([+a[5] || 0, +a[6] || 0, +a[7] || -1]), w = WEAPONS[a[8]] || WEAPONS[e.weapon];
     sfx(part === 'head' ? 'ph_head' : 'ph_body', { alt: part === 'head' ? 'playerHeadHit' : 'playerHit', vol: part === 'head' ? 0.7 : 0.62, rate: rand(0.96, 1.04), norand: true });
@@ -16570,27 +16626,37 @@ function netPublish() {
   const fl = (e.alive ? 1 : 0) | (b.onGround ? 2 : 0) | (ws.s === 'reload' ? 4 : 0);
   const s = [Math.round(now), netNum(b.p[0]), netNum(b.p[1]), netNum(b.p[2]), netNum(b.v[0]), netNum(b.v[1]), netNum(b.v[2]), netNum(PLY.yaw, 1000), netNum(PLY.pitch, 1000), netNum(e.crouchA || 0),
     fl, Math.round(e.hp), netNum(lr), NET.shotSeq, netNum(NET.lastDir[0], 1000), netNum(NET.lastDir[1], 1000), netNum(NET.lastDir[2], 1000)];
-  const pres = { v: 1, n: netClean(GAME.opts.netName) || 'جندي', u: NET.uni, w: PLY.cur, o: PLY.optics[PLY.cur] || 'iron', k: e.kills | 0, d: e.deaths | 0, rd: NET.rd, j: NET.joinT, cfg: NET.adopted ? NET.cfg : null, s, e: NET.out.map(x => x.a) };
+  const pres = { v: 1, n: netClean(GAME.opts.netName) || 'جندي', u: NET.uni, w: PLY.cur, o: PLY.optics[PLY.cur] || 'iron', k: e.kills | 0, d: e.deaths | 0, rd: NET.rd, j: NET.joinT, cfg: NET.adopted ? NET.cfg : null, s, e: NET.out.map(x => x.a),
+    h: NET.host ? 1 : 0, ph: NET.ph, g: NET.gid, rdy: NET.rdy, go: NET.go, av: null, tm: NET.team || '',
+    ce: NET.ph === 'cd' ? Math.max(0, Math.round(NET.cdEnd - performance.now())) : 0, tl: Math.round(GAME.tLeft * 10) / 10 };
   if (MKT.on) { const md = mktNetOut(); if (md) pres.md = md; }
   while (JSON.stringify(pres).length > 3600 && pres.e.length) pres.e.shift();
   R.presence(pres).catch(() => { });
 }
 // ---- rounds: first to the kill limit (or the best score when the clock runs out) wins ----
 function netStandings() {
-  const L = [{ name: 'أنت', k: PLY.ent ? PLY.ent.kills : 0, me: true }];
-  for (const rec of NET.peers.values()) if (rec.ent && rec.rd === NET.rd) L.push({ name: rec.ent.name, k: rec.ent.kills, d: rec.ent.deaths, me: false });
+  const L = [{ name: 'أنت', k: PLY.ent ? PLY.ent.kills : 0, me: true, tm: NET.team || 'A' }];
+  for (const rec of NET.peers.values()) if (rec.ent && rec.rd === NET.rd) L.push({ name: rec.ent.name, k: rec.ent.kills, d: rec.ent.deaths, me: false, tm: rec.ent.team });
   return L.sort((a, b) => b.k - a.k || (a.me ? -1 : 1));
 }
 function netCheckRound() {
-  if (NET.roundEnd || !NET.cfg || GAME.state === 'menu') return;
-  const st = netStandings(), top = st[0];
-  if (top.k >= NET.cfg.lim || GAME.tLeft <= 0) {
-    NET.roundEnd = { t: performance.now(), winner: top, st };
+  if (NET.roundEnd || !NET.cfg || GAME.state === 'menu' || NET.ph !== 'play') return;
+  const st = netStandings(), top = st[0], T = netTdm() ? netTeamScores() : null;
+  if ((T ? Math.max(T.A, T.B) : top.k) >= NET.cfg.lim || GAME.tLeft <= 0) {
+    NET.roundEnd = { t: performance.now(), winner: top, st, team: T };
     GAME.over = true;
     setTimeout(() => { if (NET.active && NET.roundEnd) showEnd(); }, 1400);
   }
 }
+// team match: kills of each side this round (ours and what the others report of theirs)
+function netTeamScores() {
+  const T = { A: 0, B: 0 }, my = NET.team === 'B' ? 'B' : 'A';
+  T[my] += PLY.ent ? PLY.ent.kills | 0 : 0;
+  for (const rec of NET.peers.values()) if (rec.ent && rec.rd === NET.rd && (rec.ent.team === 'A' || rec.ent.team === 'B')) T[rec.ent.team] += rec.ent.kills | 0;
+  return T;
+}
 function netNewRound(rd) {
+  const fromEnd = !!NET.roundEnd || GAME.state === 'end';
   NET.rd = rd; NET.roundEnd = null; GAME.over = false; if (MKT.on) mktReset();
   const e = PLY.ent; if (!e) return;
   e.kills = 0; e.deaths = 0; PLY.shots = PLY.hits = PLY.heads = 0;
@@ -16598,6 +16664,7 @@ function netNewRound(rd) {
   if (GAME.state === 'end') { $('hud').classList.add('on'); document.body.classList.add('playing'); if (IS_TOUCH) $('touch').classList.add('on'); showScr(null); GAME.state = 'play'; if (!IS_TOUCH) lockPointer(); }
   respawnPlayer();
   hudMsg('جولة جديدة!', false);
+  if (fromEnd && NET.ph === 'play' && NET.inGame) netStartCd(WAITK.cdNext);   // the next round starts together too
   netAdvertise();
 }
 // called every frame, whatever the game state
@@ -16605,8 +16672,12 @@ function netTick(dt) {
   if (!NET.active) return;
   if (GAME.state === 'play' || GAME.state === 'pause') netCheckRound();
   if (NET.roundEnd && performance.now() - NET.roundEnd.t > 9000) netNewRound(NET.rd + 1);
+  netWaitTick();
   NET.sendT -= dt;
-  if (NET.sendT <= 0) { NET.sendT = 0.05; netPublish(); if (GAME.state === 'play') netMapCheck(); }
+  if (NET.sendT <= 0) {
+    if (NET.inGame) { NET.sendT = 0.05; netPublish(); if (GAME.state === 'play') netMapCheck(); }
+    else { NET.sendT = 0.2; netWaitPub(); }
+  }
   const ni = $('netInfo');
   if (ni) {
     const n = 1 + [...NET.peers.values()].filter(r => r.ent).length, lost = !NET.conn && performance.now() - NET.connT > 2000;
@@ -16634,31 +16705,30 @@ function netRoomsUI() {
   for (const r of rooms) {
     const row = document.createElement('div'); row.className = 'room';
     const c = document.createElement('b'); c.className = 'num'; c.textContent = r.code.toUpperCase();
-    const m = document.createElement('span'); m.textContent = (r.m === 'duel' ? 'مواجهة 1 ضد 1' : 'الكل ضد الكل') + ' · ' + MAPS.names[r.mp] + ' · ' + r.n + '/' + NET_MAX[r.m];
+    const m = document.createElement('span'); m.textContent = NET_MODE_AR[r.m] + ' · ' + MAPS.names[r.mp] + ' · ' + r.n + '/' + r.cap + (r.live ? ' · مباراة جارية' : ' · في الانتظار');
     const nm = document.createElement('small'); nm.textContent = r.names.slice(0, 4).join('، ');
-    const bt = document.createElement('button'); bt.className = 'chip'; bt.textContent = r.n >= NET_MAX[r.m] ? 'ممتلئة' : 'انضم';
-    bt.disabled = r.n >= NET_MAX[r.m] || !NET.ok;
+    const bt = document.createElement('button'); bt.className = 'chip'; bt.textContent = r.n >= r.cap ? 'ممتلئة' : 'انضم';
+    bt.disabled = r.n >= r.cap || !NET.ok;
     bt.onclick = () => { NET.mode = r.m; NET.map = r.mp; netJoin(r.code, false); };
     row.append(c, m, nm, bt); box.appendChild(row);
   }
 }
 function openNet() {
   showScr('net'); NET.status = '';
-  const nm = $('netName'); nm.value = GAME.opts.netName || ''; nm.oninput = () => { GAME.opts.netName = netClean(nm.value); saveSettings(); netAdvertise(); };
+  const nm = $('netName'); nm.value = GAME.opts.netName || ''; nm.oninput = () => { GAME.opts.netName = netClean(nm.value); saveSettings(); netAdvertise(); avRefresh(); };
+  $('netAv').onclick = avPick; $('netAvDel').onclick = () => { GAME.opts.netAv = ''; saveSettings(); avRefresh(); };
   chips($('netUni'), [['us', 'الحلفاء'], ['de', 'المحور']], 'netUni');
   if (!GAME.opts.netUni) GAME.opts.netUni = 'us';
-  NET.mode = GAME.opts.netMode === 'duel' ? 'duel' : 'ffa'; GAME.opts.netMode = NET.mode;
-  chips($('netMode'), [['duel', 'مواجهة 1 ضد 1'], ['ffa', 'الكل ضد الكل']], 'netMode');
-  $('netMode').onclick = () => { NET.mode = GAME.opts.netMode; };
-  if (GAME.opts.netMap !== 'market') GAME.opts.netMap = 'village'; NET.map = GAME.opts.netMap;
-  chips($('netMap'), [['village', 'قرية سان-لوران'], ['market', 'سوبر ماركت ليبرتي']], 'netMap');
-  $('netMap').onclick = () => { NET.map = GAME.opts.netMap; };
+  $('netUni').onclick = avRefresh; avRefresh();
+  netOptsFix(); NET.mode = GAME.opts.netMode; NET.map = GAME.opts.netMap;
+  netCfgBuild($('netCfg'), () => { NET.mode = GAME.opts.netMode; NET.map = GAME.opts.netMap; });
   const need = () => { if (!netClean(GAME.opts.netName)) { GAME.opts.netName = 'جندي ' + Math.floor(Math.random() * 90 + 10); nm.value = GAME.opts.netName; saveSettings(); } };
   $('netNew').onclick = () => { need(); NET.mode = GAME.opts.netMode; NET.map = GAME.opts.netMap; netJoin(netCode(), true); };
   $('netQuick').onclick = async () => {
     need(); NET.mode = GAME.opts.netMode; NET.map = GAME.opts.netMap;
     if (NET.kind === 'peer') { netQuickPeer(); return; }
-    const r = netRooms().find(x => x.m === NET.mode && x.mp === NET.map && x.n < NET_MAX[x.m] && !x.mine);
+    const fit = (x) => x.m === NET.mode && x.mp === NET.map && x.n < x.cap && !x.mine, rs = netRooms();
+    const r = rs.find(x => fit(x) && !x.live) || rs.find(fit);
     netJoin(r ? r.code : netCode(), !r);
   };
   $('netJoinCode').onclick = () => {
@@ -16666,7 +16736,7 @@ function openNet() {
     if (c.length !== 4) { NET.status = 'اكتب رمز الغرفة المكوّن من 4 أحرف.'; netRoomsUI(); return; }
     if (NET.kind === 'peer') { NET.map = GAME.opts.netMap; netJoin(c, false); return; }
     const r = netRooms().find(x => x.code === c);
-    if (r && r.n >= NET_MAX[r.m]) { NET.status = 'الغرفة ممتلئة.'; netRoomsUI(); return; }
+    if (r && r.n >= r.cap) { NET.status = 'الغرفة ممتلئة.'; netRoomsUI(); return; }
     if (r) { NET.mode = r.m; NET.map = r.mp; } else NET.map = GAME.opts.netMap;
     netJoin(c, !r);
   };
@@ -16678,7 +16748,7 @@ function openNet() {
 // quick match without a lobby: a few well-known public rooms per mode; join one that has a host, else host it
 async function netQuickPeer() {
   for (let i = 1; i <= 6; i++) {
-    const code = 'q' + (NET.mode === 'duel' ? 'd' : 'f') + String(i + (NET.map === 'market' ? 50 : 0)).padStart(2, '0');
+    const code = 'q' + (NET.mode === 'tdm' ? 't' : GAME.opts.netCap === 2 ? 'd' : 'f') + String(i + (NET.map === 'market' ? 50 : NET.map === 'hurtgen' ? 25 : 0)).padStart(2, '0');
     for (let tries = 0; tries < 2; tries++) {
       try { if (await netJoin(code, false, true)) return; }
       catch (e) {
@@ -16890,12 +16960,339 @@ function peerApi() {
   };
 }
 
+// ---- 14d_wait.js ----
+// ===== Waiting room: everyone gathers, the room's owner starts, all load the map, then a 10 s countdown together =====
+// Phases (NET.ph): 'wait' = in the waiting room (names and pictures), 'load' = the owner pressed start and everyone is
+// loading the map (those already in stand frozen and wait for the rest), 'cd' = everybody is in: a countdown during which
+// nobody moves or shoots and the match clock holds, 'play' = the match runs. The owner decides when all are in (or 60 s
+// after start, so one stuck phone can't hold the room); everyone counts down from the owner's word. A player who joins
+// a room that is already counting or playing goes straight in. Each new round after the first starts with 5 s.
+const WAITK = { cd: 10, cdNext: 5, loadMax: 90000, hostGone: 4000, avMax: 3200, teamPick: 1200 };
+// room rules: picked on the online screen by whoever opens the room (and changeable by them in the waiting room),
+// followed by everyone who joins: mode, map, how many players, match time, kill limit
+const NETCFG = {
+  modes: [['ffa', 'كل لاعب لنفسه'], ['tdm', 'فريق ضد فريق']],
+  maps: [['village', 'قرية سان-لوران'], ['market', 'سوبر ماركت ليبرتي'], ['hurtgen', 'غابة هورتغن']],
+  caps: [[2, '2'], [4, '4'], [6, '6'], [8, '8']],
+  times: [[180, '3 دقائق'], [300, '5 دقائق'], [600, '10 دقائق'], [900, '15 دقيقة'], [1200, '20 دقيقة']],
+  lims: [[10, '10'], [20, '20'], [30, '30'], [50, '50']],
+};
+const NET_MODE_AR = { ffa: 'كل لاعب لنفسه', tdm: 'فريق ضد فريق' };
+const netMapKey = (m) => m === 'market' || m === 'hurtgen' ? m : 'village';
+function netOptsFix() {
+  const o = GAME.opts, has = (L, v) => L.some(x => x[0] === v);
+  if (o.netMode === 'duel') { o.netMode = 'ffa'; o.netCap = 2; }
+  if (o.netMode !== 'tdm') o.netMode = 'ffa';
+  o.netMap = netMapKey(o.netMap);
+  if (!has(NETCFG.caps, o.netCap)) o.netCap = 8;
+  if (!has(NETCFG.times, o.netTime)) o.netTime = has(NETCFG.times, o.time) ? o.time : 600;
+  if (!has(NETCFG.lims, o.netLim)) o.netLim = has(NETCFG.lims, o.limit) ? o.limit : 20;
+}
+const netCfgMine = () => { netOptsFix(); const o = GAME.opts; return { m: o.netMode, lim: o.netLim, t: o.netTime, hp: 150, map: o.netMap, cap: o.netCap }; };
+// rules from the network: old builds sent 'duel' (= every man for himself, two players)
+function netCfgClean(c) {
+  return { m: c.m === 'tdm' ? 'tdm' : 'ffa', lim: clamp(c.lim | 0, 1, 100), t: clamp(c.t | 0, 60, 3600), hp: clamp(c.hp | 0, 100, 300), map: netMapKey(c.map), cap: c.m === 'duel' ? 2 : clamp((c.cap | 0) || 8, 2, 8) };
+}
+// the owner who took over a room shows the room's rules on their chips
+function netOptsFromCfg(c) { const o = GAME.opts; o.netMode = c.m; o.netMap = c.map; o.netCap = c.cap; o.netTime = c.t; o.netLim = c.lim; netOptsFix(); }
+const netTdm = () => GAME.mode === 'online' && NET.active && !!NET.cfg && NET.cfg.m === 'tdm';
+const netCap = () => (NET.cfg && NET.cfg.cap) || 8;
+const netCfgText = (c) => NET_MODE_AR[c.m] + ' · ' + MAPS.names[c.map] + ' · ' + c.cap + ' لاعبين · ' + Math.round(c.t / 60) + ' دقيقة · حتى ' + c.lim + ' قتل' + (c.m === 'tdm' ? ' للفريق' : '');
+// the rows of chips (online screen, and the owner's waiting room)
+function netCfgBuild(root, onChange) {
+  netOptsFix(); root.textContent = '';
+  for (const [h, items, key] of [['الطور', NETCFG.modes, 'netMode'], ['الخريطة', NETCFG.maps, 'netMap'], ['عدد اللاعبين', NETCFG.caps, 'netCap'], ['وقت المباراة', NETCFG.times, 'netTime'], ['حد القتل', NETCFG.lims, 'netLim']]) {
+    const sec = document.createElement('div'); sec.className = 'sec'; const t = document.createElement('h3'); t.textContent = h;
+    const el = document.createElement('div'); el.className = 'chips'; sec.append(t, el); root.appendChild(sec);
+    chips(el, items, key); el.onclick = (ev) => { if (ev.target.closest('.chip') && onChange) onChange(key); };
+  }
+}
+// team deathmatch: Allies (A, US uniform) against Axis (B, German uniform); a player takes the smaller side, and can switch while waiting
+const TEAM_AR = { A: 'الحلفاء', B: 'المحور' };
+function netTeamAuto() {
+  let a = 0, b = 0; for (const m of NET.wmem.values()) { if (m.tm === 'A') a++; else if (m.tm === 'B') b++; }
+  return b < a ? 'B' : 'A';
+}
+function netTeamSet(t) { NET.team = t; NET.wsent = ''; NET.wkey = ''; NET.sendT = 0; }
+const netFrozen = () => NET.active && GAME.mode === 'online' && NET.ph !== 'play';
+const avOk = (s) => typeof s === 'string' && s.length <= WAITK.avMax && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(s);
+const avMine = () => avOk(GAME.opts.netAv) ? GAME.opts.netAv : '';
+// a soldier's portrait for players without a photo: their army's helmet on a colour of their own
+const AVDEF = new Map();
+function avDefault(name, uni) {
+  const key = (uni || 'us') + '|' + (name || ''); if (AVDEF.has(key)) return AVDEF.get(key);
+  let h = 7; for (const ch of String(name || '')) h = (h * 31 + ch.codePointAt(0)) >>> 0;
+  const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), hue = h % 360;
+  const bg = g.createRadialGradient(32, 26, 4, 32, 32, 46); bg.addColorStop(0, `hsl(${hue},28%,34%)`); bg.addColorStop(1, `hsl(${hue},30%,14%)`);
+  g.fillStyle = bg; g.fillRect(0, 0, 64, 64);
+  const de = uni === 'de';
+  g.fillStyle = de ? '#4c5148' : '#4d5232'; g.beginPath(); g.ellipse(32, 66, 27, 17, 0, 0, TAU); g.fill();             // shoulders
+  g.fillStyle = '#c99d7e'; g.fillRect(27, 38, 10, 10);                                                                   // neck
+  g.beginPath(); g.ellipse(32, 33, 10.5, 12.5, 0, 0, TAU); g.fill();                                                     // face
+  g.fillStyle = de ? '#575d55' : '#5b6136';
+  if (de) { g.beginPath(); g.moveTo(18, 34); g.quadraticCurveTo(17, 14, 32, 13); g.quadraticCurveTo(47, 14, 46, 34); g.lineTo(49, 37); g.lineTo(43, 33); g.lineTo(21, 33); g.lineTo(15, 37); g.closePath(); g.fill(); }
+  else { g.beginPath(); g.ellipse(32, 28, 17, 13.5, 0, PI, TAU); g.fill(); g.fillRect(14, 27, 36, 3.5); }
+  g.fillStyle = '#0005'; g.fillRect(22, 32, 20, 2);
+  const u = c.toDataURL('image/png'); AVDEF.set(key, u); return u;
+}
+const avOf = (m) => m.av && avOk(m.av) ? m.av : avDefault(m.n, m.u);
+// a photo from the phone or computer: centre square, 64 px JPEG (a couple of KB, small enough for presence)
+async function avMake(file) {
+  let src = null;
+  try { src = await createImageBitmap(file); }
+  catch (e) { src = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = URL.createObjectURL(file); }); }
+  const w = src.width || src.naturalWidth, h = src.height || src.naturalHeight, s = Math.min(w, h);
+  let u = '';
+  for (const [px, q] of [[64, 0.74], [56, 0.62], [48, 0.5], [40, 0.42]]) {
+    const c = document.createElement('canvas'); c.width = c.height = px; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high';
+    g.drawImage(src, (w - s) / 2, (h - s) / 2, s, s, 0, 0, px, px); u = c.toDataURL('image/jpeg', q);
+    if (u.length <= 2600) break;
+  }
+  if (!avOk(u)) throw new Error('image');
+  return u;
+}
+function avPick() {
+  const f = $('avFile'); f.value = '';
+  f.onchange = async () => {
+    const file = f.files && f.files[0]; if (!file) return;
+    try { GAME.opts.netAv = await avMake(file); saveSettings(); }
+    catch (e) { NET.status = 'تعذّر قراءة الصورة — جرّب صورة أخرى.'; }
+    avRefresh(); netRoomsUI(); NET.wsent = ''; NET.sendT = 0;
+  };
+  f.click();
+}
+function avRefresh() {
+  const me = { n: netClean(GAME.opts.netName) || 'جندي', u: GAME.opts.netUni === 'de' ? 'de' : 'us', av: avMine() };
+  const im = $('netAv'); if (im) im.src = avOf(me);
+  const d = $('netAvDel'); if (d) d.style.display = me.av ? '' : 'none';
+  NET.wkey = '';
+  if ($('wroom').classList.contains('on')) wroomUI();
+}
+// team match: each side starts at its own end of the map, teammates on separate marks (by when they joined)
+function netTeamSpawn(pl) {
+  if (GAME.mode !== 'online' || !NET.cfg || NET.cfg.m !== 'tdm') return null;
+  const L = W.spawns[pl.team]; if (!L || !L.length) return null;
+  const js = [...NET.wmem.values()].filter(m => m.tm === pl.team).map(m => m.j).concat(NET.joinT).sort((a, b) => a - b);
+  return L[Math.max(0, js.indexOf(NET.joinT)) % L.length];
+}
+// ---- reading the others ----
+function netWaitRead(id, q) {
+  const m = NET.wmem.get(id) || { peer: id, av: '' };
+  m.n = netClean(q.n) || 'جندي'; m.u = q.u === 'de' ? 'de' : 'us';
+  if (typeof q.av === 'string') m.av = avOk(q.av) ? q.av : '';     // (null = in the match, the picture stays as we saw it)
+  m.j = +q.j || 0; m.h = q.h === 1;
+  m.ph = ['wait', 'load', 'cd', 'play'].includes(q.ph) ? q.ph : Array.isArray(q.s) ? 'play' : 'wait';
+  m.g = +q.g || 0; m.rdy = +q.rdy || 0; m.go = +q.go || 0; m.tm = q.tm === 'A' || q.tm === 'B' ? q.tm : ''; m.seen = performance.now();
+  NET.wmem.set(id, m);
+  if (!m.h || NET.host) return;
+  // the room's owner: its rules while we wait, its start, its go
+  if (NET.ph === 'wait' && q.cfg && typeof q.cfg === 'object') {
+    NET.cfg = netCfgClean(q.cfg); NET.mode = NET.cfg.m; NET.map = NET.cfg.map;
+    NET.adopted = true; NET.cfgFrom = m.j;
+  }
+  // it started: we follow once every presence of this batch is read (so a late joiner sees both teams before picking one)
+  if (NET.ph === 'wait' && m.g && m.g !== NET.gidDone && m.ph !== 'wait') NET.pendStart = { g: m.g, late: m.ph === 'play' };
+  // its go: the countdown ends when the owner's does (it sends what is left of it), however late its word reaches us
+  if (m.go && m.go === NET.gid && !NET.goEnd) NET.goEnd = performance.now() + (m.ph === 'cd' ? clamp(+q.ce || 0, 0, WAITK.cd * 1000) : m.ph === 'play' ? 0 : WAITK.cd * 1000);
+  // and every later countdown (a new round) too: one end for everyone, the owner's
+  if (NET.ph === 'cd' && m.ph === 'cd' && (q.rd | 0) === NET.rd && +q.ce > 0) { const e = performance.now() + clamp(+q.ce, 0, WAITK.cd * 1000); if (Math.abs(e - NET.cdEnd) > 350) NET.cdEnd = e; }
+  // one match clock for the room: the owner's (a late joiner, a phone that stalled)
+  if (NET.inGame && NET.ph === 'play' && m.ph === 'play' && (q.rd | 0) === NET.rd && !GAME.over && Number.isFinite(+q.tl) && q.tl !== null && Math.abs(GAME.tLeft - q.tl) > 1.5) GAME.tLeft = clamp(+q.tl, 0, 3600);
+}
+function netPendStart() {
+  const p = NET.pendStart; if (!p) return; NET.pendStart = null;
+  if (NET.ph === 'wait' && NET.active) { NET.gid = p.g; NET.late = p.late; netBeginLoad(); }
+}
+// ---- the waiting room screen ----
+function openWait() {
+  showScr('wroom'); NET.wkey = '';
+  $('wrCode').textContent = NET.code.toUpperCase();
+  $('wrLeave').onclick = () => { netLeave(); openNet(); };
+  $('wrStart').onclick = () => netHostStart();
+  $('wrShare').onclick = () => netShareCode();
+  $('wrShare').textContent = 'مشاركة الرمز';
+  $('wrTeam').onclick = () => { if (NET.ph === 'wait' && netTdm()) { netTeamSet(NET.team === 'B' ? 'A' : 'B'); wroomUI(); } };
+  NET.wcfgHost = null; wroomUI();
+}
+// the owner changed a rule while waiting: it goes to everyone in the room at once
+function wroomCfgChange() {
+  if (!NET.host || NET.ph !== 'wait') return;
+  NET.cfg = netCfgMine(); NET.mode = NET.cfg.m; NET.map = NET.cfg.map; if (NET.room) NET.room.cap = NET.cfg.cap;
+  NET.wsent = ''; NET.sendT = 0; NET.wkey = ''; netAdvertise(); wroomUI();
+}
+function wroomUI() {
+  if (!$('wroom').classList.contains('on')) return;
+  if (NET.wcfgHost !== NET.host) {   // the owner gets the rule chips, everyone else a line saying what the rules are
+    NET.wcfgHost = NET.host; const box = $('wrCfg');
+    if (NET.host) { if (NET.cfg) netOptsFromCfg(NET.cfg); netCfgBuild(box, wroomCfgChange); } else box.textContent = '';
+    box.style.display = NET.host ? '' : 'none';
+  }
+  const mem = [...NET.wmem.values()].filter(m => m.ph === 'wait' || m.g === NET.gid);
+  const me = { peer: NET.me || 'me', n: netClean(GAME.opts.netName) || 'جندي', u: GAME.opts.netUni === 'de' ? 'de' : 'us', av: avMine(), h: NET.host, j: NET.joinT, me: true };
+  const all = [me, ...mem].sort((a, b) => (b.h ? 1 : 0) - (a.h ? 1 : 0) || a.j - b.j);
+  const lost = !NET.conn && performance.now() - NET.connT > 2000, cap = netCap(), tdm = netTdm();
+  me.tm = NET.team || ''; if (tdm && NET.team) me.u = NET.team === 'B' ? 'de' : 'us';
+  const c = NET.cfg || {}, host = all.find(m => m.h);
+  const st = lost ? (NET.status === 'host_left' || NET.kind === 'peer' ? 'غادر صاحب الغرفة — ارجع وأنشئ غرفة جديدة.' : 'انقطع الاتصال… جارٍ إعادة الاتصال')
+    : all.length < 2 ? 'بانتظار انضمام لاعب آخر… أرسل رمز الغرفة لصديقك.'
+    : NET.host ? 'الكل هنا؟ اضغط «ابدأ المباراة» ليدخل الجميع معاً.'
+    : 'بانتظار ' + (host ? host.n : 'صاحب الغرفة') + ' ليبدأ المباراة…';
+  const key = [st, NET.host, c.map, c.m, c.lim, c.t, cap, ...all.map(m => m.peer + m.n + m.u + m.tm + (m.av || '').length + (m.av || '').slice(-12) + m.h)].join('|');
+  if (key === NET.wkey) return; NET.wkey = key;
+  $('wrInfo').textContent = NET.cfg ? netCfgText(NET.cfg) : '';
+  $('wrCount').textContent = all.length + ' / ' + cap;
+  const root = $('wrList'); root.textContent = '';
+  const tb = $('wrTeam'); tb.style.display = tdm && !lost ? '' : 'none';
+  if (tdm) tb.textContent = 'انتقل إلى ' + TEAM_AR[NET.team === 'B' ? 'A' : 'B'];
+  const groups = tdm ? [['A', all.filter(m => m.tm === 'A')], ['B', all.filter(m => m.tm === 'B')], ['', all.filter(m => !m.tm)]] : [['', all]];
+  let box = null;
+  for (const [tk, list] of groups) {
+    if (tdm && !tk && !list.length) continue;
+    const g = document.createElement('div'); g.className = 'wteam' + (tk ? ' ' + tk : '');
+    if (tdm) { const h = document.createElement('h4'); h.textContent = tk ? TEAM_AR[tk] + ' (' + list.length + ')' : 'يختار فريقاً…'; g.appendChild(h); }
+    box = document.createElement('div'); box.className = 'wlist'; g.appendChild(box); root.appendChild(g);
+  for (const m of list) {
+    const el = document.createElement('div'); el.className = 'wp' + (m.h ? ' host' : '') + (m.me ? ' me' : '');
+    const im = document.createElement('img'); im.alt = ''; im.src = avOf(m);
+    if (m.me) { im.title = 'اضغط لتغيير صورتك'; im.onclick = avPick; im.classList.add('mine'); }
+    const tx = document.createElement('div'); tx.className = 'tx';
+    const nm = document.createElement('b'); nm.className = 'nm'; nm.textContent = m.n;
+    const sm = document.createElement('small'); sm.textContent = [m.h ? '★ صاحب الغرفة' : '', m.me ? 'أنت' : '', tdm ? '' : m.u === 'de' ? 'المحور' : 'الحلفاء'].filter(Boolean).join(' · ');
+    tx.append(nm, sm); el.append(im, tx);
+    if (m.me) { const e2 = document.createElement('button'); e2.className = 'avc'; e2.textContent = m.av ? 'تغيير الصورة' : 'أضف صورتك'; e2.onclick = avPick; tx.appendChild(e2); }
+    box.appendChild(el);
+  }
+  }
+  if (!tdm) for (let i = all.length; i < Math.min(cap, Math.max(2, all.length + 1)); i++) {
+    const el = document.createElement('div'); el.className = 'wp empty'; el.innerHTML = '<i class="ph"></i><div class="tx"><b class="nm">بانتظار لاعب…</b><small>مكان فارغ</small></div>'; box.appendChild(el);
+  }
+  const s = $('wrSt'); s.textContent = st; s.classList.toggle('bad', lost);
+  const sb = $('wrStart'); sb.style.display = NET.host && all.length >= 2 && !lost ? '' : 'none';
+  sb.textContent = 'ابدأ المباراة (' + all.length + ' لاعبين)';
+}
+async function netShareCode() {
+  const code = NET.code.toUpperCase(), b = $('wrShare');
+  const link = NET.kind === 'peer' && /^https?:$/.test(location.protocol) ? location.origin + location.pathname + '#join=' + NET.code : '';
+  const text = 'تعال العب معي Silent Shell! رمز الغرفة: ' + code + (link ? '\n' + link : '');
+  const done = (t) => { b.textContent = t; setTimeout(() => { if (b.textContent === t) b.textContent = 'مشاركة الرمز'; }, 2200); };
+  try { if (navigator.share && IS_TOUCH) { await navigator.share({ text }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+  try { await navigator.clipboard.writeText(text); done('تم النسخ ✓'); return; } catch (e) { }
+  try { const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select(); const ok = document.execCommand('copy'); t.remove(); if (ok) { done('تم النسخ ✓'); return; } } catch (e) { }
+  done('الرمز: ' + code);
+}
+// ---- start, load, countdown ----
+function netHostStart() {
+  if (!NET.active || !NET.host || NET.ph !== 'wait') return;
+  const n = [...NET.wmem.values()].filter(m => m.ph === 'wait').length;
+  if (n < 1) return;
+  NET.gid = Date.now(); NET.need = new Set([...NET.wmem.values()].filter(m => m.ph === 'wait').map(m => m.peer)); NET.late = false;
+  netBeginLoad();
+}
+function netBeginLoad() {
+  if (netTdm()) { if (!NET.team) NET.team = netTeamAuto(); NET.uni = NET.team === 'B' ? 'de' : 'us'; }
+  else NET.uni = GAME.opts.netUni === 'de' ? 'de' : 'us';
+  NET.ph = 'load'; NET.gidDone = NET.gid; NET.startT = performance.now(); NET.rdy = 0; NET.goEnd = 0; NET.inGame = false;
+  if (NET.host) NET.go = 0;
+  NET.wsent = ''; NET.sendT = 0; netWaitPub();
+  audioInit();
+  beginPlay(true);
+}
+function netStartCd(sec) {
+  NET.ph = 'cd'; NET.cdEnd = performance.now() + sec * 1000; NET.cdN = -1; NET.sendT = 0;
+  const e = PLY.ent; if (e) { e.body.v[0] = e.body.v[2] = 0; }
+}
+function netStartPlay(quiet) {
+  NET.ph = 'play'; NET.sendT = 0; GAME.over = false;
+  GAME.tLeft = NET.cfg ? NET.cfg.t : GAME.opts.time;
+  if (!quiet) { NET.goT = performance.now(); netBeep(660, 0.12, 0.5); setTimeout(() => netBeep(990, 0.5, 0.6), 110); }
+}
+// a short tone on the interface bus (no file needed)
+function netBeep(f, d, v) {
+  const ctx = AU.ctx; if (!ctx || !AU.ui) return;
+  try {
+    const t = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    o.connect(g); g.connect(AU.ui); o.start(t); o.stop(t + d + 0.05);
+  } catch (e) { }
+}
+// what we tell the room while not yet in the match (sent on change, and every 2.5 s)
+function netWaitPub() {
+  const R = NET.room; if (!R) return;
+  const pres = { v: 1, n: netClean(GAME.opts.netName) || 'جندي', u: netTdm() && NET.team ? (NET.team === 'B' ? 'de' : 'us') : GAME.opts.netUni === 'de' ? 'de' : 'us', av: avMine(), tm: NET.team || '', j: NET.joinT, h: NET.host ? 1 : 0, ph: NET.ph, g: NET.gid, rdy: NET.rdy, go: NET.go, rd: NET.rd, cfg: NET.host || NET.adopted ? NET.cfg : null };
+  const s = JSON.stringify(pres), now = performance.now();
+  if (s === NET.wsent && now - NET.wsentT < 2500) return;
+  NET.wsent = s; NET.wsentT = now; R.presence(pres).catch(() => { });
+}
+// every frame while in a room
+function netWaitTick() {
+  const now = performance.now(), mem = [...NET.wmem.values()];
+  // claude.ai rooms: if the owner is gone, the earliest of the rest takes over (a WebRTC room ends with its owner)
+  if (NET.kind === 'claude' && !NET.host) {
+    if (mem.some(m => m.h)) NET.hostGoneT = 0;
+    else {
+      NET.hostGoneT = NET.hostGoneT || now;
+      if (now - NET.hostGoneT > WAITK.hostGone && mem.every(m => m.j > NET.joinT || (m.j === NET.joinT && m.peer > (NET.me || '')))) {
+        NET.host = true; NET.wsent = ''; NET.wkey = ''; NET.adopted = true; if (NET.cfg) netOptsFromCfg(NET.cfg);
+        if (NET.ph === 'load') { NET.need = new Set(mem.filter(m => m.g === NET.gid).map(m => m.peer)); NET.startT = now; }
+      }
+    }
+  }
+  if (NET.ph === 'wait' && netTdm() && !NET.team && (NET.host || now - NET.joinPerf > WAITK.teamPick)) netTeamSet(netTeamAuto());
+  if (NET.ph === 'load' && NET.rdy !== NET.gid && GAME.state !== 'menu' && !MAPS.busy && MAPS.cur === wantMap()) { NET.rdy = NET.gid; NET.inGame = true; NET.sendT = 0; }
+  if (NET.ph === 'load' && NET.rdy === NET.gid) {
+    if (NET.late) netStartPlay(true);
+    else if (NET.host) {
+      const need = [...(NET.need || [])].filter(id => NET.wmem.has(id));
+      if (need.every(id => NET.wmem.get(id).rdy === NET.gid) || now - NET.startT > WAITK.loadMax) { NET.go = NET.gid; netStartCd(WAITK.cd); }
+    } else if (NET.goEnd) { const left = (NET.goEnd - now) / 1000; if (left > 0.8) netStartCd(left); else netStartPlay(); }
+    else if (now - NET.startT > WAITK.loadMax + 15000) netStartPlay();
+  }
+  if (NET.ph === 'cd' && now >= NET.cdEnd) netStartPlay();
+  if (NET.ph !== 'play' && NET.cfg) GAME.tLeft = NET.cfg.t;
+  if (NET.ph === 'wait') wroomUI();
+  netCdUI(now);
+}
+// the big centre text: who we are waiting for, then 10…1, then GO
+function netCdUI(now) {
+  const box = $('ncd'); if (!box) return;
+  let big = '', sub = '', cls = '';
+  if (GAME.state !== 'menu' && NET.inGame) {
+    if (NET.ph === 'load') {
+      const mem = [...NET.wmem.values()].filter(m => m.g === NET.gid || (NET.need && NET.need.has(m.peer)));
+      const ready = mem.filter(m => m.rdy === NET.gid), wait = mem.filter(m => m.rdy !== NET.gid);
+      big = 'بانتظار دخول اللاعبين'; cls = 'w';
+      sub = 'جاهز ' + (ready.length + 1) + ' من ' + (mem.length + 1) + (wait.length ? ' · يدخل الآن: ' + wait.slice(0, 3).map(m => m.n).join('، ') : '');
+    } else if (NET.ph === 'cd') {
+      const n = Math.max(1, Math.ceil((NET.cdEnd - now) / 1000));
+      big = String(n); sub = 'تبدأ المباراة خلال'; cls = 'n';
+      if (n !== NET.cdN) { NET.cdN = n; netBeep(n <= 3 ? 880 : 520, n <= 3 ? 0.18 : 0.09, n <= 3 ? 0.42 : 0.22); box.classList.remove('pop'); void box.offsetWidth; box.classList.add('pop'); }
+    } else if (NET.goT && now - NET.goT < 1300) { big = 'انطلق!'; cls = 'go'; }
+  }
+  const key = big + '|' + sub + '|' + cls;
+  if (box._k === key) return; box._k = key;
+  box.style.display = big ? '' : 'none'; box.dataset.k = cls;
+  box.querySelector('b').textContent = big; box.querySelector('small').textContent = sub;
+}
+// a link with #join=abcd (from «مشاركة الرمز» on the site) opens the online screen and joins that room
+function netDeepLink() {
+  const m = /(?:^|[#&?])join=([a-z0-9]{4})(?![a-z0-9])/i.exec(location.hash + '&' + location.search); if (!m) return;
+  const code = m[1].toLowerCase();
+  try { history.replaceState(null, '', location.pathname + location.search.replace(/([?&])join=[^&]*&?/, '$1').replace(/[?&]$/, '')); } catch (e) { }
+  openNet();
+  netConnect().then((ok) => {
+    if (!ok || NET.active) return;
+    if (!netClean(GAME.opts.netName)) { GAME.opts.netName = 'جندي ' + Math.floor(Math.random() * 90 + 10); $('netName').value = GAME.opts.netName; saveSettings(); }
+    netOptsFix(); NET.mode = GAME.opts.netMode; NET.map = GAME.opts.netMap;
+    netJoin(code, false);
+  });
+}
+
 // ---- 15_ui.js ----
 // ===== UI: menus, HUD, input =====
 const $ = (id) => document.getElementById(id);
 const IS_TOUCH = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0 && matchMedia('(pointer:coarse)').matches);
 let HUDC = {};
-function showScr(id) { for (const s of ['load', 'menu', 'pause', 'end', 'arm', 'net']) $(s).classList.toggle('on', s === id); }
+function showScr(id) { for (const s of ['load', 'menu', 'pause', 'end', 'arm', 'net', 'wroom']) $(s).classList.toggle('on', s === id); }
 function loadSettings() { try { const s = JSON.parse(localStorage.getItem('fl44') || '{}'); Object.assign(GAME.opts, s); } catch (e) { } }
 function saveSettings() { GAME.opts._ts = Date.now(); try { localStorage.setItem('fl44', JSON.stringify(GAME.opts)); } catch (e) { } cloudSave(); }
 function chips(el, items, key, fmt) {
@@ -17096,6 +17493,7 @@ function setText(id, v) { if (HUDC[id] !== v) { HUDC[id] = v; $(id).textContent 
 function hudUpdate(dt) {
   const e = PLY.ent; if (!e) return;
   if (GAME.mode === 'pvp') { setText('sA', String(GAME.scoreA)); setText('sB', String(GAME.scoreB)); }
+  else if (netTdm()) { const T = netTeamScores(); setText('sA', String(T.A)); setText('sB', String(T.B)); }
   else {   // free-for-all: my kills against the best of the rest
     let best = 0; for (const x of ENTS) if (x !== e && (!x.isRemote || (NET.peers.get(x.peer) || {}).rd === NET.rd)) best = Math.max(best, x.kills);
     setText('sA', String(e.kills)); setText('sB', String(best));
@@ -17186,8 +17584,8 @@ function hudUpdate(dt) {
   // scoreboard
   const bo = IN.keys.Tab; $('board').classList.toggle('on', !!bo);
   if (bo) {
-    const team = GAME.mode === 'pvp', esc = (s) => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
-    const rows = ENTS.slice().sort((a, b) => b.kills - a.kills).map(x => `<tr${x.isPlayer ? ' class="me"' : ''}><td>${x.isPlayer ? (team ? 'أنت (الحلفاء)' : 'أنت') : esc(x.name) + (team ? ' (المحور)' : '')}</td><td class="num">${x.kills}</td><td class="num">${x.deaths}</td></tr>`).join('');
+    const team = GAME.mode === 'pvp' || netTdm(), esc = (s) => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+    const rows = ENTS.slice().sort((a, b) => b.kills - a.kills).map(x => `<tr${x.isPlayer ? ' class="me"' : ''}><td>${(x.isPlayer ? 'أنت' : esc(x.name)) + (team ? (x.team === 'B' ? ' (المحور)' : ' (الحلفاء)') : '')}</td><td class="num">${x.kills}</td><td class="num">${x.deaths}</td></tr>`).join('');
     if (HUDC.board !== rows) { HUDC.board = rows; $('boardB').innerHTML = rows; }
   }
   // sprint toggle state, and the name of the enemy under the crosshair (red, over the head)
@@ -17195,7 +17593,7 @@ function hudUpdate(dt) {
   let tg = null;
   if (e.alive && !VM.scoped) {
     const hit = rayCharacters(CAM.p, CAM.fwd, 110, e);
-    if (hit && hit.ent && hit.ent.alive && !raycast(CAM.p, CAM.fwd, hit.t, { bullet: true }) && (GAME.mode !== 'pvp' || hit.ent.team !== e.team)) tg = hit.ent;
+    if (hit && hit.ent && hit.ent.alive && !raycast(CAM.p, CAM.fwd, hit.t, { bullet: true }) && ((GAME.mode !== 'pvp' && !netTdm()) || hit.ent.team !== e.team)) tg = hit.ent;
   }
   if (tg) HUDC.tgE = tg, HUDC.tgT = 0.35; else HUDC.tgT = Math.max(0, (HUDC.tgT || 0) - dt);
   const te = HUDC.tgT > 0 && HUDC.tgE && HUDC.tgE.alive ? HUDC.tgE : null, tagEl = $('tag');
@@ -17294,6 +17692,11 @@ function showEnd() {
     const win = GAME.scoreA > GAME.scoreB, tie = GAME.scoreA === GAME.scoreB;
     t.textContent = tie ? 'تعادل' : win ? 'انتصار!' : 'هزيمة'; t.className = tie ? '' : win ? 'win' : 'lose';
     sub.textContent = `الحلفاء ${GAME.scoreA} — ${GAME.scoreB} المحور`;
+  } else if (GAME.mode === 'online' && NET.roundEnd && NET.roundEnd.team) {
+    // team match: our side against theirs, then the best players
+    const T = NET.roundEnd.team, my = NET.team === 'B' ? 'B' : 'A', ot = my === 'A' ? 'B' : 'A', tie = T.A === T.B, win = T[my] > T[ot];
+    t.textContent = tie ? 'تعادل' : win ? 'انتصار!' : 'هزيمة'; t.className = tie ? '' : win ? 'win' : 'lose';
+    sub.textContent = `الحلفاء ${T.A} — ${T.B} المحور\n` + NET.roundEnd.st.slice(0, 6).map((x, i) => `${i + 1}. ${x.name} ${x.k}`).join('   ·   ') + '\nالجولة التالية تبدأ بعد ثوانٍ…';
   } else {
     // free-for-all: standings, best first
     const st = GAME.mode === 'online' && NET.roundEnd ? NET.roundEnd.st : ENTS.map(x => ({ name: x.isPlayer ? 'أنت' : x.name, k: x.kills, me: !!x.isPlayer })).sort((a, b) => b.k - a.k || (a.me ? -1 : 1));
@@ -17774,6 +18177,7 @@ async function boot() {
   // menu backdrop: a couple of soldiers patrolling
   setupMenuScene();
   requestAnimationFrame(loop);
+  netDeepLink();
 }
 const MENU = { t: 0, ents: [] };
 function setupMenuScene() {
@@ -17898,7 +18302,7 @@ function updateBotMenu(e, dt) {
 }
 function tickPlay(dt) {
   const now = GAME.now, pe = PLY.ent;
-  if (pe.alive) updatePlayer(dt, now);
+  if (pe.alive) { if (netFrozen()) netFreezeStep(dt, now); else updatePlayer(dt, now); }
   else deathCam(dt);
   for (const e of ENTS) if (e.isBot) updateBot(e, dt, now);
   netUpdate(dt);
@@ -17906,6 +18310,14 @@ function tickPlay(dt) {
   updateWorld(dt);
   renderScene(pe.alive, dt);
   hudUpdate(dt);
+}
+// waiting for the others / counting down: look around, but no moving, jumping, shooting or throwing
+function netFreezeStep(dt, now) {
+  const k = IN.keys, f = IN.fire, lx = IN.lx, ly = IN.ly, sp = IN.sprint, ss = IN.stickSprint;
+  IN.keys = {}; IN.fire = false; IN.lx = IN.ly = 0; IN.sprint = false; IN.stickSprint = false; IN.jumpE = false; IN.gren = false; IN.crouchE = false;
+  const b = PLY.ent.body, x0 = b.p[0], z0 = b.p[2];
+  try { updatePlayer(dt, now); } finally { IN.keys = k; IN.fire = f; IN.lx = lx; IN.ly = ly; IN.sprint = sp; IN.stickSprint = ss; }
+  b.p[0] = x0; b.p[2] = z0; b.v[0] = b.v[2] = 0;   // on his mark (no sliding down a slope either)
 }
 function deathCam(dt) {
   const co = PLY.ent.corpse; if (!co) return;
@@ -17977,7 +18389,7 @@ function simulate(sec, renderEvery = 0) {
   return (performance.now() - t0) / frames;
 }
 boot();
-window.__AU = AU; window.__AUX = { mkBuf, mkLoop, gunSynth, GUNSND, hitSynth }; window.__G = { netTick, lobbyRoom, mktTick, MKDRY, gunshot, TAILV: () => TAILV, REFL, mktReflPass, moveChar, GLIDE, mktGeometry, mktRng, ML, L, MK, MKGD, ROOMAC, MKAU, mktDoorSnd, mktHumTick, mkgCatalog, mktDrawGoods, mktLightAt, glc: () => gl, AMB: () => AMB, walkable, floorAt, aabbHit, buildNav, MKT, MKTL, DOORK, mktDoorToggle, mktReset, mktNetOut, mktNetIn, mktBreak, mktGlassRay, buildMarket, wantMap, hitMarker, AMBMIX, ambLevel, ambApply, killStreak, killSound, killOnce, KILLSND, surfaceAt, footstep, STEP_CREDITS, VOICES, BWS, audioInit, gunshot, updateAmbience, AMBf: () => AMB, ECHO, GUNMIX, HX, HXP, HXW, HXE, HGRIP: () => HGRIP, hgSave, hxInspect, hxeOpen, hxeClose, hxTick, hxDyn, hxContacts, HELM, helmKnock, helmPrep,  gunIcon, hudUpdate, dynResTick, R, DYNR, raycast, LIGHTS, spawnBolt, QB, handPenDetail, handSelfPen, hcDist, hcSDF, handUpdate, m4unit, KPOSE, HANDS, handsInit, handFK, handSolve, handSolve1, handPenetration, karHandCols, renderScene, stepRender: (dt) => { simulate(dt); DYN.length = 0; renderScene(true, 0); }, renderAt: (p, yaw, pitch) => { DYN.length = 0; CAM.p = p; CAM.yaw = yaw; CAM.pitch = pitch; CAM.roll = 0; renderScene(false, 0, true); }, ANIM, VMS, CHR, KARM, KAR, THM, MP4G, UGS, ugsVMState, ugsReloadPlan, ugsKnobHand, karQ, kFrameAt, karDraw, karBoltM, karReloadPlan, karReloadEvents, karVMState, startReload, chNew, chPose, chJoints, chClipAt, chFingers, chArmTo, chPalette, clipAt, animJoints, hitMarker, playerShoot, VMR, handMesh, HAND_POSES, HANDMESH, m4trs, m4mul, m4xf, VM_SKIN, HITSEQ, LAY, throwGrenade, NET, netJoin, netConnect, netLeave, openNet, buildSoldierMeshes, vmProject, camProject, MODELS, FX_FLASH, addWorldFlash, curAds, equipLoadout, openArmory, OPTICS, PLY_OPT: () => PLY.optics, gripHand, GRIP_THUMB, buildHandMesh, UNIF, botGrenade, endMatch, showEnd, simulate, updateBot, botSpawn, makeBot, fireBullet, die, GAME, ENTS, PLY, CAM, W, NAV, RANGE, rangeHud, chTexLoad, useMap, MAPS, FOR, FL, TERR, groundH, moveChar, IN, FX, VM, startMatch, pickSpawn, ffaSpots, FFASP, beginPlay, damageEntity, poseSoldier, R, WEAPONS, CORPSES, GRENS, explode, ARROWS, LB_BODY, LBM, LBC, LBS, LBVM, LBH, LBT, lbK, lbTipAt, lbDZ, TK, tkLine, tkLen, tkLeave, lbLHand, lbRHook, handFrame, HAND_POSES, lbSlowmo, lbPop, lbWarp, IN, VM };
+window.__AU = AU; window.__AUX = { mkBuf, mkLoop, gunSynth, GUNSND, hitSynth }; window.__G = { netTick, lobbyRoom, NET, openNet, netRooms, rayCharacters, PLY_: () => PLY, netHostStart, netWaitTick, netFrozen, avDefault, avMake, mktTick, MKDRY, gunshot, TAILV: () => TAILV, REFL, mktReflPass, moveChar, GLIDE, mktGeometry, mktRng, ML, L, MK, MKGD, ROOMAC, MKAU, mktDoorSnd, mktHumTick, mkgCatalog, mktDrawGoods, mktLightAt, glc: () => gl, AMB: () => AMB, walkable, floorAt, aabbHit, buildNav, MKT, MKTL, DOORK, mktDoorToggle, mktReset, mktNetOut, mktNetIn, mktBreak, mktGlassRay, buildMarket, wantMap, hitMarker, AMBMIX, ambLevel, ambApply, killStreak, killSound, killOnce, KILLSND, surfaceAt, footstep, STEP_CREDITS, VOICES, BWS, audioInit, gunshot, updateAmbience, AMBf: () => AMB, ECHO, GUNMIX, HX, HXP, HXW, HXE, HGRIP: () => HGRIP, hgSave, hxInspect, hxeOpen, hxeClose, hxTick, hxDyn, hxContacts, HELM, helmKnock, helmPrep,  gunIcon, hudUpdate, dynResTick, R, DYNR, raycast, LIGHTS, spawnBolt, QB, handPenDetail, handSelfPen, hcDist, hcSDF, handUpdate, m4unit, KPOSE, HANDS, handsInit, handFK, handSolve, handSolve1, handPenetration, karHandCols, renderScene, stepRender: (dt) => { simulate(dt); DYN.length = 0; renderScene(true, 0); }, renderAt: (p, yaw, pitch) => { DYN.length = 0; CAM.p = p; CAM.yaw = yaw; CAM.pitch = pitch; CAM.roll = 0; renderScene(false, 0, true); }, ANIM, VMS, CHR, KARM, KAR, THM, MP4G, UGS, ugsVMState, ugsReloadPlan, ugsKnobHand, karQ, kFrameAt, karDraw, karBoltM, karReloadPlan, karReloadEvents, karVMState, startReload, chNew, chPose, chJoints, chClipAt, chFingers, chArmTo, chPalette, clipAt, animJoints, hitMarker, playerShoot, VMR, handMesh, HAND_POSES, HANDMESH, m4trs, m4mul, m4xf, VM_SKIN, HITSEQ, LAY, throwGrenade, NET, netJoin, netConnect, netLeave, openNet, buildSoldierMeshes, vmProject, camProject, MODELS, FX_FLASH, addWorldFlash, curAds, equipLoadout, openArmory, OPTICS, PLY_OPT: () => PLY.optics, gripHand, GRIP_THUMB, buildHandMesh, UNIF, botGrenade, endMatch, showEnd, simulate, updateBot, botSpawn, makeBot, fireBullet, die, GAME, ENTS, PLY, CAM, W, NAV, RANGE, rangeHud, chTexLoad, useMap, MAPS, FOR, FL, TERR, groundH, moveChar, IN, FX, VM, startMatch, pickSpawn, ffaSpots, FFASP, beginPlay, damageEntity, poseSoldier, R, WEAPONS, CORPSES, GRENS, explode, ARROWS, LB_BODY, LBM, LBC, LBS, LBVM, LBH, LBT, lbK, lbTipAt, lbDZ, TK, tkLine, tkLen, tkLeave, lbLHand, lbRHook, handFrame, HAND_POSES, lbSlowmo, lbPop, lbWarp, IN, VM };
 
 })();</script>
 <script>
