@@ -658,6 +658,7 @@ function program(vs, fs) {
   if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error('link: ' + gl.getProgramInfoLog(p));
   const u = {}; const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
   for (let i = 0; i < n; i++) { const info = gl.getActiveUniform(p, i); u[info.name.replace('[0]', '')] = gl.getUniformLocation(p, info.name); }
+  if (u.uRefl) { gl.useProgram(p); gl.uniform1i(u.uRefl, 7); }   // the floor mirror has unit 7 to itself
   return { p, u };
 }
 
@@ -714,6 +715,7 @@ uniform float uFogDen, uEmis, uShadowOn, uWet;
 uniform vec4 uPL[2]; uniform vec3 uPLC[2];
 uniform float uHurt;
 uniform vec4 uVML;
+uniform sampler2D uRefl; uniform vec4 uReflP, uReflS;
 in vec3 vW; in vec3 vN; in vec2 vUV; in vec3 vC; flat in float vL; in vec4 vLP;
 out vec4 o;
 float shad(){
@@ -777,6 +779,16 @@ void main(){
   col *= vec3(1.02, 1.0, 0.96);
   col = pow(clamp(col,0.0,1.0), vec3(1.0/2.2));
   col = mix(col, col*col*(3.0-2.0*col), 0.2);   // gentle contrast curve: crisper, less washed out
+  // the store's waxed floor: its mirror image (m6_refl.js), smeared along the view by the glaze, strong at a glancing
+  // angle (Fresnel), none in the grout; the lamps' bright cores stay bright (they are far brighter than white)
+  if (uReflP.x > 0.5 && abs(vL - uReflP.y) < 0.5 && n.y > 0.9 && abs(vW.y - uReflP.z) < 0.03) {
+    vec2 sc = gl_FragCoord.xy*uReflS.xy, jy = vec2(0.0, uReflS.w), jx = vec2(uReflS.z, 0.0);
+    float ndv = max(dot(n, v), 0.0), F = 0.05 + 0.95*pow(1.0 - ndv, 5.0), gls = tx.a*tx.a;
+    vec3 r = textureLod(uRefl, sc, 0.8).rgb*0.28;
+    for (int i = 1; i <= 3; i++) { float t = float(i); r += (textureLod(uRefl, sc + jy*t + jx*(t-2.0), 0.6 + t*0.45).rgb + textureLod(uRefl, sc - jy*t - jx*(t-2.0), 0.6 + t*0.45).rgb)*(0.16 - t*0.02); }
+    float k = clamp((0.13 + 0.85*pow(1.0 - ndv, 2.5))*uReflP.w*gls, 0.0, 0.72);
+    col = mix(col, r, k) + smoothstep(0.72, 1.0, dot(r, vec3(0.33)))*vec3(1.0, 0.92, 0.78)*(0.1 + F*2.2)*gls*uReflP.w;
+  }
   o = vec4(col, 1.0);
 }`;
 // skinned variants: two bones per vertex (linear blend), bone palette in uBones
@@ -3707,18 +3719,26 @@ function mktPost(c, fn) {
 const mkGrain = (o, x, y, a = 0.12, b = 0.06) => { const k = 1 + (N(1, x, y) - 0.5) * a + (N(2, x, y) - 0.5) * b; o[0] *= k; o[1] *= k; o[2] *= k; };
 function mktTextures(R) {
   const T = {};
-  // TILE: the sales floor, 30 cm black and cream terrazzo squares, waxed (alpha = gloss), worn along the walkways
+  // TILE: the sales floor, 60 cm polished cream-beige tiles with fine, slightly darker grout (alpha = gloss: the
+  // glazed face is mirror-smooth, the grout and the scuffed walkways are matte). Each tile has its own shade and a soft
+  // cloudy veining, like a fired ceramic tile; no two in a row look alike.
   T[ML.TILE] = mktPost(mktCanvas(g => {
-    const s = 128;
-    for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
-      const dark = (i + j) & 1, v = R() * 0.06;
-      g.fillStyle = dark ? `rgb(${30 + v * 200 | 0},${33 + v * 200 | 0},${35 + v * 200 | 0})` : `rgb(${226 - v * 300 | 0},${214 - v * 300 | 0},${190 - v * 300 | 0})`;
-      g.fillRect(i * s, j * s, s, s);
-      for (let k = 0; k < 260; k++) { g.fillStyle = dark ? `rgba(200,200,190,${R() * 0.25})` : `rgba(90,80,70,${R() * 0.25})`; const r = R() * 2.2 + 0.4; g.fillRect(i * s + R() * s, j * s + R() * s, r, r); }
+    const s = 256;
+    g.fillStyle = 'rgb(150,142,128)'; g.fillRect(0, 0, TS, TS);
+    for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) {
+      const v = (R() - 0.5) * 10, w = (R() - 0.5) * 4;
+      g.fillStyle = `rgb(${214 + v + w | 0},${205 + v | 0},${184 + v - w | 0})`; g.fillRect(i * s + 2, j * s + 2, s - 4, s - 4);
+      // clouds and fine speckle in the glaze
+      for (let k = 0; k < 26; k++) { const x = i * s + 2 + R() * (s - 4), y = j * s + 2 + R() * (s - 4), r = 18 + R() * 60, gr = g.createRadialGradient(x, y, 0, x, y, r), dk = R() < 0.5;
+        gr.addColorStop(0, dk ? `rgba(160,146,122,${0.05 + R() * 0.06})` : `rgba(240,234,220,${0.05 + R() * 0.07})`); gr.addColorStop(1, 'rgba(0,0,0,0)');
+        g.save(); g.beginPath(); g.rect(i * s + 2, j * s + 2, s - 4, s - 4); g.clip(); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); g.restore(); }
+      for (let k = 0; k < 420; k++) { g.fillStyle = R() < 0.6 ? `rgba(120,108,90,${R() * 0.22})` : `rgba(250,246,236,${R() * 0.3})`; const r = R() * 1.6 + 0.4; g.fillRect(i * s + 3 + R() * (s - 6), j * s + 3 + R() * (s - 6), r, r); }
+      // a faint bevel: lighter top-left edge, darker bottom-right
+      g.fillStyle = 'rgba(255,252,244,0.25)'; g.fillRect(i * s + 2, j * s + 2, s - 4, 2); g.fillRect(i * s + 2, j * s + 2, 2, s - 4);
+      g.fillStyle = 'rgba(90,80,66,0.18)'; g.fillRect(i * s + 2, j * s + s - 4, s - 4, 2); g.fillRect(i * s + s - 4, j * s + 2, 2, s - 4);
     }
-    g.strokeStyle = 'rgba(70,64,56,0.9)'; g.lineWidth = 3;
-    for (let k = 0; k <= 4; k++) { g.beginPath(); g.moveTo(k * s, 0); g.lineTo(k * s, TS); g.stroke(); g.beginPath(); g.moveTo(0, k * s); g.lineTo(TS, k * s); g.stroke(); }
-  }), (x, y, o) => { mkGrain(o, x, y, 0.1, 0.05); const wear = smooth(clamp((N(0, x, y) - 0.45) * 2.5, 0, 1)); o[3] = 0.95 - wear * 0.45; const sc = N(2, x * 3, y * 0.4) > 0.82 ? 0.9 : 1; o[0] *= sc; o[1] *= sc; o[2] *= sc; });
+  }), (x, y, o) => { mkGrain(o, x, y, 0.04, 0.03); const gx = x % 256, gy = y % 256, grout = gx < 2 || gx > 253 || gy < 2 || gy > 253;
+    const wear = smooth(clamp((N(0, x * 0.7, y * 0.7) - 0.5) * 2.2, 0, 1)); o[3] = grout ? 0.15 : 1.0 - wear * 0.35; });
   // WTILE: white glazed 3x6 inch wall tiles (restrooms, butcher's room, wainscot)
   T[ML.WTILE] = mktPost(mktCanvas(g => {
     g.fillStyle = '#9a968c'; g.fillRect(0, 0, TS, TS);
@@ -5045,7 +5065,7 @@ function mktGeometry(R) {
     { id: 'cash', a: [10, CB, Z0 + T], b: [15, CU, -6.1], amb: 0.5, tint: [0.95, 0.97, 1.0] },
     { id: 'acct', a: [18, CB, Z0 + T], b: [X1 - T, CU, -11.0], amb: 0.55, tint: [0.95, 0.97, 1.0] },
     { id: 'mgr', a: [18, CB, -11.0], b: [X1 - T, CU, -6.1], amb: 0.55, tint: [0.95, 0.97, 1.0] },
-    { id: 'sales', a: [X0 + T, FY - 0.2, -6.1], b: [X1 - T, CS, Z1 - T], amb: 0.62, tint: [0.9, 0.95, 1.04] },
+    { id: 'sales', a: [X0 + T, FY - 0.2, -6.1], b: [X1 - T, CS, Z1 - T], amb: 0.4, tint: [1.0, 0.97, 0.92] },
   ];
   rooms.forEach(r => r.lamps = lamps.filter(l => l.room === r.id));
   // spawns: team A in the parking lot (facing the store), team B in the loading yard
@@ -5060,7 +5080,7 @@ function mktGeometry(R) {
 // (amb), plus each ceiling lamp of that room (warm, falling off with distance, shadowed by what stands between).
 // Floors under counters and shelves and along the walls get a contact shadow. Where the sun itself falls inside through
 // a window the shader adds it, so there the factor is eased back to keep the sunlit patch at the outdoor brightness.
-const MKTL = { gain: 2.4, lampTint: [1.0, 0.86, 0.64], occl: 0.3, sunComp: true, outAO: 0.62 };
+const MKTL = { gain: 1.1, lampTint: [1.0, 0.86, 0.64], occl: 0.3, sunComp: true, outAO: 0.62 };
 function mktRoomAt(rooms, p) { for (const r of rooms) if (p[0] >= r.a[0] && p[0] <= r.b[0] && p[1] >= r.a[1] && p[1] <= r.b[1] && p[2] >= r.a[2] && p[2] <= r.b[2]) return r; return null; }
 const mktSkipL = (b) => b.pane != null || b.door || b.noBullet && b.mat === 'glass';
 function mktLightAt(p, n, rooms) {
@@ -5881,6 +5901,85 @@ function roomAcProbe(indoor, hits, up, now) {
 }
 const MKT_SND_CREDITS = 'Store doors: qubodup "Door Set", rubberduck "100 CC0 wood and metal SFX" (CC0) – OpenGameArt.org; shop bell and machine hums synthesized in game';
 
+// ---- the store's polished floor: a real mirror image, blurred by the glaze ----
+// Before the main pass the store is drawn once more, mirrored in the floor plane (y = MK.FY), into a small texture
+// (a third of the screen on a computer, a quarter on a phone; only what lies within REFL.dist). The oblique near
+// plane cuts everything under the floor out of that picture. The floor tile's shader (LIT_FS, layer ML.TILE, faces
+// pointing up at floor height) reads it at its own pixel: Fresnel (a weak mirror seen from above, a strong one at a
+// glancing angle), a vertical smear (lamps stretch into long soft streaks, as on waxed tiles), matte grout and worn
+// walkways (the tile's alpha), and the lamps' bright cores kept bright. Skipped whenever the camera is outside the
+// building or the floor is not in view.
+const REFL = { enabled: true, on: false, fb: null, tex: null, depth: null, w: 0, h: 0, p: new Float32Array(4), s: new Float32Array(4), zero: new Float32Array(4), bind: null,
+  scale: 0.34, scalePhone: 0.25, dist: 26, distPhone: 17, k: 0.8, vp: new Float32Array(16), proj: new Float32Array(16), mir: new Float32Array(16), view: new Float32Array(16) };
+function reflTarget(w, h) {
+  if (REFL.fb && REFL.w === w && REFL.h === h) return;
+  if (REFL.fb) { gl.deleteFramebuffer(REFL.fb); gl.deleteTexture(REFL.tex); gl.deleteRenderbuffer(REFL.depth); }
+  const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.texStorage2D(gl.TEXTURE_2D, 4, gl.RGBA8, w, h);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, 3); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  const d = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, d); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h);
+  const fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+  gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, d);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  Object.assign(REFL, { fb, tex: t, depth: d, w, h });
+}
+// the projection with its near plane moved onto the floor (Lengyel's oblique frustum): C is the plane in eye space
+function reflOblique(P, C, out) {
+  out.set(P);
+  const sg = v => v > 0 ? 1 : v < 0 ? -1 : 0;
+  const qx = (sg(C[0]) + P[8]) / P[0], qy = (sg(C[1]) + P[9]) / P[5], qz = -1, qw = (1 + P[10]) / P[14];
+  const k = 2 / (C[0] * qx + C[1] * qy + C[2] * qz + C[3] * qw);
+  out[2] = C[0] * k; out[6] = C[1] * k; out[10] = C[2] * k + 1; out[14] = C[3] * k;
+  return out;
+}
+function reflOff() { REFL.on = false; REFL.p[0] = 0; REFL.bind = null; }
+function mktReflPass() {
+  if (!(MKT.on && MKT.ready) || !R.w || !REFL.enabled) { if (REFL.on) reflOff(); return; }
+  const c = CAM.p, FY = MK.FY, phone = IS_TOUCH;
+  // only from inside the building, above the floor, with some of the floor in view
+  const inside = c[0] > -24 && c[0] < 24 && c[2] > -16 && c[2] < MK.Z1 && c[1] > FY + 0.2 && c[1] < MK.CS;
+  if (!inside || !boxInView(CAM.vp, [-24, FY - 0.01, -6.1], [24, FY + 0.01, MK.Z1])) { reflOff(); return; }
+  // graphics quality: low = a short, coarse mirror; high = a sharper, longer one
+  const q = GAME.opts.quality, qs = q === 'low' ? 0.7 : q === 'high' ? 1.35 : 1, qd = q === 'low' ? 0.6 : q === 'high' ? 1.3 : 1;
+  const sc = (phone ? REFL.scalePhone : REFL.scale) * qs, w = Math.max(64, Math.round(R.w * sc)), h = Math.max(64, Math.round(R.h * sc));
+  reflTarget(w, h);
+  // mirror in y = FY, then the eye; the clip plane keeps what the mirror shows (mirrored points below the floor)
+  const M = REFL.mir; M.set([1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1, 0, 0, 2 * FY, 0, 1]);
+  const V = m4mul(CAM.view, M, REFL.view), Vi = invertM4(CAM.view), pw = [0, -1, 0, FY], C = [0, 0, 0, 0];
+  for (let j = 0; j < 4; j++) C[j] = pw[0] * Vi[j * 4] + pw[1] * Vi[j * 4 + 1] + pw[2] * Vi[j * 4 + 2] + pw[3] * Vi[j * 4 + 3];
+  reflOblique(CAM.proj, C, REFL.proj);
+  const VP = m4mul(REFL.proj, V, REFL.vp), cm = [c[0], 2 * FY - c[1], c[2]];
+  // draw: no floor sampling while its own texture is the target
+  REFL.bind = null; REFL.p[0] = 0;
+  gl.bindFramebuffer(gl.FRAMEBUFFER, REFL.fb); gl.viewport(0, 0, w, h);
+  gl.clearColor(0.36, 0.33, 0.28, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.frontFace(gl.CW);
+  const u = P.lit.u; gl.useProgram(P.lit.p); setLitUniforms(u, VP); gl.uniform3fv(u.uCam, cm);
+  gl.uniformMatrix4fv(u.uModel, false, IDM); gl.uniform3fv(u.uTint, [1, 1, 1]); gl.uniform1f(u.uEmis, 0);
+  const mesh = W.mesh, D = (phone ? REFL.distPhone : REFL.dist) * qd;
+  gl.bindVertexArray(mesh.vao);
+  if (mesh.chunks) {
+    for (const ch of mesh.chunks) {
+      if (ch.mn[1] > MK.CS + 0.5 || ch.mx[1] < FY - 0.05) continue;
+      const dx = Math.max(ch.mn[0] - c[0], 0, c[0] - ch.mx[0]), dz = Math.max(ch.mn[2] - c[2], 0, c[2] - ch.mx[2]);
+      if (dx * dx + dz * dz > D * D || !boxInView(VP, ch.mn, ch.mx)) continue;
+      gl.drawArrays(gl.TRIANGLES, ch.first, ch.count);
+    }
+  } else gl.drawArrays(gl.TRIANGLES, 0, mesh.count);
+  // the doors, the soldiers
+  for (const d of DYN) if (!d.vm && !d.shadowOnly && !d.bones && !d.ch && !d.mesh.gun) drawLit(u, d.mesh, d.m, d.tint, d.emis);
+  if (P.char && DYN.some(d => d.ch && !d.shadowOnly && !d.vm)) { const uc = setCharUniforms(VP); for (const d of DYN) if (d.ch && !d.shadowOnly && !d.vm) drawChar(uc, d); }
+  gl.frontFace(gl.CCW);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, REFL.tex); gl.generateMipmap(gl.TEXTURE_2D); gl.activeTexture(gl.TEXTURE0);   // the glaze's blur
+  // the floor reads it from now on
+  REFL.on = true; REFL.bind = REFL.tex;
+  REFL.p[0] = 1; REFL.p[1] = ML.TILE; REFL.p[2] = FY; REFL.p[3] = REFL.k;
+  REFL.s[0] = 1 / R.w; REFL.s[1] = 1 / R.h; REFL.s[2] = 0.0015; REFL.s[3] = 0.0065;
+}
+
 
 // ---- 06_physics.js ----
 // ===== Physics: collision world, raycasts, character controller, navigation =====
@@ -6169,6 +6268,7 @@ function setLitUniforms(u, vp) {
   if (u.uVML) gl.uniform4f(u.uVML, 0, 0, 0, 0);
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D_ARRAY, TEXARR); gl.uniform1i(u.uTex, 0);
   gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, SHADOW.tex); gl.uniform1i(u.uShadow, 1);
+  if (u.uReflP) { gl.uniform4fv(u.uReflP, u === P.lit.u ? REFL.p : REFL.zero); gl.uniform4fv(u.uReflS, REFL.s); gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, REFL.bind); gl.activeTexture(gl.TEXTURE0); }
 }
 const IDM = m4();
 function drawLit(u, mesh, m, tint, emis) {
@@ -6237,6 +6337,7 @@ function renderFrame(drawViewmodel) {
     gl.disable(gl.POLYGON_OFFSET_FILL); gl.enable(gl.CULL_FACE);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
+  mktReflPass();
   gl.viewport(0, 0, R.w, R.h);
   gl.clearColor(0.5, 0.5, 0.5, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   // ---- sky ----
@@ -17832,7 +17933,7 @@ function simulate(sec, renderEvery = 0) {
   return (performance.now() - t0) / frames;
 }
 boot();
-window.__AU = AU; window.__AUX = { mkBuf, mkLoop, gunSynth, GUNSND, hitSynth }; window.__G = { AMBMIX, ambLevel, ambApply, mktGeometry, mktRng, ML, L, MK, MKGD, ROOMAC, MKAU, mktDoorSnd, mktHumTick, mkgCatalog, mktDrawGoods, mktLightAt, glc: () => gl, AMB: () => AMB, walkable, floorAt, aabbHit, buildNav, MKT, MKTL, DOORK, mktDoorToggle, mktReset, mktNetOut, mktNetIn, mktBreak, mktGlassRay, buildMarket, wantMap, hitMarker, killStreak, killSound, killOnce, KILLSND, surfaceAt, footstep, STEP_CREDITS, VOICES, BWS, audioInit, gunshot, updateAmbience, AMBf: () => AMB, ECHO, GUNMIX, HX, HXP, HXW, HXE, HGRIP: () => HGRIP, hgSave, hxInspect, hxeOpen, hxeClose, hxTick, hxDyn, hxContacts, HELM, helmKnock, helmPrep,  gunIcon, hudUpdate, dynResTick, R, DYNR, raycast, LIGHTS, spawnBolt, QB, handPenDetail, handSelfPen, hcDist, hcSDF, handUpdate, m4unit, KPOSE, HANDS, handsInit, handFK, handSolve, handSolve1, handPenetration, karHandCols, renderScene, stepRender: (dt) => { simulate(dt); DYN.length = 0; renderScene(true, 0); }, renderAt: (p, yaw, pitch) => { DYN.length = 0; CAM.p = p; CAM.yaw = yaw; CAM.pitch = pitch; CAM.roll = 0; renderScene(false, 0, true); }, ANIM, VMS, CHR, KARM, KAR, THM, MP4G, UGS, ugsVMState, ugsReloadPlan, ugsKnobHand, karQ, kFrameAt, karDraw, karBoltM, karReloadPlan, karReloadEvents, karVMState, startReload, chNew, chPose, chJoints, chClipAt, chFingers, chArmTo, chPalette, clipAt, animJoints, hitMarker, playerShoot, VMR, handMesh, HAND_POSES, HANDMESH, m4trs, m4mul, m4xf, VM_SKIN, HITSEQ, LAY, throwGrenade, NET, netJoin, netConnect, netLeave, openNet, buildSoldierMeshes, vmProject, camProject, MODELS, FX_FLASH, addWorldFlash, curAds, equipLoadout, openArmory, OPTICS, PLY_OPT: () => PLY.optics, gripHand, GRIP_THUMB, buildHandMesh, UNIF, botGrenade, endMatch, showEnd, simulate, updateBot, botSpawn, makeBot, fireBullet, die, GAME, ENTS, PLY, CAM, W, NAV, RANGE, rangeHud, chTexLoad, useMap, MAPS, FOR, FL, TERR, groundH, moveChar, IN, FX, VM, startMatch, pickSpawn, ffaSpots, FFASP, beginPlay, damageEntity, poseSoldier, R, WEAPONS, CORPSES, GRENS, explode, ARROWS, LB_BODY, LBM, LBC, LBS, LBVM, LBH, LBT, lbK, lbTipAt, lbDZ, TK, tkLine, tkLen, tkLeave, lbLHand, lbRHook, handFrame, HAND_POSES, lbSlowmo, lbPop, lbWarp, IN, VM };
+window.__AU = AU; window.__AUX = { mkBuf, mkLoop, gunSynth, GUNSND, hitSynth }; window.__G = { REFL, mktReflPass, mktGeometry, mktRng, ML, L, MK, MKGD, ROOMAC, MKAU, mktDoorSnd, mktHumTick, mkgCatalog, mktDrawGoods, mktLightAt, glc: () => gl, AMB: () => AMB, walkable, floorAt, aabbHit, buildNav, MKT, MKTL, DOORK, mktDoorToggle, mktReset, mktNetOut, mktNetIn, mktBreak, mktGlassRay, buildMarket, wantMap, hitMarker, AMBMIX, ambLevel, ambApply, killStreak, killSound, killOnce, KILLSND, surfaceAt, footstep, STEP_CREDITS, VOICES, BWS, audioInit, gunshot, updateAmbience, AMBf: () => AMB, ECHO, GUNMIX, HX, HXP, HXW, HXE, HGRIP: () => HGRIP, hgSave, hxInspect, hxeOpen, hxeClose, hxTick, hxDyn, hxContacts, HELM, helmKnock, helmPrep,  gunIcon, hudUpdate, dynResTick, R, DYNR, raycast, LIGHTS, spawnBolt, QB, handPenDetail, handSelfPen, hcDist, hcSDF, handUpdate, m4unit, KPOSE, HANDS, handsInit, handFK, handSolve, handSolve1, handPenetration, karHandCols, renderScene, stepRender: (dt) => { simulate(dt); DYN.length = 0; renderScene(true, 0); }, renderAt: (p, yaw, pitch) => { DYN.length = 0; CAM.p = p; CAM.yaw = yaw; CAM.pitch = pitch; CAM.roll = 0; renderScene(false, 0, true); }, ANIM, VMS, CHR, KARM, KAR, THM, MP4G, UGS, ugsVMState, ugsReloadPlan, ugsKnobHand, karQ, kFrameAt, karDraw, karBoltM, karReloadPlan, karReloadEvents, karVMState, startReload, chNew, chPose, chJoints, chClipAt, chFingers, chArmTo, chPalette, clipAt, animJoints, hitMarker, playerShoot, VMR, handMesh, HAND_POSES, HANDMESH, m4trs, m4mul, m4xf, VM_SKIN, HITSEQ, LAY, throwGrenade, NET, netJoin, netConnect, netLeave, openNet, buildSoldierMeshes, vmProject, camProject, MODELS, FX_FLASH, addWorldFlash, curAds, equipLoadout, openArmory, OPTICS, PLY_OPT: () => PLY.optics, gripHand, GRIP_THUMB, buildHandMesh, UNIF, botGrenade, endMatch, showEnd, simulate, updateBot, botSpawn, makeBot, fireBullet, die, GAME, ENTS, PLY, CAM, W, NAV, RANGE, rangeHud, chTexLoad, useMap, MAPS, FOR, FL, TERR, groundH, moveChar, IN, FX, VM, startMatch, pickSpawn, ffaSpots, FFASP, beginPlay, damageEntity, poseSoldier, R, WEAPONS, CORPSES, GRENS, explode, ARROWS, LB_BODY, LBM, LBC, LBS, LBVM, LBH, LBT, lbK, lbTipAt, lbDZ, TK, tkLine, tkLen, tkLeave, lbLHand, lbRHook, handFrame, HAND_POSES, lbSlowmo, lbPop, lbWarp, IN, VM };
 
 })();</script>
 <script>
