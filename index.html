@@ -3677,7 +3677,7 @@ function mapMenuText() {
   const m = GAME.opts.map === 'market' || GAME.opts.map === 'hurtgen' ? GAME.opts.map : MAPS.cur, f = m === 'hurtgen', mk = m === 'market', sub = document.querySelector('#menu .hero .sub'), tg = document.querySelector('#menu .hero .tagline');
   if (sub) sub.textContent = mk ? 'LIBERTY SUPER MARKET · OHIO · JULY 1944' : f ? 'HÜRTGENWALD · ALLEMAGNE · NOVEMBRE 1944' : 'SAINT-LAURENT · NORMANDIE · JUIN 1944';
   if (tg && !tg.dataset.v) tg.dataset.v = tg.textContent;
-  if (tg) tg.textContent = mk ? 'سوبر ماركت أمريكي كبير من زمن الحرب: ممرات رفوف وعدادات وثلاجات، مخزن بأبواب تحميل، غرفة جزار وثلاجة تجميد، حمامات، ومكاتب الإدارة وغرفة النقد في الطابق العلوي. الأبواب تُفتح وتُغلق، والزجاج يتحطم بالرصاص.' : f ? 'غابة صنوبر كثيفة على حدود ألمانيا مزّقتها المدفعية، يغطيها ضباب الصباح. منشرة مهجورة يدور دولابها في الجدول، وخنادق وحفر قذائف بين جذوع الأشجار المحطّمة.' : tg.dataset.v;
+  if (tg) tg.textContent = mk ? 'سوبر ماركت أمريكي كبير من زمن الحرب: ممرات رفوف وعدادات وثلاجات، مخزن بأبواب تحميل، غرفة جزار وثلاجة تجميد، غرفة عمال وحمامات. الأبواب تُفتح وتُغلق، والزجاج يتحطم بالرصاص.' : f ? 'غابة صنوبر كثيفة على حدود ألمانيا مزّقتها المدفعية، يغطيها ضباب الصباح. منشرة مهجورة يدور دولابها في الجدول، وخنادق وحفر قذائف بين جذوع الأشجار المحطّمة.' : tg.dataset.v;
 }
 // the forest's little map: its road, stream, clearings and buildings
 function drawForestMinimap(c) {
@@ -4233,84 +4233,57 @@ function mktGeometry(R) {
   extOps.S.push(WOP(-19.2, -4.4, FY + 0.55, FY + 3.6, { mull: 6, room: 'sales' }), WOP(4.4, 19.2, FY + 0.55, FY + 3.6, { mull: 6, room: 'sales' }));
   wall('x', X0, X1, Z1 - T, Z1, 0, 7.4, extOps.S, SALES, BRICK, { seg: 1.2 });
   // west wall
-  extOps.W.push(DOP(1.5, 2.5));
+  extOps.W.push(DOP(19.5, 20.5));   // side doors near the front, clear of the produce tiers and the coolers
   for (const zc of [-3.2, 5, 11, 17, 23]) extOps.W.push(WOP(zc - 1.0, zc + 1.0, FY + 2.5, FY + 4.3, { mull: 2 }));
   extOps.W.push(WOP(-11.6, -10.2, FY + 2.3, FY + 3.2, { mull: 1 }));
   wall('z', Z0 + T, Z1 - T, X0, X0 + T, 0, 6.6, extOps.W, BRICK, SALES, { seg: 1.2 });
   // east wall: low part along the store, tall part along the office block
-  extOps.E.push(DOP(1.5, 2.5)); for (const zc of [-3.2, 5, 11, 17, 23]) extOps.E.push(WOP(zc - 1.0, zc + 1.0, FY + 2.5, FY + 4.3, { mull: 2 }));
+  extOps.E.push(DOP(19.5, 20.5)); for (const zc of [-3.2, 5, 11, 17, 23]) extOps.E.push(WOP(zc - 1.0, zc + 1.0, FY + 2.5, FY + 4.3, { mull: 2 }));
   wall('z', -6.1, Z1 - T, X1 - T, X1, 0, 6.6, extOps.E, SALES, BRICK, { seg: 1.2 });
   wall('z', Z0 + T, -6.1, X1 - T, X1, 0, CB, [WOP(-14.4, -13.2, FY + 2.2, FY + 3.0, { mull: 1, frost: true }), WOP(-9.4, -8.2, FY + 2.2, FY + 3.0, { mull: 1, frost: true })], TILEW(FY + 1.5), BRICK, { seg: 1.2 });
-  wall('z', Z0 + T, -6.1, X1 - T, X1, CB, 7.6, [WOP(-14.8, -12.4, UY + 0.85, UY + 2.15, { mull: 2 }), WOP(-9.8, -7.4, UY + 0.85, UY + 2.15, { mull: 2 })], OFFICEU, BRICK, { seg: 1.2 });
+  wall('z', Z0 + T, -6.1, X1 - T, X1, CB, 6.6, [], PAINT(0xc8c8c0), BRICK, { seg: 1.2 });
   // north wall: butcher's back door, stock room door, two loading doors, staff exit; office windows above
   wall('x', X0, 10, Z0, Z0 + T, 0, 6.6, [DOP(-18.5, -17.5), WOP(-16.2, -14.8, FY + 2.3, FY + 3.2, { mull: 1 }), DOP(-12.5, -11.5), DOP(-10.2, -6.6, FY, FY + 3.2, { frame: false }), DOP(-4.6, -1.0, FY, FY + 3.2, { frame: false }), WOP(1.0, 3.2, FY + 2.8, FY + 3.8, { mull: 2 })], BRICK, STOCKW, { seg: 1.2 });
   wall('x', 10, 15, Z0, Z0 + T, 0, CB, [], BRICK, PAINT(0xc8ccb8), { seg: 1.2 }); wall('x', 15, 18, Z0, Z0 + T, 0, CB, [DOP(16.6, 17.6)], BRICK, PAINT(0xd8d0b8), { seg: 1.2 }); wall('x', 18, X1, Z0, Z0 + T, 0, CB, [], BRICK, TILEW(FY + 1.5), { seg: 1.2 });
-  wall('x', 10, X1, Z0, Z0 + T, CB, 7.6, [WOP(11.0, 14.0, UY + 0.85, UY + 2.15, { mull: 2 }), WOP(19.0, 22.8, UY + 0.85, UY + 2.15, { mull: 2 })], BRICK, OFFICEU, { seg: 1.2 });
+  wall('x', 10, X1, Z0, Z0 + T, CB, 6.6, [], BRICK, PAINT(0xc8c8c0), { seg: 1.2 });
   // ---- interior walls ----
   const IW = 0.1;
   // the store's back wall (z = -6): butcher's door, two pairs of stock room doors, staff door; office windows up high
-  wall('x', X0 + T, 10, -6.1 - IW, -6.1 + IW, FY, CS, [DOP(-16.6, -15.6), DOP(-11.2, -9.2), DOP(1.0, 3.0)], STOCKW, SALES, { flags: { pen: true } });
-  wall('x', 10, 18, -6.1 - IW, -6.1 + IW, FY, CB, [DOP(16.6, 17.6)], PAINT(0xd4d8c4), SALES, { flags: { pen: true } }); wall('x', 18, X1 - T, -6.1 - IW, -6.1 + IW, FY, CB, [], TILEW(FY + 1.5), SALES, { flags: { pen: true } });
-  wall('x', 10, X1 - T, -6.1 - IW, -6.1 + IW, CB, CU, [WOP(11.0, 14.0, UY + 0.55, UY + 1.65, { mull: 2, room: 'cash' }), WOP(19.6, 22.6, UY + 0.55, UY + 1.65, { mull: 2, room: 'mgr' })], OFFICEU, SALES, { flags: { pen: true } });
+  wall('x', X0 + T, 10, -6.1 - IW, -6.1 + IW, FY, CS, [DOP(-16.8, -15.4), DOP(-11.2, -9.2), DOP(1.0, 3.0)], STOCKW, SALES, { flags: { pen: true } });
+  wall('x', 10, 18, -6.1 - IW, -6.1 + IW, FY, CB, [DOP(16.35, 17.65)], PAINT(0xd4d8c4), SALES, { flags: { pen: true } }); wall('x', 18, X1 - T, -6.1 - IW, -6.1 + IW, FY, CB, [], TILEW(FY + 1.5), SALES, { flags: { pen: true } });
+  wall('x', 10, X1 - T, -6.1 - IW, -6.1 + IW, CB, CS, [], PAINT(0xc8c8c0), SALES, { flags: { pen: true } });
   // butcher | stock
-  wall('z', Z0 + T, -6.2, -14 - IW, -14 + IW, FY, CS, [DOP(-10.6, -9.6)], TILEW(), STOCKW, { flags: { pen: true } });
+  wall('z', Z0 + T, -6.2, -14 - IW, -14 + IW, FY, CS, [DOP(-10.75, -9.45)], TILEW(), STOCKW, { flags: { pen: true } });
   // freezer box in the butcher's room
-  wall('z', Z0 + T, -12.0, -19.6, -19.4, FY, FY + 2.85, [DOP(-14.6, -13.6)], METALW, TILEW(), { flags: { pen: false }, mat: 'metal' });
+  wall('z', Z0 + T, -12.0, -19.6, -19.4, FY, FY + 2.85, [DOP(-14.7, -13.5)], METALW, TILEW(), { flags: { pen: false }, mat: 'metal' });
   wall('x', X0 + T, -19.4, -12.1, -11.9, FY, FY + 2.85, [], METALW, TILEW(), { mat: 'metal' });
   solid(X0 + T, FY + 2.85, Z0 + T, -19.4, FY + 3.0, -11.9, 'metal', ML.METAL, mc(0xe8eef0), 1);
   // butcher's ceiling (lower than the store's)
   tbox(X0 + T, CP, Z0 + T, -14.1, CP + 0.15, -6.2, { l: ML.PAINT, c: mc(0xf0f0ea), ts: 2, skip: { top: true } }, 1.2); col(X0 + T, CP, Z0 + T, -14.1, CP + 0.15, -6.2, 'stone');
   // the cold room in the stock room
   wall('z', Z0 + T, -11.5, 3.9, 4.1, FY, FY + 2.85, [], STOCKW, METALW, { mat: 'metal' });
-  wall('x', 4.1, 10 - IW, -11.6, -11.4, FY, FY + 2.85, [DOP(6.4, 7.4)], METALW, STOCKW, { mat: 'metal' });
+  wall('x', 4.1, 10 - IW, -11.6, -11.4, FY, FY + 2.85, [DOP(6.3, 7.5)], METALW, STOCKW, { mat: 'metal' });
   solid(3.9, FY + 2.85, Z0 + T, 10 - IW, FY + 3.0, -11.4, 'metal', ML.METAL, mc(0xdde4e8), 1);
-  // stock | east block (x = 10): janitor and locker doors below, the cash room's window into the stock room above
-  wall('z', Z0 + T, -6.2, 10 - IW, 10 + IW, FY, CB, [DOP(-14.45, -13.55), DOP(-9.45, -8.55)], STOCKW, PAINT(0xd4d8c4), { flags: { pen: true } });
-  wall('z', Z0 + T, -6.2, 10 - IW, 10 + IW, CB, CU, [WOP(-12.6, -9.6, UY + 0.65, UY + 1.55, { mull: 2, room: 'cash' })], STOCKW, OFFICEU, { flags: { pen: true } });
-  // corridor west wall (x = 15): solid downstairs (the stair runs along it), the cash room door upstairs
-  wall('z', Z0 + T, -6.2, 15 - IW, 15 + IW, FY, CB, [], PAINT(0xd8d0b8), PAINT(0xd8d0b8), { flags: { pen: true } });
-  wall('z', Z0 + T, -6.2, 15 - IW, 15 + IW, UY, CU, [DOP(-15.45, -14.55, UY, UY + 2.15)], OFFICEU, OFFICEU, { flags: { pen: true } });
-  // corridor east wall (x = 18): men's and women's doors, accounting and manager's doors above
-  wall('z', Z0 + T, -6.2, 18 - IW, 18 + IW, FY, CB, [DOP(-13.45, -12.55), DOP(-9.4, -8.5)], PAINT(0xd8d0b8), TILEW(FY + 1.5), { flags: { pen: true } });
-  wall('z', Z0 + T, -6.2, 18 - IW, 18 + IW, UY, CU, [DOP(-14.45, -13.55, UY, UY + 2.15), DOP(-9.4, -8.5, UY, UY + 2.15)], OFFICEU, OFFICEU, { flags: { pen: true } });
+  // stock | east block (x = 10): janitor and locker doors; above the block's ceiling the wall closes the stock room
+  wall('z', Z0 + T, -6.2, 10 - IW, 10 + IW, FY, CB, [DOP(-9.6, -8.4)], STOCKW, PAINT(0xd4d8c4), { flags: { pen: true } });
+  wall('z', Z0 + T, -6.2, 10 - IW, 10 + IW, CB, CS, [], STOCKW, PAINT(0xc8c8c0), { flags: { pen: true } });
+  // corridor west wall (x = 15)
+  wall('z', Z0 + T, -6.2, 15 - IW, 15 + IW, FY, CB, [DOP(-14.6, -13.4)], PAINT(0xd8d0b8), PAINT(0xd8d0b8), { flags: { pen: true } });
+  // corridor east wall (x = 18): men's and women's doors
+  wall('z', Z0 + T, -6.2, 18 - IW, 18 + IW, FY, CB, [DOP(-13.6, -12.4), DOP(-9.6, -8.4)], PAINT(0xd8d0b8), TILEW(FY + 1.5), { flags: { pen: true } });
   // z = -11 dividers
   wall('x', 10 + IW, 15 - IW, -11.1, -10.9, FY, CB, [], PAINT(0xc8ccb8), PAINT(0xd4d8c4), { flags: { pen: true } });
   wall('x', 18 + IW, X1 - T, -11.1, -10.9, FY, CB, [], TILEW(FY + 1.5), TILEW(FY + 1.5), { flags: { pen: true } });
-  wall('x', 18 + IW, X1 - T, -11.1, -10.9, CB, CU, [], OFFICEU, OFFICEU, { flags: { pen: true } });
-  // the upper floor: cash room, landing, walkway beside the stair well, accounting + manager
-  const slab = (x0, z0, x1, z1, l, c, ts) => { tbox(x0, CB, z0, x1, UY, z1, { l, c, ts, lt: l, skip: {} }, 1.0); col(x0, CB, z0, x1, UY, z1, 'wood'); };
-  // (top: parquet in the offices; bottom: painted ceiling of the rooms below)
-  const upFloor = (x0, z0, x1, z1) => { tbox(x0, UY - 0.02, z0, x1, UY, z1, { l: ML.PARQ, c: [1, 1, 1], ts: 1.2, skip: { bottom: true } }, 0.8); tbox(x0, CB, z0, x1, UY - 0.02, z1, { l: ML.PAINT, c: mc(0xeeeae0), ts: 2, skip: { top: true } }, 1.0); col(x0, CB, z0, x1, UY, z1, 'wood'); };
-  const SL = -14.5;
-  upFloor(10 + IW, Z0 + T, 15 - IW, -6.2); upFloor(15 - IW, Z0 + T, 18 + IW, SL); upFloor(16.4, SL, 18 + IW, -6.2); upFloor(18 + IW, Z0 + T, X1 - T, -6.2);
-  // rail along the stair well (upstairs)
-  { const x = 16.42; solid(x - 0.03, UY + 0.95, SL, x + 0.03, UY + 1.0, -6.2, 'wood', L.PLANK, mc(0x3a2a1c), 1, {}, { thin: true, pen: true }); col(x - 0.03, UY, SL, x + 0.03, UY + 1.0, -6.2, 'wood', { thin: true, pen: true });
-    for (let z = -14.4; z < -6.2; z += 0.32) box(x - 0.018, UY, z - 0.018, x + 0.018, UY + 0.95, z + 0.018, L.PLANK, mc(0x3a2a1c), 1); }
-  // the stair from the corridor up to the landing
-  { const n = 18, z0 = -7.3, run = 0.4;   // 18 risers of 20 cm, 40 cm treads (laid so the 1 m navigation grid never sits on a nosing)
-    for (let i = 1; i <= n; i++) { const za = z0 - run * i, zb = z0 - run * (i - 1), y = FY + (UY - FY) * i / n;
-      box(15 + IW, FY, za, 16.36, y, zb, L.PLANK, mc(0xa07a52), 1); box(15 + IW, y - 0.005, za - 0.02, 16.36, y + 0.025, za + 0.045, L.PLANK, mc(0x6a4a30), 1);
-      col(15 + IW, 0, za, 16.36, y, zb, 'wood'); }
-    // stringer and handrail on the open side
-    G.poly4([16.38, FY, z0], [16.38, FY + 0.25, z0], [16.38, UY + 0.25, SL], [16.38, UY, SL], mc(0x4a3424), L.PLANK, 1);
-    for (let i = 0; i <= 6; i++) { const t = i / 6, z = lerp(z0, SL, t), y = lerp(FY, UY, t); box(16.37, y, z - 0.02, 16.41, y + 0.95, z + 0.02, L.PLANK, mc(0x3a2a1c), 1); }
-    // the handrail on the posts, and the balustrade as one see-through collider: the stair is climbed from its foot, not from its side
-    { const dy = UY - FY, dz = z0 - SL, len = Math.hypot(dy, dz), m = m4trs([16.39, FY + 0.95 + dy / 2, (z0 + SL) / 2], 0, Math.atan2(dy, dz), 0);
-      G.box(-0.035, -0.03, -len / 2 - 0.03, 0.035, 0.03, len / 2 + 0.03, { l: L.PLANK, c: mc(0x3a2a1c), ts: 1, m }); }
-    col(16.36, FY, z0 - run * 0.5, 16.44, UY + 1.0, SL, 'wood', { thin: true, pen: true, noBullet: true });
-  }
+  // the back block's ceiling (janitor, lockers, corridor, restrooms): one storey, no upper floor
+  tbox(10 + IW, CB, Z0 + T, X1 - T, CB + 0.2, -6.2, { l: ML.PAINT, c: mc(0xeeeae0), ts: 2, skip: { top: true } }, 1.0); col(10, CB, Z0, X1, CB + 0.2, -6.1, 'stone');
   // ---- roofs (ceilings below them) ----
-  // store ceiling: pressed tin; stock room: painted with steel beams; office block higher
+  // store ceiling: pressed tin; stock room and the back block: painted (steel beams over the stock room)
   tbox(X0 + T, CS, -6.1, X1 - T, CS + 0.35, Z1 - T, { l: ML.TIN, c: mc(0xf2ead2), ts: 1.2, lt: L.CONCRETE }, 1.2); col(X0, CS, -6.1, X1, CS + 0.35, Z1, 'stone');
-  tbox(X0 + T, CS, Z0 + T, 10, CS + 0.35, -6.1, { l: ML.PAINT, c: mc(0xc8c8c0), ts: 2, lt: L.CONCRETE }, 1.2); col(X0, CS, Z0, 10, CS + 0.35, -6.1, 'stone');
-  tbox(10.3, CU, Z0 + T, X1 - T, CU + 0.35, -6.1, { l: ML.PAINT, c: mc(0xf0ece2), ts: 2, lt: L.CONCRETE }, 1.2); col(10, CU, Z0, X1, CU + 0.35, -6.1, 'stone');
-  // the upper part of the store's back wall that the office block raises above the store roof, from outside
+  tbox(X0 + T, CS, Z0 + T, X1 - T, CS + 0.35, -6.1, { l: ML.PAINT, c: mc(0xc8c8c0), ts: 2, lt: L.CONCRETE }, 1.2); col(X0, CS, Z0, X1, CS + 0.35, -6.1, 'stone');
   // parapets
   box(X0, 6.55, Z1 - 0.34, X1, 6.65, Z1 + 0.06, L.STONE, mc(0xe0d8c8), 1);
-  box(10, CU + 0.35, -6.4, X1, 7.6, -6.1, ML.FBRICK, [1, 1, 1], 1.6); box(10, CS + 0.35, Z0, 10.3, CU + 0.35, -6.1, ML.FBRICK, [1, 1, 1], 1.6);
-  box(10, CS + 0.35, -6.0, X1, CU + 0.35, -5.9, ML.FBRICK, [1, 1, 1], 1.6, { skip: { bottom: true } });
   // stone copings on the parapets, a cornice on the facade, a moulding round the store inside
-  for (const [x0, z0, x1, z1, y] of [[X0 - 0.05, Z0 - 0.05, X0 + T + 0.05, Z1 - T, 6.6], [X1 - T - 0.05, -6.0, X1 + 0.05, Z1 - T, 6.6], [X0 + T + 0.05, Z0 - 0.05, 10, Z0 + T + 0.05, 6.6], [10, Z0 - 0.05, X1 - T - 0.05, Z0 + T + 0.05, 7.6], [X1 - T - 0.05, Z0 - 0.05, X1 + 0.05, -6.45, 7.6], [10, -6.45, X1 + 0.05, -6.0, 7.6]]) box(x0, y, z0, x1, y + 0.12, z1, L.STONE, mc(0xd8d0c0), 1);
+  for (const [x0, z0, x1, z1, y] of [[X0 - 0.05, Z0 - 0.05, X0 + T + 0.05, Z1 - T, 6.6], [X1 - T - 0.05, -6.0, X1 + 0.05, Z1 - T, 6.6], [X0 + T + 0.05, Z0 - 0.05, 10, Z0 + T + 0.05, 6.6], [10, Z0 - 0.05, X1 - T - 0.05, Z0 + T + 0.05, 6.6], [X1 - T - 0.05, Z0 - 0.05, X1 + 0.05, -6.0, 6.6]]) box(x0, y, z0, x1, y + 0.12, z1, L.STONE, mc(0xd8d0c0), 1);
   for (const [x0, z0, x1, z1] of [[X0 + T, Z1 - T - 0.06, X1 - T, Z1 - T], [X0 + T, -6.0, X1 - T, -5.94]]) { box(x0, 4.7, z0, x1, 4.84, z1, L.PLANK, mc(0x2c4a34), 1); box(x0, CS - 0.18, z0, x1, CS, z1, L.PLANK, mc(0x2c4a34), 1); }
   for (const [z0, z1] of [[-6.1, Z1 - T]]) for (const x of [X0 + T, X1 - T - 0.06]) { box(x, 4.7, z0, x + 0.06, 4.84, z1, L.PLANK, mc(0x2c4a34), 1); box(x, CS - 0.18, z0, x + 0.06, CS, z1, L.PLANK, mc(0x2c4a34), 1); }
   box(X0 - 0.1, 7.4, Z1 - 0.4, X1 + 0.1, 7.55, Z1 + 0.12, L.STONE, mc(0xe8e0d0), 1);
@@ -4327,27 +4300,24 @@ function mktGeometry(R) {
   dd({ ax: 'x', a: 1.25, b: 3.25, c: Z1 - T / 2, hi: FY + 2.3, kind: 'double', look: 'glass', rooms: ['out', 'sales'] });
   dd({ ax: 'x', a: -21.5, b: -20.5, c: Z1 - T / 2, look: 'glass', rooms: ['out', 'sales'] });
   dd({ ax: 'x', a: 20.5, b: 21.5, c: Z1 - T / 2, look: 'glass', rooms: ['out', 'sales'] });
-  dd({ ax: 'z', a: 1.5, b: 2.5, c: X0 + T / 2, look: 'green', rooms: ['out', 'sales'] });
-  dd({ ax: 'z', a: 1.5, b: 2.5, c: X1 - T / 2, look: 'green', rooms: ['out', 'sales'] });
+  dd({ ax: 'z', a: 19.5, b: 20.5, c: X0 + T / 2, look: 'green', rooms: ['out', 'sales'] });
+  dd({ ax: 'z', a: 19.5, b: 20.5, c: X1 - T / 2, look: 'green', rooms: ['out', 'sales'] });
   dd({ ax: 'x', a: -18.5, b: -17.5, c: Z0 + T / 2, look: 'green', rooms: ['out', 'prep'] });
   dd({ ax: 'x', a: -12.5, b: -11.5, c: Z0 + T / 2, look: 'green', rooms: ['out', 'stock'] });
   dd({ ax: 'x', a: -10.2, b: -6.6, c: Z0 + T / 2 + 0.12, hi: FY + 3.2, kind: 'roll', look: 'steel', rooms: ['out', 'stock'] });
   dd({ ax: 'x', a: -4.6, b: -1.0, c: Z0 + T / 2 + 0.12, hi: FY + 3.2, kind: 'roll', look: 'steel', rooms: ['out', 'stock'] });
   dd({ ax: 'x', a: 16.6, b: 17.6, c: Z0 + T / 2, look: 'green', hingeB: true, rooms: ['out', 'hall'] });
-  dd({ ax: 'x', a: -16.6, b: -15.6, c: -6.1, look: 'white', label: 15, rooms: ['prep', 'sales'] });
+  dd({ ax: 'x', a: -16.8, b: -15.4, c: -6.1, look: 'white', label: 15, rooms: ['prep', 'sales'] });
   dd({ ax: 'x', a: -11.2, b: -9.2, c: -6.1, kind: 'double', look: 'cafe', rooms: ['stock', 'sales'] });
   dd({ ax: 'x', a: 1.0, b: 3.0, c: -6.1, kind: 'double', look: 'cafe', rooms: ['stock', 'sales'] });
-  dd({ ax: 'x', a: 16.6, b: 17.6, c: -6.1, look: 'oak', label: 15, hingeB: true, rooms: ['hall', 'sales'] });
-  dd({ ax: 'z', a: -10.6, b: -9.6, c: -14, look: 'white', rooms: ['prep', 'stock'] });
-  dd({ ax: 'z', a: -14.6, b: -13.6, c: -19.5, look: 'freezer', hi: FY + 2.0, label: 7, rooms: ['freezer', 'prep'] });
-  dd({ ax: 'x', a: 6.4, b: 7.4, c: -11.5, look: 'freezer', hi: FY + 2.0, label: 6, rooms: ['cooler', 'stock'] });
-  dd({ ax: 'z', a: -14.45, b: -13.55, c: 10, look: 'green', label: 9, rooms: ['stock', 'jan'] });
-  dd({ ax: 'z', a: -9.45, b: -8.55, c: 10, look: 'green', label: 8, rooms: ['stock', 'lock'] });
-  dd({ ax: 'z', a: -13.45, b: -12.55, c: 18, look: 'white', label: 3, rooms: ['hall', 'men'] });
-  dd({ ax: 'z', a: -9.4, b: -8.5, c: 18, look: 'white', label: 4, rooms: ['hall', 'women'] });
-  dd({ ax: 'z', a: -15.45, b: -14.55, c: 15, lo: UY, hi: UY + 2.15, look: 'oak', label: 2, rooms: ['cash', 'hallU'] });
-  dd({ ax: 'z', a: -14.45, b: -13.55, c: 18, lo: UY, hi: UY + 2.15, look: 'oak', label: 1, rooms: ['hallU', 'acct'] });
-  dd({ ax: 'z', a: -9.4, b: -8.5, c: 18, lo: UY, hi: UY + 2.15, look: 'oak', label: 0, rooms: ['hallU', 'mgr'] });
+  dd({ ax: 'x', a: 16.35, b: 17.65, c: -6.1, look: 'oak', label: 15, hingeB: true, rooms: ['hall', 'sales'] });
+  dd({ ax: 'z', a: -10.75, b: -9.45, c: -14, look: 'white', rooms: ['prep', 'stock'] });
+  dd({ ax: 'z', a: -14.7, b: -13.5, c: -19.5, look: 'freezer', hi: FY + 2.0, label: 7, rooms: ['freezer', 'prep'] });
+  dd({ ax: 'x', a: 6.3, b: 7.5, c: -11.5, look: 'freezer', hi: FY + 2.0, label: 6, rooms: ['cooler', 'stock'] });
+  dd({ ax: 'z', a: -14.6, b: -13.4, c: 15, look: 'green', label: 9, rooms: ['jan', 'hall'] });
+  dd({ ax: 'z', a: -9.6, b: -8.4, c: 10, look: 'green', label: 8, rooms: ['stock', 'lock'] });
+  dd({ ax: 'z', a: -13.6, b: -12.4, c: 18, look: 'white', label: 3, rooms: ['hall', 'men'] });
+  dd({ ax: 'z', a: -9.6, b: -8.4, c: 18, look: 'white', label: 4, rooms: ['hall', 'women'] });
   // door plates over the doors
   const plate = (ax, a, c, y, idx, side) => { // LABELS cell idx on the face at c + side
     const u0 = (idx & 1) * 0.5, v0 = (idx >> 1) / 8, w = 0.62, h = 0.155, cc = c + side * 0.005;
@@ -4390,7 +4360,7 @@ function mktGeometry(R) {
   };
   poster('z', -1.6, X0 + T, FY + 2.55, 0.9, 0, 1); poster('z', -0.9, X1 - T, FY + 2.55, 0.9, 1, -1); poster('x', -12.9, -6.1 + IW, FY + 1.5, 0.75, 2, 1); poster('x', 12.6, -6.1 + IW, FY + 1.5, 0.75, 3, 1);
   poster('x', -20.02, Z1, FY + 0.9, 0.8, 0, 1); poster('x', 20.02, Z1, FY + 0.9, 0.8, 2, 1); poster('x', -23.0, Z1, FY + 0.9, 0.8, 3, 1);
-  poster('z', -7.0, 10 - IW, FY + 1.3, 0.7, 3, -1); poster('x', 12.5, -11.0 + 0.1, FY + 1.3, 0.65, 1, 1); poster('z', -12.0, 18 + IW, UY + 1.1, 0.6, 0, 1);
+  poster('z', -7.0, 10 - IW, FY + 1.3, 0.7, 3, -1); poster('x', 12.5, -11.0 + 0.1, FY + 1.3, 0.65, 1, 1);
   poster('z', -15.0, -14 + IW, FY + 1.6, 0.6, 1, 1); poster('x', 0.0, Z0 + T, FY + 1.3, 0.85, 0, 1);
   // the store clock over the back wall
   { const cx = -1.0, cz = -6.1 + IW, y = 4.2, m = m4trs([cx, y, cz + 0.02], 0, PI / 2, 0);
@@ -4858,7 +4828,7 @@ function mktGeometry(R) {
     }
     col(x0, FY, z0, x1, top, z1, 'metal', { pen: true });
   };
-  rack(-13.85, -14.3, -12.75, -7.2); rack(-8.2, -12.3, -1.4, -11.2); rack(-7.8, -9.7, -0.9, -8.6);
+  rack(-13.85, -14.3, -12.75, -11.4); rack(-13.85, -8.8, -12.75, -7.2);   // a gap for the butcher's door rack(-8.2, -12.3, -1.4, -11.2); rack(-7.8, -9.7, -0.9, -8.6);
   const pallet = (x, z, h, yaw = 0) => { const g = new Geo(), m = m4trs([x, FY, z], yaw, 0, 0); g.box(-0.6, 0, -0.5, 0.6, 0.14, 0.5, { l: L.PLANK, c: mc(0xa08060), ts: 0.6 });
     if (h > 0) for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) { const hh = h * rr(0.7, 1); g.box(-0.58 + i * 0.58, 0.14, -0.48 + j * 0.48, -0.02 + i * 0.58, 0.14 + hh, -0.02 + j * 0.48, R() < 0.6 ? { l: ML.CARTON, c: [1, 1, 1], ts: 0.6, ou: rr(0, 4), ov: rr(0, 4) } : { l: L.SANDBAG, c: mc(0xe8dcc0), ts: 0.7 }); }
     G.append(g, m); colM(m, -0.6, 0, -0.5, 0.6, 0.14 + h, 0.5, 'wood', { pen: true }); };
@@ -4907,40 +4877,14 @@ function mktGeometry(R) {
   dd({ ax: 'z', a: -9.1, b: -7.83, c: 22.05, hi: FY + 1.95, lo: FY + 0.12, look: 'stall', rooms: ['women', 'women'] });
   for (const x of [19.2, 20.6]) sink(x, -10.88, PI);
   box(19.0, FY, -6.6, 20.4, FY + 0.45, -6.2, L.LEATHER, mc(0x8a4a4a), 1); col(19.0, FY, -6.6, 20.4, FY + 0.45, -6.2, 'wood', { pen: true });
-  // upstairs: the cash room (safe, counting table, shelves), accounting (desks), the manager's office
-  const desk = (x, z, yaw, w = 1.5) => { const g = new Geo(), m = m4trs([x, UY, z], yaw, 0, 0), wd = mc(0x6a4428);
-    g.box(-w / 2, 0.72, -0.4, w / 2, 0.77, 0.4, { l: L.FLOOR, c: wd, ts: 1 }); g.box(-w / 2, 0, -0.38, -w / 2 + 0.45, 0.72, 0.38, { l: L.FLOOR, c: wd, ts: 1 }); g.box(w / 2 - 0.45, 0, -0.38, w / 2, 0.72, 0.38, { l: L.FLOOR, c: wd, ts: 1 }); g.box(-w / 2 + 0.45, 0.3, 0.33, w / 2 - 0.45, 0.72, 0.36, { l: L.FLOOR, c: wd, ts: 1 });
-    g.box(-0.2, 0.77, -0.25, 0.25, 0.79, 0.05, { l: -1, c: mc(0x3a5a3a) }); g.cyl(w / 2 - 0.25, -0.2, 0.08, 0.77, 0.8, 10, { l: -1, c: mc(0x2a2a2a) }); g.cyl(w / 2 - 0.25, -0.2, 0.012, 0.8, 1.15, 6, { l: -1, c: mc(0x2a2a2a) });
-    G.append(g, m); GE.sphere(...m4xf(m, [w / 2 - 0.25, 1.12, -0.12]), 0.06, 0.06, 0.06, 8, { l: -1, c: [5, 4.4, 3] }); colM(m, -w / 2, 0, -0.4, w / 2, 0.8, 0.4, 'wood', { pen: true }); };
-  const chair = (x, z, yaw, big) => { const g = new Geo(), m = m4trs([x, UY, z], yaw, 0, 0), c = big ? mc(0x5a2a1a) : mc(0x7a5a3a), l = big ? L.LEATHER : L.FLOOR;
-    g.box(-0.24, 0.42, -0.24, 0.24, 0.48, 0.24, { l, c, ts: 1 }); g.box(-0.24, 0.48, 0.2, 0.24, big ? 1.15 : 0.95, 0.25, { l, c, ts: 1 }); for (const [a, b] of [[-0.2, -0.2], [0.2, -0.2], [-0.2, 0.2], [0.2, 0.2]]) g.box(a - 0.02, 0, b - 0.02, a + 0.02, 0.42, b + 0.02, { l: -1, c: mc(0x3a2a1a) });
-    G.append(g, m); colM(m, -0.25, 0, -0.25, 0.25, 0.5, 0.25, 'wood', { pen: true, noBullet: true }); };
-  const cabinet = (x, z, yaw) => { const g = new Geo(), m = m4trs([x, UY, z], yaw, 0, 0); g.box(-0.24, 0, -0.32, 0.24, 1.35, 0.32, { l: ML.METAL, c: mc(0x7a8270), ts: 1 }); for (let i = 0; i < 4; i++) g.box(-0.08, 0.2 + i * 0.32, 0.32, 0.08, 0.24 + i * 0.32, 0.34, { l: -1, c: mc(0xb0b0a0) }); G.append(g, m); colM(m, -0.24, 0, -0.32, 0.24, 1.35, 0.34, 'metal', { pen: true }); };
-  // cash room
-  { const g = new Geo(), m = m4trs([10.9, UY, -14.8], PI / 2, 0, 0); g.box(-0.55, 0, -0.45, 0.55, 1.55, 0.45, { l: ML.METAL, c: mc(0x2e4a3a), ts: 1 }); g.box(-0.45, 0.1, 0.45, 0.45, 1.45, 0.47, { l: ML.METAL, c: mc(0x355840), ts: 1 });
-    g.cyl(0, 0, 0.11, 0.46, 0.5, 16, { l: -1, c: mc(0xc0b080), m: m4trs([0.1, 0.95, 0], 0, PI / 2, 0) }); g.box(0.25, 0.55, 0.47, 0.32, 0.85, 0.53, { l: -1, c: mc(0xc0b080) }); G.append(g, m); colM(m, -0.55, 0, -0.45, 0.55, 1.55, 0.53, 'metal'); }
-  { const g = new Geo(), m = m4trs([12.5, UY, -11.4], 0, 0, 0); g.box(-1.0, 0.75, -0.5, 1.0, 0.8, 0.5, { l: L.FLOOR, c: mc(0x5a3a22), ts: 1 }); for (const [a, b] of [[-0.95, -0.45], [0.9, -0.45], [-0.95, 0.4], [0.9, 0.4]]) g.box(a, 0, b, a + 0.05, 0.75, b + 0.05, { l: L.FLOOR, c: mc(0x4a2a18), ts: 1 });
-    for (let k = 0; k < 6; k++) g.sphere(rr(-0.7, 0.7), 0.88, rr(-0.3, 0.3), 0.1, 0.09, 0.1, 6, { l: L.CLOTH, c: mc(0xc8b890) }); g.box(-0.3, 0.8, -0.2, 0.1, 0.83, 0.1, { l: -1, c: mc(0x6a8a5a) }); G.append(g, m); colM(m, -1, 0, -0.5, 1, 0.9, 0.5, 'wood', { pen: true }); }
-  chair(12.5, -10.5, PI, false); chair(12.5, -12.3, 0, false);
-  for (let k = 0; k < 2; k++) { box(14.3, UY, -10.6 + k * 1.6, 14.9, UY + 2.0, -9.2 + k * 1.6, L.FLOOR, mc(0x5a3a22), 1); for (let lv = 0; lv < 4; lv++) goodsBlock(14.35, UY + 0.1 + lv * 0.48, -10.5 + k * 1.6, 14.85, -9.3 + k * 1.6, 0.4, ML.GOODS3, 1, k + lv); }
-  col(14.3, UY, -10.6, 14.9, UY + 2.0, -7.6, 'wood', { pen: true });
-  desk(11.4, -7.0, PI, 1.3); chair(11.4, -7.8, 0, false); cabinet(14.5, -6.6, -PI / 2);
-  // accounting
-  desk(20.0, -13.9, PI / 2, 1.4); chair(20.8, -13.9, -PI / 2, false); desk(22.3, -12.0, 0, 1.4); chair(22.3, -12.8, 0, false);
-  for (const z of [-15.2, -14.5]) cabinet(23.2, z, -PI / 2); cabinet(18.5, -11.6, PI / 2);
-  // the manager's office
-  desk(21.0, -8.7, -PI / 2, 1.7); chair(21.9, -8.7, PI / 2, true); chair(20.0, -9.3, -PI / 2, false); chair(20.0, -8.1, -PI / 2, false); cabinet(23.2, -10.4, -PI / 2); cabinet(23.2, -6.6, -PI / 2);
-  { G.cyl(18.5, -6.6, 0.025, UY, UY + 1.8, 6, { l: L.PLANK, c: mc(0x3a2a1a) }); for (let k = 0; k < 4; k++) { const a = k * PI / 2; G.box(18.5 + Math.cos(a) * 0.02, UY + 1.65, -6.6 + Math.sin(a) * 0.02, 18.5 + Math.cos(a) * 0.18, UY + 1.68, -6.6 + Math.sin(a) * 0.18, { l: -1, c: mc(0x3a2a1a) }); } col(18.4, UY, -6.7, 18.6, UY + 1.8, -6.5, 'wood', { thin: true }); }
-  for (const [x, i] of [[20.2, 0], [21.5, 3]]) { box(x - 0.36, UY + 1.06, -10.9, x + 0.36, UY + 1.78, -10.87, -1, mc(0x3a2a1a)); poster('x', x, -10.87, UY + 1.1, 0.64, i, 1); }
   // ceiling lights of the back rooms (enamel dome lights or plain bulbs)
   const dome = (x, y, z, room, i = 1.2, r = 2.6) => { G.cyl(x, z, 0.2, y - 0.05, y, 12, { l: -1, c: mc(0xe8e4d8) }); GE.lathe([[0.18, y - 0.05], [0.16, y - 0.12], [0.08, y - 0.17], [0.01, y - 0.18]], 10, { l: -1, c: [4.6, 4.2, 3.4], m: m4trs([x, 0, z], 0, 0, 0) }); lamps.push({ p: [x, y - 0.15, z], i, r, room }); };
   const shade = (x, y, z, room, i = 1.4, r = 3.2) => { box(x - 0.01, y, z - 0.01, x + 0.01, CS - 0.4, z + 0.01, -1, mc(0x2a2a2a)); G.lathe([[0.03, y + 0.05], [0.1, y], [0.32, y - 0.2], [0.34, y - 0.22]], 12, { l: ML.METAL, c: mc(0x2e4a3a), m: m4trs([x, 0, z], 0, 0, 0) }); G.lathe([[0.33, y - 0.21], [0.3, y - 0.19], [0.09, y - 0.005], [0.02, y + 0.04]], 12, { l: -1, c: mc(0xf0ece0), m: m4trs([x, 0, z], 0, 0, 0) }); GE.sphere(x, y - 0.12, z, 0.08, 0.08, 0.08, 8, { l: -1, c: [6, 5.4, 4] }); lamps.push({ p: [x, y - 0.2, z], i, r, room }); };
   dome(-19, CP, -9.5, 'prep', 1.3, 3.0); dome(-16.5, CP, -13.5, 'prep', 1.1, 2.6); dome(-21.5, FY + 2.85, -13.8, 'freezer', 0.5, 2.0);
   for (const [x, z] of [[-11, -8.6], [-11, -13.4], [-4.4, -7.4], [-4.4, -13.6], [1.8, -8.2], [6.8, -8.6], [1.8, -13.2]]) shade(x, 4.2, z, 'stock', 1.35, 3.2);
   dome(7.0, FY + 2.85, -13.6, 'cooler', 0.6, 2.2); dome(12.5, CB, -13.3, 'jan', 0.9, 2.2); dome(12.5, CB, -8.5, 'lock', 1.1, 2.6);
-  dome(17.2, CB, -9.5, 'hall', 0.9, 2.4); dome(17.2, CU, -10.0, 'hall', 0.9, 2.4); dome(17.2, CU, -15.0, 'hall', 0.8, 2.2);
+  dome(17.2, CB, -9.5, 'hall', 0.9, 2.4); dome(16.5, CB, -14.0, 'hall', 0.8, 2.2);
   dome(21.0, CB, -13.3, 'men', 1.1, 2.6); dome(21.0, CB, -8.5, 'women', 1.1, 2.6);
-  dome(12.5, CU, -9.0, 'cash', 1.1, 2.8); dome(12.5, CU, -13.5, 'cash', 0.9, 2.6); dome(21.0, CU, -13.3, 'acct', 1.1, 2.8); dome(21.0, CU, -8.5, 'mgr', 1.2, 2.8);
 
   // ================= outside =================
   // canopy over the entrance, striped awnings over the shop windows (all of the street front is laid out for z = 16 and moved forward)
@@ -5064,10 +5008,7 @@ function mktGeometry(R) {
     { id: 'lock', a: [10, FY - 0.2, -11.0], b: [15, CB, -6.1], amb: 0.32, tint: [1, 1, 1] },
     { id: 'men', a: [18, FY - 0.2, Z0 + T], b: [X1 - T, CB, -11.0], amb: 0.42, tint: [0.95, 0.98, 1.02] },
     { id: 'women', a: [18, FY - 0.2, -11.0], b: [X1 - T, CB, -6.1], amb: 0.42, tint: [0.95, 0.98, 1.02] },
-    { id: 'hall', a: [15, FY - 0.2, Z0 + T], b: [18, CU, -6.1], amb: 0.34, tint: [1, 1, 1] },
-    { id: 'cash', a: [10, CB, Z0 + T], b: [15, CU, -6.1], amb: 0.5, tint: [0.95, 0.97, 1.0] },
-    { id: 'acct', a: [18, CB, Z0 + T], b: [X1 - T, CU, -11.0], amb: 0.55, tint: [0.95, 0.97, 1.0] },
-    { id: 'mgr', a: [18, CB, -11.0], b: [X1 - T, CU, -6.1], amb: 0.55, tint: [0.95, 0.97, 1.0] },
+    { id: 'hall', a: [15, FY - 0.2, Z0 + T], b: [18, CB, -6.1], amb: 0.34, tint: [1, 1, 1] },
     { id: 'sales', a: [X0 + T, FY - 0.2, -6.1], b: [X1 - T, CS, Z1 - T], amb: 0.4, tint: [1.0, 0.97, 0.92] },
   ];
   rooms.forEach(r => r.lamps = lamps.filter(l => l.room === r.id));
@@ -5146,7 +5087,7 @@ function mktBake(v, rooms) {
 // A door: an opening in a wall (ax, a..b along the wall, c across it, lo..hi), one or two leaves hinged at its ends,
 // or a roll-up shutter. d.st is where it is going (0 shut, +1 / -1 swung open toward +/- across the wall), d.o where it is.
 // Its colliders are switched at once when it is told to move, so a door opening never traps anybody.
-const DOORK = { reach: 2.6, swing: 2.3, roll: 0.7, bump: 0.8, botR: 1.05 };
+const DOORK = { reach: 2.6, swing: 2.3, roll: 0.7, bump: 0.8, botR: 1.05, slowFrom: 4.0, slowRun: 0.72, slowSprint: 0.5, knock: 0.035 };
 const DOOR_LOOK = {
   oak: { l: ML.DOOR, c: () => mc(0xa87850), t: 0.045, mat: 'wood' },
   green: { l: ML.DOOR, c: () => mc(0x58745a), t: 0.05, mat: 'wood' },
@@ -5414,7 +5355,10 @@ function mktTick(dt) {
       if (dd.st !== 0 || dd.kind === 'roll') continue;
       const rel = vsub(b.p, dd.ctr), across = vdot(rel, dd.nrm), along = dd.ax === 'x' ? rel[0] : rel[2];
       if (Math.abs(across) > DOORK.bump || Math.abs(along) > (dd.b - dd.a) / 2 || b.p[1] > dd.hi - 0.5 || b.p[1] < dd.lo - 0.6) continue;
-      const into = -Math.sign(across) * vdot([b.v[0] / sp, 0, b.v[2] / sp], dd.nrm); if (into > 0.6) mktDoorToggle(dd, b.p);
+      const into = -Math.sign(across) * vdot([b.v[0] / sp, 0, b.v[2] / sp], dd.nrm);
+      if (into > 0.6) { mktDoorToggle(dd, b.p);
+        // shouldering a door open at a run costs a little speed, and the view gives a small knock
+        if (sp > DOORK.slowFrom) { const k = sp > 7 ? DOORK.slowSprint : DOORK.slowRun; b.v[0] *= k; b.v[2] *= k; PLY.landV = (PLY.landV || 0) - DOORK.knock * (sp / 8.6); sfx('cloth', { vol: 0.45, rate: 0.9 }); } }
     }
     // a door shut by someone else onto us: step out of it
     for (const dd of MKT.doors) if (dd.st === 0 && mktOverlap(b, dd.shut[0])) { const s = Math.sign(vdot(vsub(b.p, dd.ctr), dd.nrm)) || 1; const q = vmad(b.p, dd.nrm, s * 0.45); b.p[0] = q[0]; b.p[2] = q[2]; }
@@ -17983,7 +17927,7 @@ function simulate(sec, renderEvery = 0) {
   return (performance.now() - t0) / frames;
 }
 boot();
-window.__AU = AU; window.__AUX = { mkBuf, mkLoop, gunSynth, GUNSND, hitSynth }; window.__G = { MKDRY, gunshot, TAILV: () => TAILV, REFL, mktReflPass, moveChar, GLIDE, mktGeometry, mktRng, ML, L, MK, MKGD, ROOMAC, MKAU, mktDoorSnd, mktHumTick, mkgCatalog, mktDrawGoods, mktLightAt, glc: () => gl, AMB: () => AMB, walkable, floorAt, aabbHit, buildNav, MKT, MKTL, DOORK, mktDoorToggle, mktReset, mktNetOut, mktNetIn, mktBreak, mktGlassRay, buildMarket, wantMap, hitMarker, AMBMIX, ambLevel, ambApply, killStreak, killSound, killOnce, KILLSND, surfaceAt, footstep, STEP_CREDITS, VOICES, BWS, audioInit, gunshot, updateAmbience, AMBf: () => AMB, ECHO, GUNMIX, HX, HXP, HXW, HXE, HGRIP: () => HGRIP, hgSave, hxInspect, hxeOpen, hxeClose, hxTick, hxDyn, hxContacts, HELM, helmKnock, helmPrep,  gunIcon, hudUpdate, dynResTick, R, DYNR, raycast, LIGHTS, spawnBolt, QB, handPenDetail, handSelfPen, hcDist, hcSDF, handUpdate, m4unit, KPOSE, HANDS, handsInit, handFK, handSolve, handSolve1, handPenetration, karHandCols, renderScene, stepRender: (dt) => { simulate(dt); DYN.length = 0; renderScene(true, 0); }, renderAt: (p, yaw, pitch) => { DYN.length = 0; CAM.p = p; CAM.yaw = yaw; CAM.pitch = pitch; CAM.roll = 0; renderScene(false, 0, true); }, ANIM, VMS, CHR, KARM, KAR, THM, MP4G, UGS, ugsVMState, ugsReloadPlan, ugsKnobHand, karQ, kFrameAt, karDraw, karBoltM, karReloadPlan, karReloadEvents, karVMState, startReload, chNew, chPose, chJoints, chClipAt, chFingers, chArmTo, chPalette, clipAt, animJoints, hitMarker, playerShoot, VMR, handMesh, HAND_POSES, HANDMESH, m4trs, m4mul, m4xf, VM_SKIN, HITSEQ, LAY, throwGrenade, NET, netJoin, netConnect, netLeave, openNet, buildSoldierMeshes, vmProject, camProject, MODELS, FX_FLASH, addWorldFlash, curAds, equipLoadout, openArmory, OPTICS, PLY_OPT: () => PLY.optics, gripHand, GRIP_THUMB, buildHandMesh, UNIF, botGrenade, endMatch, showEnd, simulate, updateBot, botSpawn, makeBot, fireBullet, die, GAME, ENTS, PLY, CAM, W, NAV, RANGE, rangeHud, chTexLoad, useMap, MAPS, FOR, FL, TERR, groundH, moveChar, IN, FX, VM, startMatch, pickSpawn, ffaSpots, FFASP, beginPlay, damageEntity, poseSoldier, R, WEAPONS, CORPSES, GRENS, explode, ARROWS, LB_BODY, LBM, LBC, LBS, LBVM, LBH, LBT, lbK, lbTipAt, lbDZ, TK, tkLine, tkLen, tkLeave, lbLHand, lbRHook, handFrame, HAND_POSES, lbSlowmo, lbPop, lbWarp, IN, VM };
+window.__AU = AU; window.__AUX = { mkBuf, mkLoop, gunSynth, GUNSND, hitSynth }; window.__G = { mktTick, MKDRY, gunshot, TAILV: () => TAILV, REFL, mktReflPass, moveChar, GLIDE, mktGeometry, mktRng, ML, L, MK, MKGD, ROOMAC, MKAU, mktDoorSnd, mktHumTick, mkgCatalog, mktDrawGoods, mktLightAt, glc: () => gl, AMB: () => AMB, walkable, floorAt, aabbHit, buildNav, MKT, MKTL, DOORK, mktDoorToggle, mktReset, mktNetOut, mktNetIn, mktBreak, mktGlassRay, buildMarket, wantMap, hitMarker, AMBMIX, ambLevel, ambApply, killStreak, killSound, killOnce, KILLSND, surfaceAt, footstep, STEP_CREDITS, VOICES, BWS, audioInit, gunshot, updateAmbience, AMBf: () => AMB, ECHO, GUNMIX, HX, HXP, HXW, HXE, HGRIP: () => HGRIP, hgSave, hxInspect, hxeOpen, hxeClose, hxTick, hxDyn, hxContacts, HELM, helmKnock, helmPrep,  gunIcon, hudUpdate, dynResTick, R, DYNR, raycast, LIGHTS, spawnBolt, QB, handPenDetail, handSelfPen, hcDist, hcSDF, handUpdate, m4unit, KPOSE, HANDS, handsInit, handFK, handSolve, handSolve1, handPenetration, karHandCols, renderScene, stepRender: (dt) => { simulate(dt); DYN.length = 0; renderScene(true, 0); }, renderAt: (p, yaw, pitch) => { DYN.length = 0; CAM.p = p; CAM.yaw = yaw; CAM.pitch = pitch; CAM.roll = 0; renderScene(false, 0, true); }, ANIM, VMS, CHR, KARM, KAR, THM, MP4G, UGS, ugsVMState, ugsReloadPlan, ugsKnobHand, karQ, kFrameAt, karDraw, karBoltM, karReloadPlan, karReloadEvents, karVMState, startReload, chNew, chPose, chJoints, chClipAt, chFingers, chArmTo, chPalette, clipAt, animJoints, hitMarker, playerShoot, VMR, handMesh, HAND_POSES, HANDMESH, m4trs, m4mul, m4xf, VM_SKIN, HITSEQ, LAY, throwGrenade, NET, netJoin, netConnect, netLeave, openNet, buildSoldierMeshes, vmProject, camProject, MODELS, FX_FLASH, addWorldFlash, curAds, equipLoadout, openArmory, OPTICS, PLY_OPT: () => PLY.optics, gripHand, GRIP_THUMB, buildHandMesh, UNIF, botGrenade, endMatch, showEnd, simulate, updateBot, botSpawn, makeBot, fireBullet, die, GAME, ENTS, PLY, CAM, W, NAV, RANGE, rangeHud, chTexLoad, useMap, MAPS, FOR, FL, TERR, groundH, moveChar, IN, FX, VM, startMatch, pickSpawn, ffaSpots, FFASP, beginPlay, damageEntity, poseSoldier, R, WEAPONS, CORPSES, GRENS, explode, ARROWS, LB_BODY, LBM, LBC, LBS, LBVM, LBH, LBT, lbK, lbTipAt, lbDZ, TK, tkLine, tkLen, tkLeave, lbLHand, lbRHook, handFrame, HAND_POSES, lbSlowmo, lbPop, lbWarp, IN, VM };
 
 })();</script>
 <script>
