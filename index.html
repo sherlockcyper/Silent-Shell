@@ -3489,6 +3489,34 @@ function forestCasterRects() {
   }
   return out.length > 40 ? null : out;
 }
+// The village does the same as the forest: its buildings and the sun never move, so the world's shadow depth is drawn
+// once into its own texture (again only when the map, the sun or the shadow size changes) and each frame only the
+// squares where last frame's soldiers, guns and grenades stood are copied back before this frame's casters are drawn.
+// Re-drawing the whole village into a 2048-3072 square shadow map every frame was steady GPU work (and heat) on phones.
+const VSH = { tex: null, fb: null, size: 0, mesh: null, lvp: null, valid: false, dirty: null, fbOut: null };
+function villageShadowCopy() {
+  const S = SHADOW.size;
+  if (VSH.size !== S || VSH.mesh !== W.mesh || VSH.lvp !== LIGHT_VP || !VSH.fb) {
+    if (VSH.size !== S || !VSH.fb) {
+      if (VSH.fb) { gl.deleteTexture(VSH.tex); gl.deleteFramebuffer(VSH.fb); }
+      const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, S, S);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      const fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, tex, 0); gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE);
+      VSH.tex = tex; VSH.fb = fb; VSH.size = S;
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, VSH.fb); gl.viewport(0, 0, S, S); gl.clear(gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(2.0, 3.0); gl.disable(gl.CULL_FACE);
+    gl.useProgram(P.depth.p); gl.uniformMatrix4fv(P.depth.u.uVP, false, LIGHT_VP); gl.uniformMatrix4fv(P.depth.u.uModel, false, IDM);
+    gl.bindVertexArray(W.mesh.vao); gl.drawArrays(gl.TRIANGLES, 0, W.mesh.count);
+    VSH.mesh = W.mesh; VSH.lvp = LIGHT_VP; VSH.valid = false;
+  }
+  const now = forestCasterRects();
+  gl.bindFramebuffer(gl.READ_FRAMEBUFFER, VSH.fb); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, SHADOW.fb);
+  if (!VSH.valid || VSH.fbOut !== SHADOW.fb || !VSH.dirty || !now) gl.blitFramebuffer(0, 0, S, S, 0, 0, S, S, gl.DEPTH_BUFFER_BIT, gl.NEAREST);
+  else for (const r of VSH.dirty) gl.blitFramebuffer(r[0], r[1], r[2], r[3], r[0], r[1], r[2], r[3], gl.DEPTH_BUFFER_BIT, gl.NEAREST);
+  VSH.dirty = now; VSH.valid = !!now; VSH.fbOut = SHADOW.fb;
+  gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null); gl.bindFramebuffer(gl.FRAMEBUFFER, SHADOW.fb);
+}
 function forestShadowCopy() {
   forestStaticShadow();
   const S = SHADOW.size, now = forestCasterRects();
@@ -3861,7 +3889,7 @@ function resize() {
   const dpr = Math.min(window.devicePixelRatio || 1, 2) * R.dpr * (R.dyn || 1);
   const w = Math.max(1, Math.floor(CANVAS.clientWidth * dpr)), h = Math.max(1, Math.floor(CANVAS.clientHeight * dpr));
   if (CANVAS.width !== w || CANVAS.height !== h) { CANVAS.width = w; CANVAS.height = h; }
-  R.w = w; R.h = h;
+  R.w = w; R.h = h; R.cssH = CANVAS.clientHeight;
 }
 function camUpdate(fovY) {
   const [X, Y, Z] = rotBasis(CAM.yaw, CAM.pitch, CAM.roll);
@@ -3929,11 +3957,14 @@ function renderFrame(drawViewmodel) {
   // ---- shadow pass ----
   if (R.shadows) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, SHADOW.fb); gl.viewport(0, 0, SHADOW.size, SHADOW.size);
-    if (FOR.on && FOR.ready) { forestShadowCopy(); gl.viewport(0, 0, SHADOW.size, SHADOW.size); } else { gl.clear(gl.DEPTH_BUFFER_BIT); FOR.shValid = false; }
+    let worldDone = false;
+    if (FOR.on && FOR.ready) { forestShadowCopy(); gl.viewport(0, 0, SHADOW.size, SHADOW.size); }
+    else if (!FOR.on && W.mesh) { villageShadowCopy(); gl.viewport(0, 0, SHADOW.size, SHADOW.size); worldDone = true; FOR.shValid = false; }
+    else { gl.clear(gl.DEPTH_BUFFER_BIT); FOR.shValid = false; VSH.valid = false; }
     gl.useProgram(P.depth.p);
     gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(2.0, 3.0); gl.disable(gl.CULL_FACE);
     gl.uniformMatrix4fv(P.depth.u.uVP, false, LIGHT_VP);
-    if (R.shadowDirty !== false && !FOR.on) { gl.uniformMatrix4fv(P.depth.u.uModel, false, IDM); gl.bindVertexArray(W.mesh.vao); gl.drawArrays(gl.TRIANGLES, 0, W.mesh.count); }
+    if (!worldDone && R.shadowDirty !== false && !FOR.on) { gl.uniformMatrix4fv(P.depth.u.uModel, false, IDM); gl.bindVertexArray(W.mesh.vao); gl.drawArrays(gl.TRIANGLES, 0, W.mesh.count); }
     for (const d of DYN) { if (d.noShadow || d.vm || d.bones || d.ch) continue; gl.uniformMatrix4fv(P.depth.u.uModel, false, d.m); gl.bindVertexArray(d.mesh.vao); if (d.mesh.gun) gl.drawElements(gl.TRIANGLES, d.mesh.count, gl.UNSIGNED_SHORT, 0); else gl.drawArrays(gl.TRIANGLES, 0, d.mesh.count); }
     if (DYN.some(d => d.bones && !d.noShadow)) {
       gl.useProgram(P.depths.p); gl.uniformMatrix4fv(P.depths.u.uVP, false, LIGHT_VP);
@@ -14585,7 +14616,7 @@ function hudUpdate(dt) {
   $('ammo').classList.toggle('low', !w.inf && A.mag <= Math.ceil(w.mag * 0.25));
   const gk = 'g' + PLY.gren; if (HUDC.gr !== gk) { HUDC.gr = gk; const gE = $('aG'); gE.innerHTML = GREN_ICON + '<span>' + PLY.gren + '</span>'; gE.classList.toggle('none', !PLY.gren); }
   // crosshair
-  const sp = curSpread(), gap = 4 + Math.tan(sp * PI / 180) * CANVAS.clientHeight / 2 / Math.tan(CAM.fovY / 2);
+  const sp = curSpread(), gap = 4 + Math.tan(sp * PI / 180) * (R.cssH || CANVAS.clientHeight) / 2 / Math.tan(CAM.fovY / 2);
   const isBow = w.fire === 'draw';
   // the longbow has no sights: its own mark (two arcs closing on a dot as the string comes back, gold for the perfect loose)
   const g = Math.min(80, gap), xh = $('xh'), show = e.alive && (PLY.ads < 0.5 || isBow) && (PLY.carry || 0) < 0.5 && PLY.ws.s !== 'switch';
@@ -14790,7 +14821,11 @@ function drawMinimapBase() {
   }
 }
 function drawMinimap() {
-  const cv = $('mm'), c = cv.getContext('2d'); if (!MMBASE) return;
+  if (!MMBASE) return;
+  { const p = PLY.ent, now = GAME.now; let k = MMBASE.width + (p && p.alive ? '|' + p.body.p[0].toFixed(2) + ',' + p.body.p[2].toFixed(2) + ',' + PLY.yaw.toFixed(3) : '|x');
+    for (const e of ENTS) if (e.alive && !e.isPlayer && now - (e.lastShotT || -9) < 1.5) k += '|' + e.body.p[0].toFixed(1) + ',' + e.body.p[2].toFixed(1);
+    if (MMBASE._k === k) return; MMBASE._k = k; }
+  const cv = $('mm'), c = cv.getContext('2d');
   c.drawImage(MMBASE, 0, 0);
   const now = GAME.now;
   for (const e of ENTS) {
@@ -15319,10 +15354,13 @@ function loop(t) {
   // online, the world keeps going behind the pause and armory menus
   if (HXE.on && GAME.state === 'play') { hxeTick(dt); }
   else if (GAME.state === 'play' || (NET.active && GAME.state === 'pause')) { dt = lbWarp(dt); GAME.now += dt; tickPlay(dt); }
-  else if (GAME.state === 'menu') { GAME.now += dt; tickMenu(dt); }
-  else { // paused / end: keep rendering last frame
-    renderScene(false, dt, true);
+  else if (GAME.state === 'menu') { MENU.acc = (MENU.acc || 0) + dt; if (MENU.acc >= 1 / 31) { GAME.now += MENU.acc; tickMenu(MENU.acc); MENU.acc = 0; } }
+  else { // paused / end: the last frame stays on screen; it is drawn again only when the canvas changes size
+    // (a WebGL canvas that is not drawn to keeps showing its last picture, and the GPU rests behind the menu)
+    const key = R.w + 'x' + R.h + ':' + GAME.state;
+    if (R.frozenKey !== key) { R.frozenKey = key; renderScene(false, dt, true); }
   }
+  if (GAME.state === 'play' || GAME.state === 'menu') R.frozenKey = null;
   netTick(dt);
 }
 function tickMenu(dt) {
