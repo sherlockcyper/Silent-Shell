@@ -13374,7 +13374,7 @@ function makeBot(i, diffKey, weapon) {
 function eyeOf(e) { return vadd(e.body.p, [0, e.body.h - 0.14, 0]); }
 function chestOf(e) { return vadd(e.body.p, [0, e.body.h * 0.72, 0]); }
 function botSpawn(e, now) {
-  const sp = pickSpawn(e.team);
+  const sp = pickSpawn(e.team, e);
   e.body.p = sp.p.slice(); e.body.v = [0, 0, 0]; e.body.h = 1.8; e.yaw = sp.yaw; e.hpMax = GAME.opts.hpE || 100; e.hp = e.hpMax; e.alive = true; e.rag = null; e.crouchA = 0;
   const A = e.ai; A.st = 'roam'; A.path = null; A.spotted = false; A.seenT = 0; A.lastKnown = null; A.mag = WEAPONS[e.weapon].mag; A.reload = 0; A.gren = 1; A.lastContact = now; A.aimYaw = e.yaw; A.aimPitch = 0; A.crouch = false;
   e.reloadT = 0; e.lastHurt = -9; e.spawnT = now;
@@ -13565,8 +13565,8 @@ function botShoot(e, tgt, now) {
 // ===== Game logic: match, damage, death, grenades, spawns =====
 const GAME = { state: 'loading', mode: 'pvp', now: 0, opts: { enemies: 1, diff: 'regular', limit: 20, time: 600, primary: 'thompson', sens: 1, adsSens: 1, aimAssist: 'light', tracers: 'bf', smoke: 'on', quality: 'med', chq: 'hd', map: 'village', vol: 0.9, gunVol: 1, hpP: 200, hpE: 150, optics: {} }, scoreA: 0, scoreB: 0, tLeft: 600, deathT: 0, killer: null, over: false };
 const CORPSES = [], GRENS = [];
-function pickSpawn(team) {
-  // free-for-all and online: every spawn on the map is fair game
+function pickSpawn(team, self) {
+  if (GAME.mode === 'ffa' || GAME.mode === 'online') return pickSpawnFFA(team, self);
   const list = (GAME.mode === 'pvp' && W.spawns[team]) ? W.spawns[team] : W.spawns.A.concat(W.spawns.B), foes = ENTS.filter(o => o.alive && o.team !== team);
   let best = list[0], bs = -1e9;
   for (const s of list) {
@@ -13577,13 +13577,75 @@ function pickSpawn(team) {
   }
   return best;
 }
+// ---- free-for-all spawns (vs AI and online) ----
+// Anyone who falls comes back anywhere on the map: a random open spot on the far side from every living rival and out
+// of their sight, so a kill sends the enemy away across the map and they have to come and find you again.
+// Candidates are the walkable ground-level nav cells with room around them (no crate or wall tops, no map edge, and in
+// the forest not up the edge bank, in the stream or in a flooded crater), gathered once per map.
+const FFASP = { ok: null, list: [], band: 0.62, minLast: 10, tries: 48 };
+function ffaSpots() {
+  if (FFASP.ok === NAV.ok) return FFASP.list;
+  const forest = MAPS.cur === 'hurtgen', [bx0, bz0, bx1, bz1] = W.bounds, out = [];
+  const strm = forest && FL.stream ? splinePts(FL.stream, 1) : null;
+  for (const n of NAV.ok) {
+    const [x, y, z] = n.p, g = TERR.on ? groundH(x, z) : 0;
+    if (Math.abs(y - g) > 0.35 || n.e.length < 7) continue;
+    if (x < bx0 + 3 || x > bx1 - 3 || z < bz0 + 3 || z > bz1 - 3) continue;
+    if (forest) {
+      if (forestEdgeD(x, z) > -4) continue;
+      if (strm && nearSeg(strm, x, z).d < 3) continue;
+      if (FL.craters && FL.craters.some(c => c.water && Math.hypot(c.x - x, c.z - z) < c.r + 0.6)) continue;
+    }
+    out.push(n);
+  }
+  FFASP.ok = NAV.ok; FFASP.list = out.length > 30 ? out : NAV.ok.slice();
+  return FFASP.list;
+}
+// facing: toward the open ground, leaning toward the middle of the map (never nose to a wall)
+function spawnYaw(p) {
+  const [bx0, bz0, bx1, bz1] = W.bounds, cy = yawOf([(bx0 + bx1) / 2 - p[0], 0, (bz0 + bz1) / 2 - p[2]]), o = [p[0], p[1] + 1.5, p[2]];
+  let by = cy, bs = -1e9;
+  for (let k = 0; k < 12; k++) {
+    const a = k * PI / 6, yw = cy + a, h = raycast(o, [-Math.sin(yw), 0, -Math.cos(yw)], 25), sc = (h ? h.t : 25) + 7 * Math.cos(a);
+    if (sc > bs) { bs = sc; by = yw; }
+  }
+  return angWrap(by);
+}
+function pickSpawnFFA(team, self) {
+  const list = ffaSpots(), real = o => o !== self && o.team !== team && !o.isDummy;
+  let foes = ENTS.filter(o => o.alive && real(o));
+  if (!foes.length) foes = ENTS.filter(o => real(o) && (o.body.p[0] || o.body.p[2]));   // nobody up yet: keep away from where they fell
+  const live = GRENS.map(g => g.p), last = self && self.lastSpawn;
+  const D = new Float32Array(list.length); let mx = 0;
+  for (let i = 0; i < list.length; i++) {
+    const q = list[i].p; let md = 1e9;
+    for (const f of foes) md = Math.min(md, vdist2(q, f.body.p));
+    for (const g of live) if (vdist2(q, g) < 9) md = -1;      // not beside a live grenade
+    if (last && vdist2(q, last) < FFASP.minLast) md = Math.min(md, 0);   // not the same spot twice running
+    D[i] = md; if (md > mx) mx = md;
+  }
+  // the far band (at least ~60% as far from the nearest rival as the farthest spot is), tried in random order
+  const cut = foes.length ? mx * FFASP.band : -0.5, band = [];
+  for (let i = 0; i < list.length; i++) if (D[i] >= cut) band.push(i);
+  let best = -1, bi = -1;
+  for (let t = 0; t < FFASP.tries && band.length; t++) {
+    const j = (Math.random() * band.length) | 0, i = band[j]; band[j] = band[band.length - 1]; band.pop();
+    const eye = vadd(list[i].p, [0, 1.5, 0]);
+    if (foes.every(f => !losClear(eye, eyeOf(f)))) { best = i; break; }
+    if (bi < 0 || D[i] > D[bi]) bi = i;
+  }
+  if (best < 0) best = bi >= 0 ? bi : D.indexOf(mx);
+  const p = list[Math.max(0, best)].p.slice();
+  if (self) self.lastSpawn = p.slice();
+  return { p, yaw: spawnYaw(p) };
+}
 function startMatch() {
   const o = GAME.opts;
   ENTS.length = 0; CORPSES.length = 0; HELM.list.length = 0; GRENS.length = 0; FXQ.length = 0; FX.parts.length = 0; FX.decals.length = 0; FX.tracers.length = 0; FX.trails.length = 0; FX.casings.length = 0; NOISES.length = 0; ARROWS.length = 0; LB_BODY.length = 0;
   const online = GAME.mode === 'online', ffa = GAME.mode === 'ffa';
   const pl = newSoldier({ name: 'أنت', uni: online ? NET.uni : 'us', team: 'A', weapon: o.primary, isPlayer: true });
   ENTS.push(pl);
-  const range = GAME.mode === 'range', sp = range ? { p: RANGE.p, yaw: RANGE.yaw } : pickSpawn('A'); pl.body.p = sp.p.slice(); pl.yaw = sp.yaw;
+  const range = GAME.mode === 'range', sp = range ? { p: RANGE.p, yaw: RANGE.yaw } : pickSpawn('A', pl); pl.body.p = sp.p.slice(); pl.yaw = sp.yaw;
   pl.hpMax = online ? (NET.cfg ? NET.cfg.hp : 150) : (o.hpP || 100); pl.hp = pl.hpMax; pl.spawnT = GAME.now;
   playerSetup(pl, o.primary);
   const botW = ['mp40', 'kar98', 'mp40', 'mp40', 'kar98'];
@@ -13660,7 +13722,7 @@ function exploreTick() {
 }
 function endMatch() { if (GAME.over) return; GAME.over = true; setTimeout(() => showEnd(), 1600); }
 function respawnPlayer() {
-  const e = PLY.ent, sp = GAME.mode === 'range' ? { p: RANGE.p, yaw: RANGE.yaw } : pickSpawn('A');
+  const e = PLY.ent, sp = GAME.mode === 'range' ? { p: RANGE.p, yaw: RANGE.yaw } : pickSpawn('A', e);
   e.body.p = sp.p.slice(); e.body.v = [0, 0, 0]; e.body.h = 1.8; e.yaw = sp.yaw; e.hpMax = GAME.mode === 'online' ? (NET.cfg ? NET.cfg.hp : 150) : (GAME.opts.hpP || 100); e.hp = e.hpMax; e.alive = true; e.crouchA = 0; e.lastHurt = -9; e.spawnT = GAME.now;
   playerSetup(e, PLY.weps[0]); PLY.deathCamDir = null;
   hudDeath(false); setMuffle(20000, 0.2);
@@ -15526,7 +15588,7 @@ function simulate(sec, renderEvery = 0) {
   return (performance.now() - t0) / frames;
 }
 boot();
-window.__AU = AU; window.__AUX = { mkBuf, mkLoop, gunSynth, GUNSND, hitSynth }; window.__G = { hitMarker, killStreak, killSound, killOnce, KILLSND, surfaceAt, footstep, STEP_CREDITS, VOICES, BWS, audioInit, gunshot, updateAmbience, AMBf: () => AMB, ECHO, GUNMIX, HX, HXP, HXW, HXE, HGRIP: () => HGRIP, hgSave, hxInspect, hxeOpen, hxeClose, hxTick, hxDyn, hxContacts, HELM, helmKnock, helmPrep,  gunIcon, hudUpdate, dynResTick, R, DYNR, raycast, LIGHTS, spawnBolt, QB, handPenDetail, handSelfPen, hcDist, hcSDF, handUpdate, m4unit, KPOSE, HANDS, handsInit, handFK, handSolve, handSolve1, handPenetration, karHandCols, renderScene, stepRender: (dt) => { simulate(dt); DYN.length = 0; renderScene(true, 0); }, renderAt: (p, yaw, pitch) => { DYN.length = 0; CAM.p = p; CAM.yaw = yaw; CAM.pitch = pitch; CAM.roll = 0; renderScene(false, 0, true); }, ANIM, VMS, CHR, KARM, KAR, THM, MP4G, UGS, ugsVMState, ugsReloadPlan, ugsKnobHand, karQ, kFrameAt, karDraw, karBoltM, karReloadPlan, karReloadEvents, karVMState, startReload, chNew, chPose, chJoints, chClipAt, chFingers, chArmTo, chPalette, clipAt, animJoints, hitMarker, playerShoot, VMR, handMesh, HAND_POSES, HANDMESH, m4trs, m4mul, m4xf, VM_SKIN, HITSEQ, LAY, throwGrenade, NET, netJoin, netConnect, netLeave, openNet, buildSoldierMeshes, vmProject, camProject, MODELS, FX_FLASH, addWorldFlash, curAds, equipLoadout, openArmory, OPTICS, PLY_OPT: () => PLY.optics, gripHand, GRIP_THUMB, buildHandMesh, UNIF, botGrenade, endMatch, showEnd, simulate, updateBot, botSpawn, makeBot, fireBullet, die, GAME, ENTS, PLY, CAM, W, NAV, RANGE, rangeHud, chTexLoad, useMap, MAPS, FOR, FL, TERR, groundH, moveChar, IN, FX, VM, startMatch, beginPlay, damageEntity, poseSoldier, R, WEAPONS, CORPSES, GRENS, explode, ARROWS, LB_BODY, LBM, LBC, LBS, LBVM, LBH, LBT, lbK, lbTipAt, lbDZ, TK, tkLine, tkLen, tkLeave, lbLHand, lbRHook, handFrame, HAND_POSES, lbSlowmo, lbPop, lbWarp, IN, VM };
+window.__AU = AU; window.__AUX = { mkBuf, mkLoop, gunSynth, GUNSND, hitSynth }; window.__G = { hitMarker, killStreak, killSound, killOnce, KILLSND, surfaceAt, footstep, STEP_CREDITS, VOICES, BWS, audioInit, gunshot, updateAmbience, AMBf: () => AMB, ECHO, GUNMIX, HX, HXP, HXW, HXE, HGRIP: () => HGRIP, hgSave, hxInspect, hxeOpen, hxeClose, hxTick, hxDyn, hxContacts, HELM, helmKnock, helmPrep,  gunIcon, hudUpdate, dynResTick, R, DYNR, raycast, LIGHTS, spawnBolt, QB, handPenDetail, handSelfPen, hcDist, hcSDF, handUpdate, m4unit, KPOSE, HANDS, handsInit, handFK, handSolve, handSolve1, handPenetration, karHandCols, renderScene, stepRender: (dt) => { simulate(dt); DYN.length = 0; renderScene(true, 0); }, renderAt: (p, yaw, pitch) => { DYN.length = 0; CAM.p = p; CAM.yaw = yaw; CAM.pitch = pitch; CAM.roll = 0; renderScene(false, 0, true); }, ANIM, VMS, CHR, KARM, KAR, THM, MP4G, UGS, ugsVMState, ugsReloadPlan, ugsKnobHand, karQ, kFrameAt, karDraw, karBoltM, karReloadPlan, karReloadEvents, karVMState, startReload, chNew, chPose, chJoints, chClipAt, chFingers, chArmTo, chPalette, clipAt, animJoints, hitMarker, playerShoot, VMR, handMesh, HAND_POSES, HANDMESH, m4trs, m4mul, m4xf, VM_SKIN, HITSEQ, LAY, throwGrenade, NET, netJoin, netConnect, netLeave, openNet, buildSoldierMeshes, vmProject, camProject, MODELS, FX_FLASH, addWorldFlash, curAds, equipLoadout, openArmory, OPTICS, PLY_OPT: () => PLY.optics, gripHand, GRIP_THUMB, buildHandMesh, UNIF, botGrenade, endMatch, showEnd, simulate, updateBot, botSpawn, makeBot, fireBullet, die, GAME, ENTS, PLY, CAM, W, NAV, RANGE, rangeHud, chTexLoad, useMap, MAPS, FOR, FL, TERR, groundH, moveChar, IN, FX, VM, startMatch, pickSpawn, ffaSpots, FFASP, beginPlay, damageEntity, poseSoldier, R, WEAPONS, CORPSES, GRENS, explode, ARROWS, LB_BODY, LBM, LBC, LBS, LBVM, LBH, LBT, lbK, lbTipAt, lbDZ, TK, tkLine, tkLen, tkLeave, lbLHand, lbRHook, handFrame, HAND_POSES, lbSlowmo, lbPop, lbWarp, IN, VM };
 
 })();</script>
 <script>
