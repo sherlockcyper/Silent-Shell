@@ -67,6 +67,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .gun .st{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 8px;font-size:11px;color:var(--dim);align-items:center;margin-top:4px}
 .gun .st i{height:4px;background:#ffffff18;position:relative;display:block}.gun .st i u{position:absolute;inset:0 auto 0 0;background:var(--khaki)}
 .row2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+#musB{display:inline-flex;align-self:flex-start;width:max-content;align-items:center;gap:7px;margin-top:12px}#musB svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}#musB .x{display:none}#musB.off{opacity:.6}#musB.off .x{display:inline}
 .rng{display:flex;align-items:center;gap:10px}
 .rng input{flex:1;accent-color:var(--brass);height:28px}
 .rng span{width:3.2em;text-align:center}
@@ -355,6 +356,7 @@ body.touch #ammo .m{font-size:20px}body.touch #ammo .r{font-size:11px}
     <div class="sub">SAINT-LAURENT · NORMANDIE · JUIN 1944</div>
     <h1 class="title" dir="ltr">SILENT <b class="num">SHELL</b></h1>
     <div class="tagline">قرية نورماندية مدمّرة بعد الإنزال. منزلان متقابلان، دبابة شيرمان تحترق في الشارع، وجندي ألماني يتربّص بك. اقتل قبل أن تُقتل.</div>
+    <button class="chip" id="musB" type="button" aria-label="موسيقى الصفحة الرئيسية"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.6"/><circle cx="17.5" cy="16" r="2.6"/><path class="x" d="M3 3l18 18"/></svg>الموسيقى</button>
   </div>
   <div class="panel">
     <div class="sec"><h3>الطور</h3><div class="chips" id="modes"></div></div>
@@ -381,6 +383,7 @@ body.touch #ammo .m{font-size:20px}body.touch #ammo .r{font-size:11px}
       <div class="sec"><h3>دقة الجنود</h3><div class="chips" id="chq"></div></div>
     </div>
     <div class="sec"><h3>حساسية التصويب بالمهداف <small style="font-weight:400;color:var(--dim)">(100% = نفس سرعة النظر العادي)</small></h3><div class="rng"><input id="adsSens" type="range" min="0.5" max="1.5" step="0.05" value="1"><span class="num" id="adsSensV">100%</span></div></div>
+    <div class="sec"><h3>موسيقى الصفحة الرئيسية</h3><div class="rng"><input id="mvol" type="range" min="0" max="1.5" step="0.05" value="1"><span class="num" id="mvolV">100</span></div></div>
     <div class="sec"><h3>مساعدة التصويب</h3><div class="chips" id="aaS"></div></div>
     <div class="sec"><h3>تأثير الرصاص</h3><div class="chips" id="trcS"></div></div>
     <div class="sec"><h3>دخان الرصاصة</h3><div class="chips" id="smkS"></div></div>
@@ -7146,7 +7149,57 @@ function voiceAdd(src, g, pri) {
 }
 function voiceFade(v, tc) { const t = AU.ctx.currentTime; try { holdAt(v.g.gain, t); v.g.gain.setTargetAtTime(0, t, tc); v.src.stop(t + tc * 6); } catch (e) { } }
 function gunGain() { return AU.vol * GUNMIX.boost * ((typeof GAME !== 'undefined' && GAME.opts.gunVol) || 1); }
-function audioVol() { if (AU.master) AU.master.gain.value = AU.vol; if (AU.gun) AU.gun.gain.value = gunGain(); }
+function audioVol() { if (AU.master) AU.master.gain.value = AU.vol; if (AU.gun) AU.gun.gain.value = gunGain(); musSetVol(); }
+// ---- 05m_music.js ----
+// ===== Main-menu music =====
+// "Silent Shell", an original theme in D minor written for this game: a far bugle call over low strings, the tune in the
+// cellos, a march on the field drum, the full orchestra with choir, and a quiet ending. Every note is a recorded
+// instrument (sources in music/CREDITS.txt), mixed down to music/theme.mp3 (2:35, its last seconds silent, so it loops).
+// It plays in the menu and the online waiting room only: it fades out as a match begins, its decoded sound is dropped so
+// a match carries none of it, and it starts over on the way back. It goes straight to the last limiter: the damage
+// muffle and the battle compressor never touch it.
+const MUSMIX = { k: 1.0, fadeIn: 1.2, fadeOut: 1.8, url: 'music/theme.mp3', liteRate: 32000, amb: 0.3 };
+const MUS = { bytes: null, buf: null, g: null, src: null, st: '', tries: 0, retryT: 0, offT: 0 };
+function musVol() { return AU.vol * MUSMIX.k * ((typeof GAME !== 'undefined' ? GAME.opts.musVol : 1) ?? 1); }
+function musWant() { return GAME.state === 'menu' && (GAME.opts.musVol ?? 1) > 0; }
+function musLoad() {
+  if (MUS.st === 'load' || MUS.buf) return; MUS.st = 'load';
+  const got = MUS.bytes ? Promise.resolve(MUS.bytes) : fetch(MUSMIX.url).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); });
+  got.then(ab => {
+    MUS.bytes = ab;
+    // phones: decoded at 32 kHz, a third less memory; the orchestra has next to nothing above 16 kHz
+    let dc = AU.ctx; if (AUDIO_LITE) try { dc = new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(2, 1, MUSMIX.liteRate); } catch (e) { }
+    return new Promise((ok, bad) => { const p = dc.decodeAudioData(ab.slice(0), ok, bad); if (p && p.then) p.then(ok, bad); });
+  }).then(b => { MUS.st = ''; if (musWant()) MUS.buf = b; }, e => { MUS.st = ''; MUS.tries++; MUS.retryT = performance.now() + 4000 * MUS.tries; console.warn('music', e); });
+}
+function musPlay() {
+  const c = AU.ctx, t = c.currentTime;
+  MUS.g = c.createGain(); MUS.g.gain.setValueAtTime(0, t); MUS.g.gain.linearRampToValueAtTime(musVol(), t + MUSMIX.fadeIn); MUS.g.connect(AU.fin);
+  MUS.src = c.createBufferSource(); MUS.src.buffer = MUS.buf; MUS.src.loop = true; MUS.src.connect(MUS.g); MUS.src.start(t); MUS.t0 = t;
+}
+function musStop() {
+  const s = MUS.src, g = MUS.g, t = AU.ctx.currentTime; MUS.src = MUS.g = null; MUS.buf = null;
+  holdAt(g.gain, t); g.gain.linearRampToValueAtTime(0, t + MUSMIX.fadeOut);
+  s.onended = () => { try { s.disconnect(); g.disconnect(); s.buffer = null; } catch (e) { } }; s.stop(t + MUSMIX.fadeOut + 0.05);
+}
+function musSetVol() { if (MUS.g) MUS.g.gain.setTargetAtTime(musVol(), Math.max(AU.ctx.currentTime, MUS.t0 + MUSMIX.fadeIn), 0.06); }
+function musTick() {
+  if (!AU.ctx || !AU.fin) return;
+  if (musWant()) {
+    if (MUS.src) return;
+    // wait for a running context: the browser opens sound only after a touch, a click or a key
+    if (MUS.buf) { if (AU.ctx.state === 'running') musPlay(); }
+    else if (MUS.st !== 'load' && MUS.tries < 5 && performance.now() > MUS.retryT) musLoad();
+  } else if (MUS.src) musStop();
+  else if (MUS.buf) MUS.buf = null;
+}
+function musUI() {
+  const s = $('mvol'), n = $('mvolV'), b = $('musB'), v = GAME.opts.musVol ?? 1;
+  s.value = v; n.textContent = Math.round(v * 100); b.classList.toggle('off', !(v > 0)); b.setAttribute('aria-pressed', v > 0 ? 'true' : 'false');
+  const set = (x) => { if (x > 0) GAME.opts.musLast = x; GAME.opts.musVol = x; saveSettings(); musSetVol(); musUI(); };
+  s.oninput = () => set(+s.value); b.onclick = () => set((GAME.opts.musVol ?? 1) > 0 ? 0 : (GAME.opts.musLast || 1));
+}
+// ---- end 05m_music.js ----
 function echoInit(ctx) {
   AU.echo = ctx.createGain();
   const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 150; hp.Q.value = 0.5; AU.echo.connect(hp);
@@ -7819,7 +7872,7 @@ let AMB = null;
 // store's machine hum, fans, light ballasts and hall air). The person found them noisy like static: OFF (false) since
 // 2026-12-23. Only events are left (distant battle, aircraft, bell, crows, shutters, rubble, the store's radio).
 const AMBMIX = { k: 0.35, battle: 0.7, battleGap: [8, 22], plane: 0.6, planeGap: [110, 200], mkt: 1, beds: false };
-function ambLevel() { const v = typeof GAME !== 'undefined' ? GAME.opts.ambVol : 1; return AMBMIX.k * (v ?? 1); }
+function ambLevel() { const v = typeof GAME !== 'undefined' ? GAME.opts.ambVol : 1; return AMBMIX.k * (v ?? 1) * (typeof MUS !== 'undefined' && MUS.src ? MUSMIX.amb : 1); }
 // a one-shot of the surroundings, at the ambience level (nothing at all when it is turned off)
 function ambSfx(name, o) { const L = ambLevel(); if (L <= 0.001) return null; o.vol = (o.vol ?? 1) * L; return sfx(name, o); }
 function ambApply() {
@@ -15998,7 +16051,7 @@ function botShoot(e, tgt, now) {
 
 // ---- 14_game.js ----
 // ===== Game logic: match, damage, death, grenades, spawns =====
-const GAME = { state: 'loading', mode: 'pvp', now: 0, opts: { enemies: 1, diff: 'regular', limit: 20, time: 600, primary: 'thompson', sens: 1, adsSens: 1, aimAssist: 'light', tracers: 'bf', smoke: 'on', quality: 'med', chq: 'hd', map: 'village', vol: 0.9, gunVol: 1, ambVol: 1, hpP: 200, hpE: 150, optics: {} }, scoreA: 0, scoreB: 0, tLeft: 600, deathT: 0, killer: null, over: false };
+const GAME = { state: 'loading', mode: 'pvp', now: 0, opts: { enemies: 1, diff: 'regular', limit: 20, time: 600, primary: 'thompson', sens: 1, adsSens: 1, aimAssist: 'light', tracers: 'bf', smoke: 'on', quality: 'med', chq: 'hd', map: 'village', vol: 0.9, gunVol: 1, ambVol: 1, musVol: 1, hpP: 200, hpE: 150, optics: {} }, scoreA: 0, scoreB: 0, tLeft: 600, deathT: 0, killer: null, over: false };
 const CORPSES = [], GRENS = [];
 function pickSpawn(team, self) {
   if (GAME.mode === 'ffa' || GAME.mode === 'online') return pickSpawnFFA(team, self);
@@ -17473,6 +17526,7 @@ function buildMenu() {
   chips($('aaS'), [['off', 'إيقاف'], ['light', 'خفيفة'], ['med', 'متوسطة']], 'aimAssist');
   const sens = $('sens'), sv = $('sensV'); sens.value = GAME.opts.sens; sv.textContent = (+GAME.opts.sens).toFixed(2);
   sens.oninput = () => { GAME.opts.sens = +sens.value; sv.textContent = (+sens.value).toFixed(2); IN.sens = GAME.opts.sens; saveSettings(); };
+  musUI();
   const asl = $('adsSens'), asv = $('adsSensV'); asl.value = GAME.opts.adsSens ?? 1; asv.textContent = Math.round((GAME.opts.adsSens ?? 1) * 100) + '%';
   asl.oninput = () => { GAME.opts.adsSens = +asl.value; asv.textContent = Math.round(asl.value * 100) + '%'; saveSettings(); };
   $('help').innerHTML = IS_TOUCH
@@ -18335,6 +18389,7 @@ function loop(t) {
   let dt = (t - last) / 1000; last = t; R.frameT = t; if (dt > 0.05) dt = 0.05; if (dt <= 0) dt = 0.001;
   resize();
   DYN.length = 0;
+  musTick();
   if (window.__noLoop) return;   // tests: frames are stepped and drawn by the test itself
   if (window.__hold && GAME.state === 'play') { renderScene(true, 0); hudUpdate(0); return; }   // tests: redraw the current state without advancing it
   ENV.time += dt;
@@ -18459,7 +18514,7 @@ function simulate(sec, renderEvery = 0) {
   return (performance.now() - t0) / frames;
 }
 boot();
-window.__AU = AU; window.__AUX = { mkBuf, mkLoop, gunSynth, GUNSND, hitSynth }; window.__G = { SWSND, switchSnd, FIRESYNC, GUNREC, gunshotRec, netTick, lobbyRoom, NET, openNet, netRooms, rayCharacters, PLY_: () => PLY, netHostStart, netWaitTick, netFrozen, avDefault, avMake, mktTick, MKDRY, gunshot, TAILV: () => TAILV, REFL, mktReflPass, moveChar, GLIDE, mktGeometry, mktRng, ML, L, MK, MKGD, ROOMAC, MKAU, mktDoorSnd, mktHumTick, mkgCatalog, mktDrawGoods, mktLightAt, glc: () => gl, AMB: () => AMB, walkable, floorAt, aabbHit, buildNav, MKT, MKTL, DOORK, mktDoorToggle, mktReset, mktNetOut, mktNetIn, mktBreak, mktGlassRay, buildMarket, wantMap, hitMarker, AMBMIX, ambLevel, ambApply, killStreak, killSound, killOnce, KILLSND, surfaceAt, footstep, STEP_CREDITS, VOICES, BWS, audioInit, gunshot, updateAmbience, AMBf: () => AMB, ECHO, GUNMIX, HX, HXP, HXW, HXE, HGRIP: () => HGRIP, hgSave, hxInspect, hxeOpen, hxeClose, hxTick, hxDyn, hxContacts, HELM, helmKnock, helmPrep,  gunIcon, hudUpdate, dynResTick, R, DYNR, raycast, LIGHTS, spawnBolt, QB, handPenDetail, handSelfPen, hcDist, hcSDF, handUpdate, m4unit, KPOSE, HANDS, handsInit, handFK, handSolve, handSolve1, handPenetration, karHandCols, renderScene, stepRender: (dt) => { simulate(dt); DYN.length = 0; renderScene(true, 0); }, renderAt: (p, yaw, pitch) => { DYN.length = 0; CAM.p = p; CAM.yaw = yaw; CAM.pitch = pitch; CAM.roll = 0; renderScene(false, 0, true); }, ANIM, VMS, CHR, KARM, KAR, THM, MP4G, UGS, ugsVMState, ugsReloadPlan, ugsKnobHand, karQ, kFrameAt, karDraw, karBoltM, karReloadPlan, karReloadEvents, karVMState, startReload, chNew, chPose, chJoints, chClipAt, chFingers, chArmTo, chPalette, clipAt, animJoints, hitMarker, playerShoot, VMR, handMesh, HAND_POSES, HANDMESH, m4trs, m4mul, m4xf, VM_SKIN, HITSEQ, LAY, throwGrenade, NET, netJoin, netConnect, netLeave, openNet, buildSoldierMeshes, vmProject, camProject, MODELS, FX_FLASH, addWorldFlash, curAds, equipLoadout, openArmory, OPTICS, PLY_OPT: () => PLY.optics, gripHand, GRIP_THUMB, buildHandMesh, UNIF, botGrenade, endMatch, showEnd, simulate, updateBot, botSpawn, makeBot, fireBullet, die, GAME, ENTS, PLY, CAM, W, NAV, RANGE, rangeHud, chTexLoad, useMap, MAPS, FOR, FL, TERR, groundH, moveChar, IN, FX, VM, startMatch, pickSpawn, ffaSpots, FFASP, beginPlay, damageEntity, poseSoldier, R, WEAPONS, CORPSES, GRENS, explode, ARROWS, LB_BODY, LBM, LBC, LBS, LBVM, LBH, LBT, lbK, lbTipAt, lbDZ, TK, tkLine, tkLen, tkLeave, lbLHand, lbRHook, handFrame, HAND_POSES, lbSlowmo, lbPop, lbWarp, IN, VM };
+window.__AU = AU; window.__AUX = { mkBuf, mkLoop, gunSynth, GUNSND, hitSynth }; window.__G = { MUS, MUSMIX, musTick, SWSND, switchSnd, FIRESYNC, GUNREC, gunshotRec, netTick, lobbyRoom, NET, openNet, netRooms, rayCharacters, PLY_: () => PLY, netHostStart, netWaitTick, netFrozen, avDefault, avMake, mktTick, MKDRY, gunshot, TAILV: () => TAILV, REFL, mktReflPass, moveChar, GLIDE, mktGeometry, mktRng, ML, L, MK, MKGD, ROOMAC, MKAU, mktDoorSnd, mktHumTick, mkgCatalog, mktDrawGoods, mktLightAt, glc: () => gl, AMB: () => AMB, walkable, floorAt, aabbHit, buildNav, MKT, MKTL, DOORK, mktDoorToggle, mktReset, mktNetOut, mktNetIn, mktBreak, mktGlassRay, buildMarket, wantMap, hitMarker, AMBMIX, ambLevel, ambApply, killStreak, killSound, killOnce, KILLSND, surfaceAt, footstep, STEP_CREDITS, VOICES, BWS, audioInit, gunshot, updateAmbience, AMBf: () => AMB, ECHO, GUNMIX, HX, HXP, HXW, HXE, HGRIP: () => HGRIP, hgSave, hxInspect, hxeOpen, hxeClose, hxTick, hxDyn, hxContacts, HELM, helmKnock, helmPrep,  gunIcon, hudUpdate, dynResTick, R, DYNR, raycast, LIGHTS, spawnBolt, QB, handPenDetail, handSelfPen, hcDist, hcSDF, handUpdate, m4unit, KPOSE, HANDS, handsInit, handFK, handSolve, handSolve1, handPenetration, karHandCols, renderScene, stepRender: (dt) => { simulate(dt); DYN.length = 0; renderScene(true, 0); }, renderAt: (p, yaw, pitch) => { DYN.length = 0; CAM.p = p; CAM.yaw = yaw; CAM.pitch = pitch; CAM.roll = 0; renderScene(false, 0, true); }, ANIM, VMS, CHR, KARM, KAR, THM, MP4G, UGS, ugsVMState, ugsReloadPlan, ugsKnobHand, karQ, kFrameAt, karDraw, karBoltM, karReloadPlan, karReloadEvents, karVMState, startReload, chNew, chPose, chJoints, chClipAt, chFingers, chArmTo, chPalette, clipAt, animJoints, hitMarker, playerShoot, VMR, handMesh, HAND_POSES, HANDMESH, m4trs, m4mul, m4xf, VM_SKIN, HITSEQ, LAY, throwGrenade, NET, netJoin, netConnect, netLeave, openNet, buildSoldierMeshes, vmProject, camProject, MODELS, FX_FLASH, addWorldFlash, curAds, equipLoadout, openArmory, OPTICS, PLY_OPT: () => PLY.optics, gripHand, GRIP_THUMB, buildHandMesh, UNIF, botGrenade, endMatch, showEnd, simulate, updateBot, botSpawn, makeBot, fireBullet, die, GAME, ENTS, PLY, CAM, W, NAV, RANGE, rangeHud, chTexLoad, useMap, MAPS, FOR, FL, TERR, groundH, moveChar, IN, FX, VM, startMatch, pickSpawn, ffaSpots, FFASP, beginPlay, damageEntity, poseSoldier, R, WEAPONS, CORPSES, GRENS, explode, ARROWS, LB_BODY, LBM, LBC, LBS, LBVM, LBH, LBT, lbK, lbTipAt, lbDZ, TK, tkLine, tkLen, tkLeave, lbLHand, lbRHook, handFrame, HAND_POSES, lbSlowmo, lbPop, lbWarp, IN, VM };
 
 })();</script>
 <script>

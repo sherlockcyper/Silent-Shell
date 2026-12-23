@@ -1,0 +1,8 @@
+"Silent Shell" - main menu theme (music/theme.mp3)
+Original composition and arrangement made for the game Silent Shell, 2026.
+
+Recorded instrument samples used to perform it:
+- VSCO 2 Community Edition, Versilian Studios LLC. - CC0 1.0 (https://github.com/sgossner/VSCO-2-CE)
+- Versilian Community Sample Library (VCSL), Versilian Studios LLC. - CC0 1.0 (https://github.com/sgossner/VCSL)
+- Sonatina Symphonic Orchestra, created by Mattias Westlund, maintained by Peter Eastman -
+  Creative Commons Sampling Plus 1.0 (https://creativecommons.org/licenses/sampling+/1.0/, https://github.com/peastman/sso)
