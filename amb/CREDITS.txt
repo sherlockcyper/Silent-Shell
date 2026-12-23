@@ -5,6 +5,7 @@ CC0 (public domain)
     100 CC0 metal and wood SFX (wood cracking), 100 CC0 SFX #1 and #2 (dishes, glass)
   zeroisnotnull (OpenGameArt): Crow caw. IgnasD (OpenGameArt): Crows singing
   AntumDeluge / Department64 (OpenGameArt): Tree creaking. HaelDB (OpenGameArt): Dog barking
+  Thimras (OpenGameArt): Park ambience with birds (the faint open air of the village and the store)
   bart (OpenGameArt): Ticking clock. isaiah658 (OpenGameArt): Ambient bird sounds
 CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/)
   koertes: Birdsong background loop. robertopicone: Birdsong, European goldfinch. cags64: Noisy blue tit birdsong
@@ -16,4 +17,5 @@ CC-BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0/) - the edited take
   Wildfire Games (0 A.D., http://www.wildfiregames.com/): cattle, sheep, chickens, temperate birds, thunder
   Ulrich Metzner / qubodup (OpenGameArt): Church bell
 CC-BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/) - the edited takes stay under the same licence
-  Gregor Quendel (OpenGameArt): thunder recordings (the roll of the far shells)
+  Gregor Quendel (OpenGameArt): thunder recordings (the roll of the far shells),
+    Autumn wind with leaves rustling (the faint open air of the forest)

@@ -7744,16 +7744,17 @@ function setMuffle(freq, time = 0.1) { if (!AU.ok) return; for (const m of [AU.m
 let AMB = null;
 // ---- how loud the surroundings are. AMBMIX.k is the base level, well under the fight; the pause menu's "صوت البيئة
 // المحيطة" (opts.ambVol, 0-200%) scales it, 0 turns the surroundings off.
-const AMBMIX = { k: 0.35, mkt: 1 };
-function ambLevel() { const v = typeof GAME !== 'undefined' ? GAME.opts.ambVol : 1; return AMBMIX.k * (v ?? 1) * (typeof MUS !== 'undefined' && MUS.src ? MUSMIX.amb : 1); }
+const AMBMIX = { k: 0.17, mkt: 1, air: 0.013 };   // air: the open air under it all, on its own level
+// the home page has its music and nothing else
+function ambLevel() { if (typeof GAME === 'undefined' || GAME.state === 'menu') return 0; return AMBMIX.k * (GAME.opts.ambVol ?? 1); }
 function ambApply() {
   if (!AU.ok || !AU.ctx) return; const now = AU.ctx.currentTime, L = ambLevel();
   if (AMB && AMB.bus) AMB.bus.gain.setTargetAtTime(L, now, 0.15);
   if (typeof MKAU !== 'undefined' && MKAU.bus) MKAU.bus.gain.setTargetAtTime(L * AMBMIX.mkt, now, 0.15);
 }
 // ---- each map's own surroundings, from real recordings only (amb/*.json, credits in amb/CREDITS.txt) ----
-// There is no steady bed: every sound is a single take whose background was taken out, so between two of them there is
-// true silence. war.json (shells landing far off, aircraft engines) is shared; a map's own file is fetched when the map
+// Every sound is a single take whose background was taken out. Under them lies only a barely audible open air (am_air: a
+// real outdoor recording without rumble or hiss, see ambAir), so that the silence between them does not feel shut in. war.json (shells landing far off, aircraft engines) is shared; a map's own file is fetched when the map
 // is first shown and let go when another one takes its place.
 //   village: a June morning in Normandy: birds in the hedgerows, the farms' cows, sheep, hens and a dog, the church bell,
 //            loose shutters and settling rubble, the front rolling beyond the fields
@@ -7765,15 +7766,15 @@ function ambApply() {
 const AMBPK = { map: { village: 'village', hurtgen: 'forest', market: 'market' }, got: {}, want: [] };
 const AMB_FAR = { ref: 60, roll: 0.5, occl: false, norand: true };
 const AMB_BIRDS = {   // set, level, the pause between two phrases [s], phrases per perch, height [m]
-  village: { n: 2, rest: [3, 9], r: [15, 34], sets: [['am_song', 0.8, [2.5, 6], [3, 7], 7], ['am_finch', 0.55, [2.5, 6], [2, 5], 5], ['am_warb', 0.6, [2, 5], [3, 6], 5], ['am_dove', 0.6, [2.5, 5], [2, 4], 8]] },
-  hurtgen: { n: 1, rest: [18, 45], r: [14, 32], sets: [['am_tit', 0.4, [3, 8], [2, 4], 9]] },
-  market: { n: 1, rest: [6, 16], r: [14, 28], out: true, sets: [['am_yard', 0.5, [2.5, 6], [2, 5], 6]] }
+  village: { n: 1, rest: [22, 50], r: [20, 36], sets: [['am_song', 0.5, [3.5, 8], [2, 3], 7], ['am_finch', 0.32, [4, 8], [1, 2], 5], ['am_warb', 0.34, [4, 8], [1, 3], 5], ['am_dove', 0.4, [3, 6], [1, 2], 8]] },
+  hurtgen: { n: 1, rest: [60, 120], r: [18, 34], sets: [['am_tit', 0.25, [4, 9], [1, 2], 9]] },
+  market: { n: 1, rest: [30, 70], r: [16, 30], out: true, sets: [['am_yard', 0.28, [4, 8], [1, 2], 6]] }
 };
 // the war beyond the map: a = one shell, b = a barrage, m = a machine gun, r = rifles (shares of 1), gap in seconds
 const AMB_WAR = {
-  village: { gap: [9, 21], a: 0.42, b: 0.2, m: 0.22, plane: [70, 150] },
-  hurtgen: { gap: [7, 17], a: 0.44, b: 0.3, m: 0.16, plane: [130, 240] },
-  market: { gap: [20, 45], a: 0.68, b: 0.32, m: 0, plane: [110, 210] }
+  village: { gap: [9, 21], a: 0.42, b: 0.2, m: 0.22, plane: [160, 300] },
+  hurtgen: { gap: [7, 17], a: 0.44, b: 0.3, m: 0.16, plane: [220, 400] },
+  market: { gap: [40, 90], a: 0, b: 1, m: 0, plane: null }   // short far thumps only: an engine or a long roll through the walls sounds like a car driving by
 };
 const ambMap = () => MKT.on ? 'market' : FOR.on ? 'hurtgen' : 'village';
 async function ambPack(name) {
@@ -7789,7 +7790,7 @@ async function ambPack(name) {
 }
 // the packs the shown map needs: load what is missing, let go of the rest
 function ambPacks() {
-  const want = ['war', AMBPK.map[ambMap()]];
+  const map = ambMap(), want = ['war', AMBPK.map[map], map === 'hurtgen' ? 'air_forest' : 'air_open'];
   for (const n in AMBPK.got) if (!want.includes(n)) { const P = AMBPK.got[n]; P.off = true; for (const k of P.keys) delete AU.buf[k]; delete AMBPK.got[n]; }
   for (const n of want) ambPack(n);
 }
@@ -7797,6 +7798,16 @@ function startAmbience() {
   const ctx = AU.ctx;
   AMB = { map: '', envT: 0, indoor: 0, gust: 0.4, gustT: 0, gustTgt: 0.5, plane: null, planeNext: rand(30, 70), t: {}, birds: [], hush: 0, shotT: -99, clk: 0, tick: 0 };
   AMB.lp = ctx.createBiquadFilter(); AMB.lp.type = 'lowpass'; AMB.lp.frequency.value = 18000; AMB.bus = ctx.createGain(); AMB.bus.gain.value = ambLevel(); AMB.bus.connect(AMB.lp); AMB.lp.connect(AU.master);
+}
+// the open air: one seamless stereo loop per map, about 52 dB under full scale, a little darker indoors
+function ambAir(map) {
+  const ctx = AU.ctx, now = ctx.currentTime, L = ambLevel() / AMBMIX.k * AMBMIX.air, buf = AU.buf.am_air && AU.buf.am_air[0]; let A = AMB.air;
+  if (A && (A.buf !== buf || L <= 0)) { A.g.gain.setTargetAtTime(0, now, 0.25); A.src.stop(now + 1.6); A = AMB.air = null; }
+  if (!A && buf && L > 0) {
+    const src = ctx.createBufferSource(), lp = ctx.createBiquadFilter(), g = ctx.createGain(); src.buffer = buf; src.loop = true; src.loopStart = 0.2; src.loopEnd = 24.2;
+    lp.type = 'lowpass'; lp.Q.value = 0.5; lp.frequency.value = 6000; g.gain.value = 0; src.connect(lp); lp.connect(g); g.connect(AU.master); src.start(0, 0.2 + Math.random() * 23); A = AMB.air = { src, lp, g, buf };
+  }
+  if (A) { A.g.gain.setTargetAtTime(L * (AMB.indoor ? 0.8 : 1), now, 0.8); A.lp.frequency.setTargetAtTime(AMB.indoor ? 1100 : 6000, now, 0.4); }
 }
 // one sound of the surroundings. Outdoor ones go through AMB.bus (muffled while the listener is indoors), o.inside ones
 // (the store's own) straight to the master. They are the first to go when the voices run out.
@@ -7809,7 +7820,7 @@ function ambSfx(name, o) {
 function ambShot(p, big) {
   if (!AMB) return; const d = p ? vdist(p, CAM.p) : 0; if (d > (big ? 60 : 14)) return;   // only what is close: a fight across the map does not empty the hedgerows
   AMB.hush = Math.max(AMB.hush, big ? rand(6, 10) : rand(2.5, 5)); const quiet = AMB.clk - AMB.shotT; AMB.shotT = AMB.clk;
-  if (FOR.on && (big ? Math.random() < 0.5 : quiet > 25)) { const a = rand(0, TAU); ambSfx('am_flock', { pos: [CAM.p[0] + Math.cos(a) * 34, CAM.p[1] + 16, CAM.p[2] + Math.sin(a) * 34], vol: 0.75, ref: 16, rev: 0.4, occl: false, delay: rand(0.5, 0.9) }); }
+  if (FOR.on && (big ? Math.random() < 0.25 : quiet > 25 && Math.random() < 0.3)) { const a = rand(0, TAU); ambSfx('am_flock', { pos: [CAM.p[0] + Math.cos(a) * 34, CAM.p[1] + 16, CAM.p[2] + Math.sin(a) * 34], vol: 0.5, ref: 16, rev: 0.4, occl: false, delay: rand(0.5, 0.9) }); }
 }
 // where a bird sits: a tree of the forest, the hedgerows round the village, the yard round the store
 function ambPerch(r0, r1, h) {
@@ -7832,9 +7843,9 @@ function ambWar(map) {
   const K = AMB_WAR[map], a = rand(0, TAU), r = rand(130, 240), at = [CAM.p[0] + Math.cos(a) * r, rand(5, 20), CAM.p[2] + Math.sin(a) * r], k = Math.random(), far = (o) => Object.assign({ pos: at, rev: 0.5 }, AMB_FAR, o);
   if (k < K.a) { ambSfx('am_arty', far({ vol: rand(0.8, 1.3) * (AMB.indoor ? 0.6 : 1), rate: rand(0.85, 1.05) })); ambAfter(map, 1); }
   else if (k < K.a + K.b) {   // a battery's salvo: each shell a different one, scattered along the line
-    let t = 0; const n = randi(4, 8);
+    let t = 0; const mk = map === 'market', n = mk ? randi(1, 3) : randi(4, 8);
     for (let i = 0; i < n; i++) { ambSfx('am_boom', far({ pos: [at[0] + rand(-50, 50), at[1], at[2] + rand(-50, 50)], vol: rand(0.55, 1.2), rate: rand(0.7, 0.95), delay: t })); t += rand(0.25, 1.1); }
-    if (Math.random() < 0.6) ambSfx('am_arty', far({ vol: 0.9, rate: rand(0.8, 0.95), delay: t })); ambAfter(map, 1.6);
+    if (!mk && Math.random() < 0.6) ambSfx('am_arty', far({ vol: 0.9, rate: rand(0.8, 0.95), delay: t })); ambAfter(map, 1.6);
   } else if (k < K.a + K.b + K.m) {
     const gun = pick(['mp40', 'bar', 'bar']), rpm = gun === 'bar' ? 500 : 520, m = randi(1, 3); let t = 0;
     for (let j = 0; j < m; j++) { const n = randi(3, 6); for (let i = 0; i < n; i++) { ambSfx(gun + '_far', far({ vol: 0.24, delay: t + rand(0, 0.008) })); t += 60 / rpm; } t += rand(0.5, 1.4); }
@@ -7852,14 +7863,14 @@ const AMB_EV = {
   village: {
     cow: [[32, 75], () => { const p = ambRing(45, 80, 0), n = Math.random() < 0.35 ? 2 : 1; for (let i = 0; i < n; i++) ambSfx('am_cow', { pos: i ? ambRing(45, 80, 0) : p, vol: 0.75, ref: 16, rev: 0.4, occl: false, delay: i * rand(2.5, 4) }); }],
     sheep: [[45, 100], () => { const p = ambRing(40, 65, 0), n = randi(1, 2); for (let i = 0; i < n; i++) ambSfx('am_sheep', { pos: p, vol: 0.5, ref: 14, rev: 0.35, occl: false, rate: rand(0.92, 1.08), delay: i * rand(1.6, 2.6) }); }],
-    hen: [[40, 90], () => ambSfx('am_hen', { pos: ambRing(26, 42, 0), vol: 0.4, ref: 10, rev: 0.25, occl: false })],
+    hen: [[90, 180], () => ambSfx('am_hen', { pos: ambRing(26, 42, 0), vol: 0.4, ref: 10, rev: 0.25, occl: false })],
     dog: [[50, 110], () => { const p = ambRing(50, 80, 1), n = randi(2, 5), q = rand(0.9, 1.05); let t = 0; for (let i = 0; i < n; i++) { ambSfx('am_dog', { pos: p, vol: 0.6, ref: 16, rev: 0.45, occl: false, rate: q * rand(0.98, 1.02), norand: true, delay: t }); t += rand(0.55, 1.2); } }],
     bell: [[150, 260], () => { const n = randi(3, 6); for (let i = 0; i < n; i++) ambSfx('am_bell', { pos: [38, 25, -62], vol: 0.9, ref: 26, roll: 0.7, rev: 0.5, occl: false, delay: i * 2.6, norand: true }); }],
     shut: [[14, 34], () => ambSfx('am_shut', { pos: pick([[-10.9, 4.5, -9.9], [10.9, 4.5, 9.9], [11, 2, -11], [-11, 2, 11]]), vol: 0.4, ref: 3, rev: 0.15, rate: rand(0.8, 1) })],
     rub: [[20, 45], () => ambSfx('am_rub', { pos: pick([[-7.6, 1, -8.6], [7.6, 1, 8.6], [29.5, 0.5, -12.5], [-29.5, 0.5, 12.5], [-23, 0.5, -18.6], [23, 0.5, 18.6]]), vol: 0.5, ref: 3, rev: 0.12 })]
   },
   hurtgen: {
-    crow: [[13, 34], () => { const p = ambPerch(24, 48, 13), own = Math.random() < 0.5, n = own ? randi(2, 4) : randi(1, 3), q = rand(0.88, 1.04); let t = 0; for (let i = 0; i < n; i++) { ambSfx(own ? 'am_crow' : 'am_rook', { pos: p, vol: 0.7 * rand(0.8, 1), ref: 15, rev: 0.5, occl: false, rate: q * rand(0.98, 1.02), norand: true, delay: t }); t += own ? rand(0.62, 0.95) : rand(1.3, 2.4); } }],
+    crow: [[35, 80], () => { const p = ambPerch(24, 48, 13), own = Math.random() < 0.5, n = own ? randi(2, 4) : randi(1, 3), q = rand(0.88, 1.04); let t = 0; for (let i = 0; i < n; i++) { ambSfx(own ? 'am_crow' : 'am_rook', { pos: p, vol: 0.5 * rand(0.8, 1), ref: 15, rev: 0.5, occl: false, rate: q * rand(0.98, 1.02), norand: true, delay: t }); t += own ? rand(0.62, 0.95) : rand(1.3, 2.4); } }],
     tree: [[12, 30], () => ambSfx('am_tree', { pos: ambPerch(5, 20, 5), vol: 0.45, ref: 5, rev: 0.4, occl: false, rate: rand(0.8, 1) })],
     snap: [[28, 70], () => { const p = ambPerch(16, 36, 1), n = randi(1, 2); for (let i = 0; i < n; i++) ambSfx('am_snap', { pos: p, vol: 0.45, ref: 8, rev: 0.45, occl: false, delay: i * rand(0.3, 0.9) }); }],
     wheel: [[2.6, 5.2], () => { if (FOR.wheelP && vdist(CAM.p, FOR.wheelP) < 30) ambSfx('am_wheel', { pos: FOR.wheelP, vol: 0.32, ref: 3, rev: 0.12, occl: false, rate: rand(0.8, 0.95), norand: true }); }]
@@ -7889,7 +7900,7 @@ function updateAmbience(dt) {
   // --- how hard the wind blows (what sways in it: leaves, branches) ---
   AMB.gustT -= dt; if (AMB.gustT <= 0) { AMB.gustT = rand(2, 7); AMB.gustTgt = Math.pow(Math.random(), 1.6); }
   AMB.gust = damp(AMB.gust, AMB.gustTgt, 0.6, dt);
-  AMB.aT = (AMB.aT || 0) - dt; if (AMB.aT <= 0) { AMB.aT = 0.1; ambApply(); }
+  AMB.aT = (AMB.aT || 0) - dt; if (AMB.aT <= 0) { AMB.aT = 0.1; ambApply(); ambAir(map); }
   // --- the front ---
   AMB.next -= dt; if (AMB.next <= 0) { const g = AMB_WAR[map].gap; AMB.next = rand(g[0], g[1]); ambWar(map); }
   // --- the map's own voices ---
@@ -7900,8 +7911,8 @@ function updateAmbience(dt) {
     if (AMB.tick - now < 0.12) { AMB.beat = ((AMB.beat || 0) + 1) % 2; if (vdist(CAM.p, AMB_CLOCK) < 13) ambSfx('am_tick', { inside: true, buf: AU.buf.am_tick[AMB.beat], pos: AMB_CLOCK, vol: 0.28, ref: 3, rev: 0.12, occl: false, norand: true, delay: Math.max(0, AMB.tick - now) }); AMB.tick += 1; }
   }
   // --- aircraft with doppler: a lone fighter low over the trees, or bombers droning past high up (engines a little apart) ---
-  AMB.planeNext -= dt;
-  if (AMB.planeNext <= 0 && !AMB.plane) {
+  if (AMB_WAR[map].plane) AMB.planeNext -= dt;
+  if (AMB.planeNext <= 0 && !AMB.plane && AMB_WAR[map].plane) {
     AMB.planeNext = rand(AMB_WAR[map].plane[0], AMB_WAR[map].plane[1]);
     if (AU.buf.am_plane && ambLevel() > 0.001) {
       const low = Math.random() < 0.4, a = rand(0, TAU), z0 = rand(-150, 150), v = low ? 140 : 95, dur = low ? 20 : 34, buf = AU.buf.am_plane[0];
@@ -14025,7 +14036,7 @@ function updatePlayer(dt, now) {
   updateWeapon(dt, now, sprinting);
 }
 // ground surface under a point: drives footstep sound
-// surfaces: grass, dirt, stone, wood, metal (village) + mud, leaves (needle litter / moss), gravel, water (Hürtgen)
+// surfaces: grass, dirt, stone, wood, metal (village) + leaves (needle litter / moss / wet earth), gravel, water (Hürtgen)
 function surfaceAt(p) {
   const under = aabbHit(p[0] - 0.12, p[1] - 0.1, p[2] - 0.12, p[0] + 0.12, p[1] - 0.001, p[2] + 0.12);
   if (under && MKT.on && under.mat === 'stone') { const s = mktFloorSurface(p); if (s) return s; }
@@ -14055,14 +14066,12 @@ function forestSurface(p) {
   const c = iz * T.nx + ix, j = c * 4, mud = T.sp[j], grv = T.sp[j + 3];
   if (T.SD && T.SD.D[c] < 2.2 && p[1] < streamWaterY(x, z) + 0.06) return 'water';   // in the stream's channel (not a deep crater or trench)
   if (grv > 0.25 && grv >= mud * 0.9) return 'gravel';   // weights are shares of the cover: gravel peaks near 0.4 on the road and the stream bed
-  if (mud > 0.42) return 'mud';
-  return 'leaves';
+  return 'leaves';   // muddy ground too: it has no step sound of its own
 }
 // per-surface trims (player / bots): soft ground is quieter, a splash or gravel crunch carries further
-const STEP_VOL = { grass: 1, dirt: 1, stone: 1, wood: 1, metal: 1, mud: 1.05, gravel: 1.1, water: 1.15, leaves: 0.95, tile: 1, lino: 0.8, concrete: 0.95 };
-// wet earth plays the packed-earth boots, damped: the mud recordings' squelch slid in pitch like a throat (heard as a burp).
+const STEP_VOL = { grass: 1, dirt: 1, stone: 1, wood: 1, metal: 1, gravel: 1.1, water: 1.15, leaves: 0.95, tile: 1, lino: 0.8, concrete: 0.95 };
 // The store's ceramic and its other hard floors play the wooden-crate steps, which the person picked for them.
-const STEP_SET = { mud: 'dirt', tile: 'wood', lino: 'wood', concrete: 'wood' }, STEP_LP = { mud: 4200, lino: 3800 };
+const STEP_SET = { tile: 'wood', lino: 'wood', concrete: 'wood' }, STEP_LP = { lino: 3800 };
 function footstep(e, loud, isPlayer) {
   // recorded footsteps (OpenGameArt, see STEP_CREDITS): 5-10 takes per surface and gait, never the same take twice in a row
   const b = e.body, surf = surfaceAt(b.p), gait = loud > 0.9 ? 'run' : 'walk', name = 'fs_' + (STEP_SET[surf] || surf) + '_' + gait, sv = STEP_VOL[surf] || 1, slp = STEP_LP[surf] || 0;
