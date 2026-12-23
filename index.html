@@ -3653,7 +3653,6 @@ function forestShadowCopy() {
 }
 // per frame: the wheel turns, ground mist drifts round the camera, water splashes off the paddles
 function forestTick(dt) {
-  if (AU.ok && AMB) forestSoundTick(dt);
   FOR.wheelA = ((FOR.wheelA || 0) - dt * 0.55) % TAU;
   FOR.mistT = (FOR.mistT || 0) - dt;
   if (FOR.mistT <= 0) {
@@ -3668,39 +3667,6 @@ function forestTick(dt) {
     const W0 = FOR.wheelP; spawnP({ p: [W0[0] + rand(-0.4, 0.4), W0[1] - 1.3, W0[2] + rand(0.3, 1.2)], v: [rand(-0.3, 0.3), rand(0.6, 1.6), rand(0.4, 1.2)], life: rand(0.4, 0.8), s0: 0.05, s1: 0.25, spr: SPR.SMOKE, c: [0.8, 0.85, 0.85, 0.35], g: 4, drag: 1 });
   }
 }
-// ---- the forest's sounds: the stream babbling (heard from its nearest reach), the wheel splashing, trees creaking ----
-function forestSound(on) {
-  if (!AU.ok || !AU.ctx || !AMB) return;
-  const ctx = AU.ctx;
-  if (on && !FOR.snd) {
-    if (!AU.buf.stream) AU.buf.stream = mkLoop(ctx, 6, (d, sr, n) => {
-      const b1 = BP(650, 0.6, sr), b2 = BP(1700, 0.9, sr), b3 = BP(3600, 1.2, sr), lo = LP(5000, sr);
-      for (let i = 0; i < n; i++) { const x = nz(); d[i] = b1(x) * 0.45 + b2(x) * 0.3 + b3(x) * 0.12; }
-      // bubbles: short rising tones
-      const nb = Math.floor(n / sr * 38);
-      for (let k = 0; k < nb; k++) {
-        const t0 = Math.floor(Math.random() * (n - sr * 0.06)), f0 = 300 + Math.random() * 900, len = Math.floor(sr * (0.015 + Math.random() * 0.03)), a = 0.25 + Math.random() * 0.5;
-        let ph = 0; for (let i = 0; i < len; i++) { const t = i / len, f = f0 * (1 + 1.6 * t); ph += TAU * f / sr; d[t0 + i] += Math.sin(ph) * a * Math.exp(-t * 5) * Math.min(1, i / 30); }
-      }
-      for (let i = 0; i < n; i++) d[i] = lo(d[i]);
-    });
-    const mk = (pos, vol, ref, rate) => { const src = ctx.createBufferSource(); src.buffer = AU.buf.stream; src.loop = true; src.playbackRate.value = rate; const g = ctx.createGain(); g.gain.value = vol; const pn = ctx.createPanner(); pn.panningModel = 'equalpower'; pn.distanceModel = 'inverse'; pn.refDistance = ref; pn.rolloffFactor = 1.4; if (pn.positionX) { pn.positionX.value = pos[0]; pn.positionY.value = pos[1]; pn.positionZ.value = pos[2]; } src.connect(g); g.connect(pn); pn.connect(AMB.bus); src.start(0, Math.random() * 5); return { src, g, pn }; };
-    FOR.snd = { strm: mk(FOR.wheelP, 0.42, 3, 1), wheel: mk(FOR.wheelP, 0.55, 2.2, 0.8), t: 0, creak: 6 };
-  } else if (!on && FOR.snd) { for (const k of ['strm', 'wheel']) try { FOR.snd[k].src.stop(); } catch (e) { } FOR.snd = null; }
-}
-// with the beds off the stream is silent, but the trees still creak now and then
-function forestCreakTick(dt) {
-  FOR.creakT = (FOR.creakT ?? 6) - dt; if (FOR.creakT > 0) return; FOR.creakT = rand(7, 18);
-  const near = (FOR.trees || []).filter(t => t.kind !== 'live' || Math.random() < 0.3).filter(t => Math.hypot(t.x - CAM.p[0], t.z - CAM.p[2]) < 22);
-  if (near.length) { const t = pick(near); ambSfx('creak', { pos: [t.x, groundH(t.x, t.z) + 6, t.z], vol: 0.14, rate: rand(0.6, 0.85), ref: 5, rev: 0.6, occl: false }); }
-}
-function forestSoundTick(dt) {
-  if (!FOR.snd) { if (AMB && AMBMIX.beds) forestSound(true); else if (!AMBMIX.beds) forestCreakTick(dt); return; }
-  const S = FOR.snd; S.t -= dt; S.creak -= dt;
-  if (S.t <= 0) { S.t = 0.25; const q = nearSeg(TERR.strm, CAM.p[0], CAM.p[2]), i = Math.min(TERR.strm.length - 1, Math.round(q.i)), p = TERR.strm[i].p, y = streamWaterY(p[0], p[1]); if (S.strm.pn.positionX) { S.strm.pn.positionX.value = p[0]; S.strm.pn.positionY.value = y; S.strm.pn.positionZ.value = p[1]; } }
-  if (S.creak <= 0) { S.creak = rand(7, 18); const near = (FOR.trees || []).filter(t => t.kind !== 'live' || Math.random() < 0.3).filter(t => Math.hypot(t.x - CAM.p[0], t.z - CAM.p[2]) < 22); if (near.length) { const t = pick(near); ambSfx('creak', { pos: [t.x, groundH(t.x, t.z) + 6, t.z], vol: 0.14, rate: rand(0.6, 0.85), ref: 5, rev: 0.6, occl: false }); } }
-}
-
 // ---- choosing the map: each one built once, kept, and swapped in whole (collision, navigation, light, look) ----
 const MAPS = { cur: 'village', st: {}, names: { village: 'قرية سان-لوران', hurtgen: 'غابة هورتغن', market: 'سوبر ماركت ليبرتي' } };
 function mapSnapshot() {
@@ -3720,11 +3686,9 @@ async function useMap(name, prog) {
   else if (name === 'market') { await buildMarket(prog); TEXARR = MKT.tex; LIGHT_VP = MKT.lightVP; FOR.on = false; }
   else if (name === 'hurtgen') { if (MKT.baseTex) TEXARR = MKT.baseTex; await buildForest(prog); Object.assign(ENV, JSON.parse(JSON.stringify(FENV))); LIGHT_VP = FOR.lightVP; FOR.on = true; }
   MAPS.cur = name; MKT.on = name === 'market'; MKT.gcol = null;
-  if (name !== 'hurtgen') forestSound(false);
   FOR.lodD = GAME.opts.quality === 'low' ? 12 : GAME.opts.quality === 'high' ? 32 : 22;
-  // the things that hang on the map: the HUD's little map, the fires' sounds, the corpses and marks of the last fight
+  // the things that hang on the map: the HUD's little map, the corpses and marks of the last fight
   MMBASE = null; FX.decals.length = 0; CORPSES.length = 0; HELM.list.length = 0; FX.parts.length = 0;
-  if (AMB && AU.ctx) { for (const f of AMB.fires || []) { try { f.src.stop(); } catch (e) { } } AMB.fires = AMBMIX.beds ? W.emitters.filter(e => e.type === 'fire').map(e => loopAt('fireLoop', e.p, 0.55, 2.5)) : []; }
   mapMenuText();
 }
 // the map a match is played on: the forest for fights against the AI if chosen; the range and online rooms keep the village
@@ -5728,7 +5692,7 @@ function mktDrawGoods() {
 // whoosh, the lane lights buzz, a radio plays dance music on the service desk; the nearest few are heard where they
 // stand. Rooms: the reverb follows the room you stand in (its size from the walls around you), so a shot in the hall
 // booms and rolls, in a washroom it rings bright and short, in a small room it is a tight slap.
-const MKAU = { R: 12, n: 4, nPhone: 3, live: [], t: 0, bus: null, built: false, tone: null };
+const MKAU = { R: 26, n: 1, nPhone: 1, live: [], t: 0, bus: null };
 const DOOR_SND = {
   glass: ['mkdGlassOpen', 'mkdGlassClose', 1.0, 6],
   oak: ['mkdWoodOpen', 'mkdWoodClose', 1.0, 5], green: ['mkdWoodOpen', 'mkdWoodClose', 1.0, 5], white: ['mkdWoodOpen', 'mkdWoodClose', 0.95, 5],
@@ -5754,61 +5718,15 @@ function mktDoorSnd(d, ev) {
   }
 }
 
-// ---- machines ----
-function mktHumSounds() {
-  if (MKAU.built || !AU.ok || !AU.ctx) return; MKAU.built = true;
-  const ctx = AU.ctx, B = AU.buf, n1 = () => Math.random() * 2 - 1;
-  // a refrigerated case: the compressor (60-cycle motor and its harmonics, slightly unsteady), the condenser fan's
-  // air, a faint relay tick now and then
-  B.mktHumCase = mkLoop(ctx, 6, (d, sr, n) => { const bp = BP(520, 0.7, sr), lo = LP(1800, sr); let ph = 0;
-    for (let i = 0; i < n; i++) { const t = i / sr, w = 1 + 0.004 * Math.sin(TAU * 0.37 * t); ph += TAU * 60 * w / sr;
-      const m = Math.sin(ph) * 0.35 + Math.sin(ph * 2 + 0.4) * 0.55 + Math.sin(ph * 3 + 1.1) * 0.22 + Math.sin(ph * 4 + 2) * 0.12 + Math.sin(ph * 6) * 0.05;
-      d[i] = m * (0.85 + 0.15 * Math.sin(TAU * 1.7 * t)) + lo(bp(n1())) * 1.6; } });
-  // a chest freezer: a deeper, rougher motor with a rattle in its housing
-  B.mktHumChest = mkLoop(ctx, 5, (d, sr, n) => { const lo = LP(900, sr), bp = BP(240, 2, sr); let ph = 0;
-    for (let i = 0; i < n; i++) { const t = i / sr; ph += TAU * 30 / sr; const thump = Math.pow(Math.max(0, Math.sin(ph)), 6);
-      d[i] = (Math.sin(ph * 2) * 0.5 + Math.sin(ph * 4 + 0.7) * 0.4 + Math.sin(ph * 8) * 0.12) * (0.8 + 0.2 * Math.sin(TAU * 0.9 * t)) + bp(n1()) * thump * 2.2 + lo(n1()) * 0.35; } });
-  // a ceiling fan: four blades turning slowly (the air in pulses), a small motor hum
-  B.mktFan = mkLoop(ctx, 6, (d, sr, n) => { const bp = BP(380, 0.6, sr), bp2 = BP(1100, 0.9, sr); let ph = 0;
-    for (let i = 0; i < n; i++) { const t = i / sr; ph += TAU * 120 / sr; const bl = 0.55 + 0.45 * Math.pow(Math.sin(PI * 3.3 * t), 2);
-      d[i] = (bp(n1()) * 2.2 + bp2(n1()) * 0.5) * bl + Math.sin(ph) * 0.06; } });
-  // the lane lights' ballasts
-  B.mktBuzz = mkLoop(ctx, 3, (d, sr, n) => { let ph = 0; const bp = BP(2400, 3, sr);
-    for (let i = 0; i < n; i++) { ph += TAU * 120 / sr; const s = Math.sin(ph); d[i] = Math.sign(s) * Math.pow(Math.abs(s), 0.3) * 0.25 + Math.sin(ph * 3) * 0.2 + bp(n1()) * 0.15; } });
-  // the radio on the service desk: a little swing band on an AM station (walking bass, chord stabs on the off-beats,
-  // brushes on the snare), through a small speaker, with the station's crackle and a slow fade in and out
-  B.mktRadio = mkLoop(ctx, 12.8, (d, sr, n) => {
-    const beat = 0.4, prog = [[130.8, [261.6, 329.6, 392.0, 440.0]], [110.0, [277.2, 329.6, 392.0, 440.0]], [146.8, [293.7, 349.2, 440.0, 523.3]], [98.0, [293.7, 349.2, 392.0, 493.9]]];
-    const walk = [0, 4, 7, 9], hp = HP(280, sr), lp = LP(2600, sr), lp2 = LP(3400, sr), crk = BP(3000, 0.8, sr);
-    for (let i = 0; i < n; i++) {
-      const t = i / sr, b = Math.floor(t / beat), tb = t - b * beat, bar = Math.floor(b / 4) % 4, [root, ch] = prog[bar];
-      const bf = root * Math.pow(2, walk[b % 4] / 12); let y = Math.sin(TAU * bf * t) * Math.exp(-tb * 5) * 0.9 + Math.sin(TAU * bf * 2 * t) * Math.exp(-tb * 8) * 0.25;
-      // chord stabs on the "and" of 2 and 4 (swung), a muted brass-like tone
-      const st = (b % 2 === 1) ? tb - beat * 0.66 : -1;
-      if (st >= 0) { let c = 0; for (const f of ch) { const p = (f * t) % 1; c += (p * 2 - 1) * 0.6 + Math.sin(TAU * f * t) * 0.4; } y += c * 0.18 * Math.exp(-st * 7) * Math.min(1, st * 80); }
-      // a clarinet-ish melody line (a few held notes)
-      const mel = [523.3, 587.3, 659.3, 587.3, 523.3, 440.0, 493.9, 523.3][Math.floor(t / (beat * 2)) % 8], mt = (t % (beat * 2)) / (beat * 2);
-      y += (Math.sin(TAU * mel * t) + 0.3 * Math.sin(TAU * mel * 3 * t)) * 0.22 * Math.min(1, mt * 12) * (1 - mt * 0.5) * (1 + 0.04 * Math.sin(TAU * 5.5 * t));
-      // brushes: swung eighths
-      const sw = (tb < beat * 0.66 ? tb : tb - beat * 0.66); y += n1() * 0.12 * Math.exp(-sw * 30) * (b % 2 ? 1.3 : 0.8);
-      let x = lp(hp(y)); x = Math.tanh(x * 1.6) * 0.8;
-      x = x * (0.92 + 0.08 * Math.sin(TAU * 0.21 * t));   // clean: no station hiss or crackle
-      d[i] = x;
-    }
-  });
-  // the hall itself: air, the distant mix of its machines, a far-off street
-  B.mktTone = mkLoop(ctx, 8, (d, sr, n) => { const lo = LP(220, sr), lo2 = LP(700, sr); let ph = 0;
-    for (let i = 0; i < n; i++) { const t = i / sr; ph += TAU * 120 / sr; d[i] = lo(n1()) * 2.4 + lo2(n1()) * 0.5 + Math.sin(ph) * 0.03 * (1 + 0.3 * Math.sin(TAU * 0.13 * t)); } });
-}
-const HUMK = { case: ['mktHumCase', 0.28, 2.2], chest: ['mktHumChest', 0.25, 1.8], fan: ['mktFan', 0.18, 2.5], neon: ['mktBuzz', 0.05, 1.5], radio: ['mktRadio', 0.4, 2.5] };
+// ---- the radio on the service desk (a dance band's recording through a small speaker, no station noise) ----
+const HUMK = { radio: ['am_radio', 0.75, 5] };   // the store's machines make no sound: their steady hum was noise
 function mktHumTick(dt) {
   if (!AU.ok || !AMB || !MKT.on || !MKT.ready || !MKT.hum) { if (MKAU.live.length) mktHumStop(); return; }
-  mktHumSounds();
   MKAU.t -= dt; if (MKAU.t > 0) return; MKAU.t = 0.5;
   const ctx = AU.ctx, now = ctx.currentTime;
   if (!MKAU.bus) { MKAU.bus = ctx.createGain(); MKAU.bus.gain.value = ambLevel() * AMBMIX.mkt; MKAU.bus.connect(AU.master); }
-  const c = CAM.p, N = IS_TOUCH ? MKAU.nPhone : MKAU.n, room = mktRoomAt(MKT.rooms, c), inStore = room && room.id === 'sales';
-  const near = MKT.hum.filter(h => HUMK[h.k] && (AMBMIX.beds || h.k === 'radio')).map(h => ({ h, d: vdist(h.p, c) })).filter(e => e.d < MKAU.R).sort((a, b) => a.d - b.d).slice(0, N);
+  const c = CAM.p, N = IS_TOUCH ? MKAU.nPhone : MKAU.n;
+  const near = MKT.hum.filter(h => HUMK[h.k] && AU.buf[HUMK[h.k][0]]).map(h => ({ h, d: vdist(h.p, c) })).filter(e => e.d < MKAU.R).sort((a, b) => a.d - b.d).slice(0, N);
   // keep the ones still near, fade out the rest, start the new ones
   for (const L of MKAU.live) { if (!L.dead && !near.some(e => e.h === L.h)) { L.g.gain.setTargetAtTime(0, now, 0.3); L.dead = now + 1.5; } }   // once: a far machine stops after its fade
   MKAU.live = MKAU.live.filter(L => { if (L.dead && now > L.dead) { try { L.src.stop(); } catch (e) { } return false; } return true; });
@@ -5816,7 +5734,7 @@ function mktHumTick(dt) {
     let L = MKAU.live.find(L => L.h === e.h && !L.dead);
     const [buf, vol, ref] = HUMK[e.h.k], occl = !losClear(c, e.h.p), v = vol * (occl ? 0.55 : 1);
     if (!L) {
-      const src = ctx.createBufferSource(); src.buffer = AU.buf[buf]; src.loop = true; src.playbackRate.value = rand(0.97, 1.03);
+      const src = ctx.createBufferSource(); src.buffer = AU.buf[buf][0]; src.loop = true;
       const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 12000; const g = ctx.createGain(); g.gain.value = 0;
       const pn = ctx.createPanner(); pn.panningModel = 'equalpower'; pn.distanceModel = 'inverse'; pn.refDistance = ref; pn.rolloffFactor = 1.3;
       if (pn.positionX) { pn.positionX.value = e.h.p[0]; pn.positionY.value = e.h.p[1]; pn.positionZ.value = e.h.p[2]; } else pn.setPosition(e.h.p[0], e.h.p[1], e.h.p[2]);
@@ -5825,15 +5743,11 @@ function mktHumTick(dt) {
     }
     L.g.gain.setTargetAtTime(v, now, 0.4); L.lp.frequency.setTargetAtTime(occl ? 1500 : 12000, now, 0.3);
   }
-  // the hall's own tone while inside the store
-  if (!MKAU.tone && AU.buf.mktTone && AMBMIX.beds) { const src = ctx.createBufferSource(); src.buffer = AU.buf.mktTone; src.loop = true; const g = ctx.createGain(); g.gain.value = 0; src.connect(g); g.connect(MKAU.bus); src.start(); MKAU.tone = { src, g }; }
-  if (MKAU.tone) MKAU.tone.g.gain.setTargetAtTime(inStore ? 0.035 : room ? 0.018 : 0, now, 0.6);
 }
 function mktHumStop() {
   const now = AU.ctx ? AU.ctx.currentTime : 0;
   for (const L of MKAU.live) { try { L.g.gain.setTargetAtTime(0, now, 0.1); L.src.stop(now + 0.5); } catch (e) { } }
   MKAU.live = [];
-  if (MKAU.tone) { try { MKAU.tone.g.gain.setTargetAtTime(0, now, 0.1); MKAU.tone.src.stop(now + 0.5); } catch (e) { } MKAU.tone = null; }
 }
 
 // ---- the sound of rooms ----
@@ -7108,7 +7022,7 @@ function audioInit() {
     buildSounds(ctx);
     AU.ok = true;
     decodeLibrary(ctx);
-    buildAmbientSounds(ctx, () => startAmbience());
+    setTimeout(startAmbience, 60);
   } catch (e) { console.warn('audio', e); }
 }
 // ===== Gunfire loudness & realistic echo =====
@@ -7476,7 +7390,6 @@ function buildSounds(ctx) {
   B.casing = [0, 1].map((k) => mkBuf(ctx, 0.25, (d, sr, n) => { const f1 = 4200 + k * 900, f2 = 6800 + k * 700; for (let i = 0; i < n; i++) { const t = i / sr; d[i] = (Math.sin(TAU * f1 * t) * Math.exp(-t / 0.05) + Math.sin(TAU * f2 * t) * Math.exp(-t / 0.03) * 0.6) + nz() * Math.exp(-t / 0.001); } }));
   // explosion & artillery
   B.explosion = mkBuf(ctx, 3.0, (d, sr, n) => { const lo = LP(900, sr), lo2 = LP(120, sr); let ph = 0; for (let i = 0; i < n; i++) { const t = i / sr, x = nz(); ph += TAU * (55 * Math.exp(-t * 1.5) + 28) / sr; d[i] = Math.tanh((nz() * Math.exp(-t / 0.01) * 2 + lo(x) * Math.exp(-t / 0.35) * 4 + lo2(x) * Math.exp(-t / 1.0) * 14 + Math.sin(ph) * Math.exp(-t / 0.5) * 1.4) * 1.3); } });
-  B.artillery = mkBuf(ctx, 3.5, (d, sr, n) => { const lo = LP(260, sr), lo2 = LP(80, sr); for (let i = 0; i < n; i++) { const t = i / sr, x = nz(); const env = (t < 0.02 ? t / 0.02 : 1) * Math.exp(-t / 0.9); d[i] = lo(x) * env * 5 + lo2(x) * Math.exp(-t / 1.6) * 12 + Math.sin(TAU * 38 * t) * env; } });
   B.heart = mkBuf(ctx, 0.8, (d, sr, n) => { for (let i = 0; i < n; i++) { const t = i / sr; const b = (tt) => tt > 0 ? Math.sin(TAU * 50 * tt) * Math.exp(-tt / 0.06) : 0; d[i] = b(t) + b(t - 0.22) * 0.7; } });
   B.tinnitus = mkBuf(ctx, 3.0, (d, sr, n) => { for (let i = 0; i < n; i++) { const t = i / sr; d[i] = Math.sin(TAU * 3900 * t) * (t < 0.05 ? t / 0.05 : 1) * Math.exp(-t / 1.2) * 0.4; } });
 }
@@ -7755,6 +7668,7 @@ function gunshotRec(snd, R, o, dry, ind, key) {
 }
 function gunshot(snd, o = {}) {
   if (!AU.ok) return;
+  ambShot(o.pos);
   const dry = !!(MKT.on && AMB && AMB.indoor), ind = dry ? 0 : AMB ? AMB.indoor : 0, key = o.key || 'player', ctx = AU.ctx;
   if (GUNREC[snd] && AU.buf[snd] && AU.lib) return gunshotRec(snd, GUNREC[snd], o, dry, ind, key);
   const bus = AU.gun, rec = snd === 'kar98' || snd === 'luger' || snd === 'webley', pri = o.pos ? 2 : 3;   // these recordings carry some echo of their own
@@ -7772,56 +7686,6 @@ function gunshot(snd, o = {}) {
     ? sfx(snd + '_tail', { pos: o.pos, vol: tv * (o.vol ?? 1), ref: (o.ref || 6) * 2.2, roll: 0.75, occl: false, sos: true, norand: true, lp: ind ? 2000 : 0, bus, pri })
     : sfx(snd + '_tail', { vol: tv, norand: true, lp: ind ? 2200 : 0, rev: ind ? 0.25 : 0, bus, pri });
   if (dry && TAILV[key] && TAILV[key]._g) { try { TAILV[key]._g.gain.setTargetAtTime(0, at + MKDRY.hold, MKDRY.fade); TAILV[key].stop(at + MKDRY.hold + MKDRY.fade * 8); } catch (e) { } }
-}
-// ambience beds are synthesized after loading, a piece at a time, so the menu stays smooth
-function buildAmbientSounds(ctx, done) {
-  const B = AU.buf;
-  const jobs = [
-  () => {
-  B.fireLoop = mkLoop(ctx, 5, (d, sr, n) => {
-    const lo = LP(160, sr), lo2 = LP(700, sr); const cr = new Float32Array(n);
-    let t = 0; while (t < n / sr) { t += -Math.log(Math.random()) / 26; const st = Math.floor(t * sr), a = Math.pow(Math.random(), 2.5), len = Math.floor(rand(0.0004, 0.003) * sr); for (let k = 0; k < len && st + k < n; k++) cr[st + k] += nz() * a * Math.exp(-k / len * 4); }
-    const bp = BP(2800, 0.7, sr);
-    for (let i = 0; i < n; i++) { const tt = i / sr, m = 0.7 + 0.3 * Math.sin(tt * 2.1) * Math.sin(tt * 0.7 + 1); d[i] = lo(nz()) * 5 * m + lo2(nz()) * 0.5 * m + bp(cr[i]) * 2.4 + cr[i] * 0.4; }
-  });
-  },
-  () => {
-  B.gust = mkLoop(ctx, 7, (d, sr, n) => { const b1 = BP(420, 0.6, sr), b2 = BP(900, 0.8, sr), lo = LP(260, sr), lo2 = LP(260, sr); for (let i = 0; i < n; i++) { const x = nz(); d[i] = b1(x) * 1.2 + b2(x) * 0.5 + lo2(lo(x)) * 3; } });
-  },
-  () => {
-  B.rustle = mkLoop(ctx, 6, (d, sr, n) => { const hp = HP(2500, sr), bp = BP(5200, 0.8, sr); const cr = new Float32Array(n); for (let k = 0; k < 900; k++) { const st = Math.floor(Math.random() * n), len = Math.floor(rand(0.001, 0.006) * sr), a = Math.random(); for (let j = 0; j < len && st + j < n; j++) cr[st + j] += nz() * a * Math.sin(PI * j / len); } for (let i = 0; i < n; i++) d[i] = hp(nz()) * 0.25 + bp(cr[i]) * 1.6; });
-  },
-  () => {
-  B.plane = mkLoop(ctx, 3, (d, sr, n) => {
-    const f0 = 71, lo = LP(1400, sr); let ph = 0, ph2 = 0;
-    for (let i = 0; i < n; i++) { const t = i / sr; ph += TAU * f0 / sr; ph2 += TAU * (f0 * 0.5 + 0.7) / sr;
-      let y = 0; for (let h = 1; h <= 9; h++) y += Math.sin(ph * h + h * h) / Math.pow(h, 0.8);
-      const fire = Math.pow(Math.max(0, Math.sin(ph2 * 1.5)), 6);
-      d[i] = y * 0.4 * (0.75 + 0.25 * Math.sin(ph2)) + lo(nz()) * (0.6 + fire * 1.5); }
-  });
-  },
-  () => {
-  B.bell = mkBuf(ctx, 7, (d, sr, n) => { const P = [[0.5, 0.5, 4.5], [1, 1, 3.2], [1.19, 0.55, 2.2], [1.5, 0.35, 1.8], [2.0, 0.45, 1.5], [2.51, 0.2, 1.0], [2.98, 0.18, 0.8], [4.07, 0.08, 0.5]], f = 293; for (let i = 0; i < n; i++) { const t = i / sr; let y = 0; for (const [r, a, dc] of P) y += Math.sin(TAU * f * r * t + r) * a * Math.exp(-t / dc) * (1 + 0.08 * Math.sin(TAU * 1.3 * r * t)); d[i] = y * (t < 0.004 ? t / 0.004 : 1) + (t < 0.006 ? nz() * 0.4 : 0); } });
-  },
-  () => {
-  B.crow = mkBuf(ctx, 1.4, (d, sr, n) => {
-    const caws = [[0, 0.26], [0.42, 0.24], [0.86, 0.3]], f1 = BP(1350, 3, sr), f2 = BP(2500, 4, sr); let ph = 0;
-    for (let i = 0; i < n; i++) { const t = i / sr; let a = 0, f = 0; for (const [c0, len] of caws) { const u = t - c0; if (u > 0 && u < len) { a = Math.sin(PI * u / len) ** 0.5; f = 560 - u / len * 140; } }
-      ph += TAU * (f || 500) / sr; const src = ((ph / TAU) % 1) * 2 - 1 + nz() * 0.3; d[i] = (f1(src) * 2 + f2(src)) * a * (0.8 + 0.2 * Math.sin(t * 380)); }
-  });
-  },
-  () => {
-  B.creak = mkBuf(ctx, 1.1, (d, sr, n) => { const b1 = BP(700, 5, sr), b2 = BP(1600, 6, sr); let next = 0; for (let i = 0; i < n; i++) { const t = i / sr, f = 140 + 260 * Math.sin(PI * t / 1.1) ** 2; let x = 0; if (i >= next) { x = 1; next = i + Math.floor(sr / f * rand(0.85, 1.15)); } const a = Math.sin(PI * t / 1.1); d[i] = (b1(x) * 3 + b2(x) * 1.5) * a; } });
-  },
-  () => {
-  B.rubble = mkBuf(ctx, 1.6, (d, sr, n) => { const bp = BP(2400, 1, sr), lo = LP(300, sr); const ev = Array.from({ length: 22 }, () => [Math.pow(Math.random(), 1.5) * 1.3, rand(0.2, 1)]); for (let i = 0; i < n; i++) { const t = i / sr; let y = lo(nz()) * Math.exp(-t / 0.5) * 0.5; for (const [et, a] of ev) { const u = t - et; if (u > 0 && u < 0.02) y += bp(nz()) * a * Math.exp(-u / 0.005) * 2; } d[i] = y; } });
-  },
-  () => {
-  B.wind = mkBuf(ctx, 8, (d, sr, n) => { const lo = LP(300, sr), loB = LP(300, sr), lo2 = LP(1400, sr), lo2b = LP(900, sr); for (let i = 0; i < n; i++) { const t = i / sr; const m = 0.6 + 0.4 * Math.sin(TAU * t / 8) * Math.sin(TAU * t / 2.7 + 1); d[i] = loB(lo(nz())) * 6 * m + lo2b(lo2(nz())) * 0.6 * m * m; } });
-  }
-  ];
-  const pump = () => { const j = jobs.shift(); if (j) { try { j(); } catch (e) { console.warn(e); } setTimeout(pump, 30); } else done && done(); };
-  pump();
 }
 // play a buffer. o: {pos, vol, rate, rev, echo, far}
 function sfx(name, o = {}) {
@@ -7864,50 +7728,138 @@ function audioListener() {
 }
 function setMuffle(freq, time = 0.1) { if (!AU.ok) return; for (const m of [AU.muffle, AU.gMuf]) { if (!m) continue; m.frequency.cancelScheduledValues(AU.ctx.currentTime); m.frequency.setTargetAtTime(freq, AU.ctx.currentTime, time); } }
 let AMB = null;
-// ---- how loud the surroundings are: wind, leaves, the distant battle, aircraft, the church bell, crows, shutters,
-// rubble, fires, the forest's stream and trees, the store's machines and radio. They sit well under the fight (about
-// -9 dB from the first mix, the distant battle and the aircraft further down and less often). AMBMIX.k is the base
-// level; the pause menu's "صوت البيئة المحيطة" (opts.ambVol, 0-200%) scales it.
-// beds: the steady hiss-like layers (wind, gusts, leaf rustle, fire crackle, the forest's stream and mill wheel, the
-// store's machine hum, fans, light ballasts and hall air). The person found them noisy like static: OFF (false) since
-// 2026-12-23. Only events are left (distant battle, aircraft, bell, crows, shutters, rubble, the store's radio).
-const AMBMIX = { k: 0.35, battle: 0.7, battleGap: [8, 22], plane: 0.6, planeGap: [110, 200], mkt: 1, beds: false };
+// ---- how loud the surroundings are. AMBMIX.k is the base level, well under the fight; the pause menu's "صوت البيئة
+// المحيطة" (opts.ambVol, 0-200%) scales it, 0 turns the surroundings off.
+const AMBMIX = { k: 0.35, mkt: 1 };
 function ambLevel() { const v = typeof GAME !== 'undefined' ? GAME.opts.ambVol : 1; return AMBMIX.k * (v ?? 1) * (typeof MUS !== 'undefined' && MUS.src ? MUSMIX.amb : 1); }
-// a one-shot of the surroundings, at the ambience level (nothing at all when it is turned off)
-function ambSfx(name, o) { const L = ambLevel(); if (L <= 0.001) return null; o.vol = (o.vol ?? 1) * L; return sfx(name, o); }
 function ambApply() {
   if (!AU.ok || !AU.ctx) return; const now = AU.ctx.currentTime, L = ambLevel();
   if (AMB && AMB.bus) AMB.bus.gain.setTargetAtTime(L, now, 0.15);
   if (typeof MKAU !== 'undefined' && MKAU.bus) MKAU.bus.gain.setTargetAtTime(L * AMBMIX.mkt, now, 0.15);
 }
-function loopAt(name, pos, vol, ref = 4) {
-  const ctx = AU.ctx, src = ctx.createBufferSource(); src.buffer = AU.buf[name]; src.loop = true; src.loopStart = 0;
-  const g = ctx.createGain(); g.gain.value = vol; src.connect(g);
-  let out = g;
-  if (pos) { const pn = ctx.createPanner(); pn.panningModel = 'equalpower'; pn.distanceModel = 'inverse'; pn.refDistance = ref; pn.rolloffFactor = 1.2; if (pn.positionX) { pn.positionX.value = pos[0]; pn.positionY.value = pos[1]; pn.positionZ.value = pos[2]; } else pn.setPosition(...pos); g.connect(pn); out = pn; }
-  out.connect(AMB.bus); src.start(0, Math.random() * AU.buf[name].duration);
-  return { src, g };
+// ---- each map's own surroundings, from real recordings only (amb/*.json, credits in amb/CREDITS.txt) ----
+// There is no steady bed: every sound is a single take whose background was taken out, so between two of them there is
+// true silence. war.json (shells landing far off, aircraft engines) is shared; a map's own file is fetched when the map
+// is first shown and let go when another one takes its place.
+//   village: a June morning in Normandy: birds in the hedgerows, the farms' cows, sheep, hens and a dog, the church bell,
+//            loose shutters and settling rubble, the front rolling beyond the fields
+//   hurtgen: November in the Hürtgen: crows and rooks, a lone tit, trunks creaking, wood cracking, a shelled tree coming
+//            down, the mill wheel's axle; shelling is closer and more frequent
+//   market:  the store: the desk radio's dance band, the wall clock, a dripping tap in the washrooms, bottles ringing on the
+//            shelves after a far explosion; birds of the yard outside
+// Birds fall silent when a shot goes off near them and take up their song again a little later.
+const AMBPK = { map: { village: 'village', hurtgen: 'forest', market: 'market' }, got: {}, want: [] };
+const AMB_FAR = { ref: 60, roll: 0.5, occl: false, norand: true };
+const AMB_BIRDS = {   // set, level, the pause between two phrases [s], phrases per perch, height [m]
+  village: { n: 2, rest: [3, 9], r: [15, 34], sets: [['am_song', 0.8, [2.5, 6], [3, 7], 7], ['am_finch', 0.55, [2.5, 6], [2, 5], 5], ['am_warb', 0.6, [2, 5], [3, 6], 5], ['am_dove', 0.6, [2.5, 5], [2, 4], 8]] },
+  hurtgen: { n: 1, rest: [18, 45], r: [14, 32], sets: [['am_tit', 0.4, [3, 8], [2, 4], 9]] },
+  market: { n: 1, rest: [6, 16], r: [14, 28], out: true, sets: [['am_yard', 0.5, [2.5, 6], [2, 5], 6]] }
+};
+// the war beyond the map: a = one shell, b = a barrage, m = a machine gun, r = rifles (shares of 1), gap in seconds
+const AMB_WAR = {
+  village: { gap: [9, 21], a: 0.42, b: 0.2, m: 0.22, plane: [70, 150] },
+  hurtgen: { gap: [7, 17], a: 0.44, b: 0.3, m: 0.16, plane: [130, 240] },
+  market: { gap: [20, 45], a: 0.68, b: 0.32, m: 0, plane: [110, 210] }
+};
+const ambMap = () => MKT.on ? 'market' : FOR.on ? 'hurtgen' : 'village';
+async function ambPack(name) {
+  if (AMBPK.got[name]) return; const P = AMBPK.got[name] = { keys: [], off: false };
+  try {
+    const r = await fetch('amb/' + name + '.json'); if (!r.ok) throw new Error('HTTP ' + r.status); const data = await r.json(), sets = {};
+    for (const n in data) {   // one at a time, so that a phone's frame does not feel the decoding
+      if (P.off) return; const s = atob(data[n]), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
+      try { const b = await new Promise((ok, bad) => { const p = AU.ctx.decodeAudioData(u.buffer, ok, bad); if (p && p.catch) p.catch(bad); }); b._off = n.startsWith('am_plane') ? 0 : leadTrim(b); const k = n.replace(/_\d+$/, ''); (sets[k] || (sets[k] = [])).push(b); } catch (e) { }
+    }
+    if (P.off) return; for (const k in sets) { AU.buf[k] = sets[k]; P.keys.push(k); } P.ready = true;
+  } catch (err) { console.warn('ambience unavailable:', name, err && err.message); if (AMBPK.got[name] === P) delete AMBPK.got[name]; AMBPK.retry = 20; }
+}
+// the packs the shown map needs: load what is missing, let go of the rest
+function ambPacks() {
+  const want = ['war', AMBPK.map[ambMap()]];
+  for (const n in AMBPK.got) if (!want.includes(n)) { const P = AMBPK.got[n]; P.off = true; for (const k of P.keys) delete AU.buf[k]; delete AMBPK.got[n]; }
+  for (const n of want) ambPack(n);
 }
 function startAmbience() {
   const ctx = AU.ctx;
-  AMB = { next: rand(6, 12), gustT: 0, gust: 0.4, gustTgt: 0.5, envT: 0, indoor: 0, plane: null, planeNext: rand(70, 130), bellNext: rand(90, 160), crowNext: rand(20, 40), creakNext: rand(8, 15), rubbleNext: rand(15, 30) };
+  AMB = { map: '', envT: 0, indoor: 0, gust: 0.4, gustT: 0, gustTgt: 0.5, plane: null, planeNext: rand(30, 70), t: {}, birds: [], hush: 0, shotT: -99, clk: 0, tick: 0 };
   AMB.lp = ctx.createBiquadFilter(); AMB.lp.type = 'lowpass'; AMB.lp.frequency.value = 18000; AMB.bus = ctx.createGain(); AMB.bus.gain.value = ambLevel(); AMB.bus.connect(AMB.lp); AMB.lp.connect(AU.master);
-  if (AMBMIX.beds) { AMB.wind = loopAt('wind', null, 0.12); AMB.gustL = loopAt('gust', null, 0.0); AMB.rust = loopAt('rustle', null, 0.0); }
-  AMB.fires = AMBMIX.beds ? W.emitters.filter(e => e.type === 'fire').map(e => loopAt('fireLoop', e.p, 0.55, 2.5)) : [];
 }
-// distant battle events that place real gun recordings far away in the countryside
-function distantBattle() {
-  const a = rand(0, TAU), r = rand(130, 260), p = [Math.cos(a) * r, rand(5, 20), Math.sin(a) * r], k = Math.random();
-  const far = { pos: p, ref: 60, roll: 0.5, rev: 1.0, occl: false, sos: false };
-  if (k < 0.35) ambSfx('artillery', Object.assign({}, far, { vol: rand(0.45, 0.9) * AMBMIX.battle, rate: rand(0.75, 1.0) }));
-  else if (k < 0.6) { const n = randi(5, 14), gun = pick(['mp40', 'thompson', 'bar']), rpm = gun === 'bar' ? 500 : gun === 'mp40' ? 550 : 700; for (let i = 0; i < n; i++) ambSfx(gun + '_far', Object.assign({}, far, { vol: 0.3 * AMBMIX.battle, delay: i * 60 / rpm + rand(0, 0.01) })); }
-  else if (k < 0.85) { const n = randi(1, 3); for (let i = 0; i < n; i++) ambSfx(pick(['kar98_far', 'garand_far']), Object.assign({}, far, { vol: rand(0.3, 0.45) * AMBMIX.battle, delay: i * rand(0.6, 1.6) })); }
-  else ambSfx('explosion', Object.assign({}, far, { vol: 0.35 * AMBMIX.battle, rate: 0.7 }));
+// one sound of the surroundings. Outdoor ones go through AMB.bus (muffled while the listener is indoors), o.inside ones
+// (the store's own) straight to the master. They are the first to go when the voices run out.
+function ambSfx(name, o) {
+  const L = ambLevel(); if (L <= 0.001 || !AU.buf[name]) return null;
+  o.pri = 0; if (o.inside) o.vol = (o.vol ?? 1) * L; else { o.bus = AMB.bus; if (o.rev) o.rev *= L; }   // the bus holds the level itself
+  return sfx(name, o);
 }
+// a shot or a blast: birds within earshot stop singing for a while; now and then the crows of the forest go up
+function ambShot(p, big) {
+  if (!AMB) return; const d = p ? vdist(p, CAM.p) : 0; if (d > (big ? 60 : 14)) return;   // only what is close: a fight across the map does not empty the hedgerows
+  AMB.hush = Math.max(AMB.hush, big ? rand(6, 10) : rand(2.5, 5)); const quiet = AMB.clk - AMB.shotT; AMB.shotT = AMB.clk;
+  if (FOR.on && (big ? Math.random() < 0.5 : quiet > 25)) { const a = rand(0, TAU); ambSfx('am_flock', { pos: [CAM.p[0] + Math.cos(a) * 34, CAM.p[1] + 16, CAM.p[2] + Math.sin(a) * 34], vol: 0.75, ref: 16, rev: 0.4, occl: false, delay: rand(0.5, 0.9) }); }
+}
+// where a bird sits: a tree of the forest, the hedgerows round the village, the yard round the store
+function ambPerch(r0, r1, h) {
+  const c = CAM.p;
+  if (FOR.on) { const near = (FOR.trees || []).filter(t => { const d = Math.hypot(t.x - c[0], t.z - c[2]); return d > r0 && d < r1; }); if (near.length) { const t = pick(near); return [t.x, groundH(t.x, t.z) + h, t.z]; } }
+  const a = rand(0, TAU), r = rand(r0, r1); return [c[0] + Math.cos(a) * r, c[1] + h, c[2] + Math.sin(a) * r];
+}
+function ambBirds(map, dt) {
+  const B = AMB_BIRDS[map]; if (AMB.hush > 0) { AMB.hush -= dt; return; } if (AMB.indoor && B.out) return;
+  while (AMB.birds.length < B.n) AMB.birds.push({ t: rand(0.5, 5), left: 0 });
+  for (const b of AMB.birds) {
+    b.t -= dt; if (b.t > 0) continue;
+    if (b.left <= 0) { const free = B.sets.filter(s => !AMB.birds.some(o => o !== b && o.left > 0 && o.s === s)); b.s = pick(free.length ? free : B.sets); b.left = randi(b.s[3][0], b.s[3][1]); b.p = ambPerch(B.r[0], B.r[1], b.s[4]); b.rate = rand(0.96, 1.04); }
+    const v = ambSfx(b.s[0], { pos: b.p, vol: b.s[1] * rand(0.8, 1), ref: 11, rev: 0.18, occl: false, rate: b.rate, norand: true });
+    b.left--; b.t = (v ? v.buffer.duration : 1) + (b.left > 0 ? rand(b.s[2][0], b.s[2][1]) : rand(B.rest[0], B.rest[1]));
+  }
+}
+// the front, somewhere over the horizon
+function ambWar(map) {
+  const K = AMB_WAR[map], a = rand(0, TAU), r = rand(130, 240), at = [CAM.p[0] + Math.cos(a) * r, rand(5, 20), CAM.p[2] + Math.sin(a) * r], k = Math.random(), far = (o) => Object.assign({ pos: at, rev: 0.5 }, AMB_FAR, o);
+  if (k < K.a) { ambSfx('am_arty', far({ vol: rand(0.8, 1.3) * (AMB.indoor ? 0.6 : 1), rate: rand(0.85, 1.05) })); ambAfter(map, 1); }
+  else if (k < K.a + K.b) {   // a battery's salvo: each shell a different one, scattered along the line
+    let t = 0; const n = randi(4, 8);
+    for (let i = 0; i < n; i++) { ambSfx('am_boom', far({ pos: [at[0] + rand(-50, 50), at[1], at[2] + rand(-50, 50)], vol: rand(0.55, 1.2), rate: rand(0.7, 0.95), delay: t })); t += rand(0.25, 1.1); }
+    if (Math.random() < 0.6) ambSfx('am_arty', far({ vol: 0.9, rate: rand(0.8, 0.95), delay: t })); ambAfter(map, 1.6);
+  } else if (k < K.a + K.b + K.m) {
+    const gun = pick(['mp40', 'bar', 'bar']), rpm = gun === 'bar' ? 500 : 520, m = randi(1, 3); let t = 0;
+    for (let j = 0; j < m; j++) { const n = randi(3, 6); for (let i = 0; i < n; i++) { ambSfx(gun + '_far', far({ vol: 0.24, delay: t + rand(0, 0.008) })); t += 60 / rpm; } t += rand(0.5, 1.4); }
+  } else { const n = randi(1, 4), g = pick(['kar98_far', 'garand_far']); let t = 0; for (let i = 0; i < n; i++) { ambSfx(g, far({ vol: rand(0.26, 0.4), delay: t })); t += rand(0.5, 1.6); } }
+}
+// what a far explosion stirs up close by: bottles on the store's shelves, a splintered tree giving way, the farm's dog
+function ambAfter(map, k) {
+  if (map === 'market' && AMB.indoor) { const n = randi(1, 3); for (let i = 0; i < n; i++) { const a = rand(0, TAU), r = rand(4, 11); ambSfx('am_rattle', { inside: true, pos: [CAM.p[0] + Math.cos(a) * r, CAM.p[1], CAM.p[2] + Math.sin(a) * r], vol: 0.2 * k, ref: 3, rev: 0.2, delay: 0.35 + i * rand(0.15, 0.5) }); } }
+  else if (map === 'hurtgen' && Math.random() < 0.22 * k) { const p = ambPerch(30, 60, 4); ambSfx('am_snap', { pos: p, vol: 0.8, ref: 14, rev: 0.6, occl: false, delay: 1.6 }); ambSfx('am_fall', { pos: p, vol: 0.9, ref: 14, rev: 0.6, occl: false, delay: 2.0 }); }
+  else if (map === 'village' && Math.random() < 0.3 * k) AMB.t.dog = Math.min(AMB.t.dog ?? 9, rand(1.5, 3));
+}
+const ambRing = (r0, r1, y) => { const a = rand(0, TAU), r = rand(r0, r1); return [CAM.p[0] + Math.cos(a) * r, CAM.p[1] + y, CAM.p[2] + Math.sin(a) * r]; };
+// the map's single sounds: name: [the wait before the next one [s], what is heard]
+const AMB_EV = {
+  village: {
+    cow: [[32, 75], () => { const p = ambRing(45, 80, 0), n = Math.random() < 0.35 ? 2 : 1; for (let i = 0; i < n; i++) ambSfx('am_cow', { pos: i ? ambRing(45, 80, 0) : p, vol: 0.75, ref: 16, rev: 0.4, occl: false, delay: i * rand(2.5, 4) }); }],
+    sheep: [[45, 100], () => { const p = ambRing(40, 65, 0), n = randi(1, 2); for (let i = 0; i < n; i++) ambSfx('am_sheep', { pos: p, vol: 0.5, ref: 14, rev: 0.35, occl: false, rate: rand(0.92, 1.08), delay: i * rand(1.6, 2.6) }); }],
+    hen: [[40, 90], () => ambSfx('am_hen', { pos: ambRing(26, 42, 0), vol: 0.4, ref: 10, rev: 0.25, occl: false })],
+    dog: [[50, 110], () => { const p = ambRing(50, 80, 1), n = randi(2, 5), q = rand(0.9, 1.05); let t = 0; for (let i = 0; i < n; i++) { ambSfx('am_dog', { pos: p, vol: 0.6, ref: 16, rev: 0.45, occl: false, rate: q * rand(0.98, 1.02), norand: true, delay: t }); t += rand(0.55, 1.2); } }],
+    bell: [[150, 260], () => { const n = randi(3, 6); for (let i = 0; i < n; i++) ambSfx('am_bell', { pos: [38, 25, -62], vol: 0.9, ref: 26, roll: 0.7, rev: 0.5, occl: false, delay: i * 2.6, norand: true }); }],
+    shut: [[14, 34], () => ambSfx('am_shut', { pos: pick([[-10.9, 4.5, -9.9], [10.9, 4.5, 9.9], [11, 2, -11], [-11, 2, 11]]), vol: 0.4, ref: 3, rev: 0.15, rate: rand(0.8, 1) })],
+    rub: [[20, 45], () => ambSfx('am_rub', { pos: pick([[-7.6, 1, -8.6], [7.6, 1, 8.6], [29.5, 0.5, -12.5], [-29.5, 0.5, 12.5], [-23, 0.5, -18.6], [23, 0.5, 18.6]]), vol: 0.5, ref: 3, rev: 0.12 })]
+  },
+  hurtgen: {
+    crow: [[13, 34], () => { const p = ambPerch(24, 48, 13), own = Math.random() < 0.5, n = own ? randi(2, 4) : randi(1, 3), q = rand(0.88, 1.04); let t = 0; for (let i = 0; i < n; i++) { ambSfx(own ? 'am_crow' : 'am_rook', { pos: p, vol: 0.7 * rand(0.8, 1), ref: 15, rev: 0.5, occl: false, rate: q * rand(0.98, 1.02), norand: true, delay: t }); t += own ? rand(0.62, 0.95) : rand(1.3, 2.4); } }],
+    tree: [[12, 30], () => ambSfx('am_tree', { pos: ambPerch(5, 20, 5), vol: 0.45, ref: 5, rev: 0.4, occl: false, rate: rand(0.8, 1) })],
+    snap: [[28, 70], () => { const p = ambPerch(16, 36, 1), n = randi(1, 2); for (let i = 0; i < n; i++) ambSfx('am_snap', { pos: p, vol: 0.45, ref: 8, rev: 0.45, occl: false, delay: i * rand(0.3, 0.9) }); }],
+    wheel: [[2.6, 5.2], () => { if (FOR.wheelP && vdist(CAM.p, FOR.wheelP) < 30) ambSfx('am_wheel', { pos: FOR.wheelP, vol: 0.32, ref: 3, rev: 0.12, occl: false, rate: rand(0.8, 0.95), norand: true }); }]
+  },
+  market: {
+    drip: [[2.2, 6], () => { const p = [19.2, 1.0, -10.9]; if (vdist(CAM.p, p) < 11) ambSfx('am_drip', { inside: true, pos: p, vol: 0.3, ref: 1.6, rev: 0.5 }); }]
+  }
+};
+const AMB_CLOCK = [-1.0, 4.2, -5.8];   // the clock over the store's back wall
 function updateAmbience(dt) {
   if (!AU.ok || !AMB) return;
   mktHumTick(dt);
-  const ctx = AU.ctx, now = ctx.currentTime;
+  const ctx = AU.ctx, now = ctx.currentTime, map = ambMap(); AMB.clk += dt;
+  if (AMB.map !== map || (AMBPK.retry > 0 && (AMBPK.retry -= dt) <= 0)) { if (AMB.map !== map) { AMB.map = map; AMB.birds = []; AMB.t = {}; AMB.next = rand(4, 9); AMB.hush = 0; } ambPacks(); }
   // --- environment probe: indoor/outdoor reverb and slap-back distances from nearby walls ---
   AMB.envT -= dt;
   if (AMB.envT <= 0) {
@@ -7919,48 +7871,42 @@ function updateAmbience(dt) {
     AU.revO.gain.setTargetAtTime(indoor ? 0.15 : 1, now, 0.15); AU.revI.gain.setTargetAtTime(indoor ? 1 : 0, now, 0.15);
     AMB.lp.frequency.setTargetAtTime(indoor ? 900 : 18000, now, 0.2);
     AMB.indoor = indoor;
-    // nearness to hedgerows / trees for leaf rustle
-    const [bx0, bz0, bx1, bz1] = W.bounds, edge = Math.min(CAM.p[0] - bx0, bx1 - CAM.p[0], CAM.p[2] - bz0, bz1 - CAM.p[2]);
-    AMB.nearLeaves = FOR.on ? 1 : clamp(1 - edge / 12, 0.15, 1);
   }
-  // --- wind gusts ---
+  // --- how hard the wind blows (what sways in it: leaves, branches) ---
   AMB.gustT -= dt; if (AMB.gustT <= 0) { AMB.gustT = rand(2, 7); AMB.gustTgt = Math.pow(Math.random(), 1.6); }
   AMB.gust = damp(AMB.gust, AMB.gustTgt, 0.6, dt);
-  AMB.aT = (AMB.aT || 0) - dt;
-  if (AMB.aT <= 0) {
-    AMB.aT = 0.1; ambApply();
-    if (AMB.wind) {
-      AMB.wind.g.gain.setTargetAtTime(0.1 + AMB.gust * 0.08, now, 0.3);
-      AMB.gustL.g.gain.setTargetAtTime(AMB.gust * 0.16, now, 0.4);
-      AMB.rust.g.gain.setTargetAtTime((0.02 + AMB.gust * 0.16) * AMB.nearLeaves, now, 0.3);
-    }
+  AMB.aT = (AMB.aT || 0) - dt; if (AMB.aT <= 0) { AMB.aT = 0.1; ambApply(); }
+  // --- the front ---
+  AMB.next -= dt; if (AMB.next <= 0) { const g = AMB_WAR[map].gap; AMB.next = rand(g[0], g[1]); ambWar(map); }
+  // --- the map's own voices ---
+  ambBirds(map, dt);
+  for (const k in AMB_EV[map]) { const [g, f] = AMB_EV[map][k]; if (AMB.t[k] == null) AMB.t[k] = rand(g[0] * 0.3, g[1] * 0.6); AMB.t[k] -= dt; if (AMB.t[k] <= 0) { AMB.t[k] = rand(g[0], g[1]); f(); } }
+  if (map === 'market' && AU.buf.am_tick) {   // the wall clock: a beat a second on the audio clock, tick and tock
+    if (!(AMB.tick > now - 0.5 && AMB.tick < now + 2)) AMB.tick = now + 0.2;
+    if (AMB.tick - now < 0.12) { AMB.beat = ((AMB.beat || 0) + 1) % 2; if (vdist(CAM.p, AMB_CLOCK) < 13) ambSfx('am_tick', { inside: true, buf: AU.buf.am_tick[AMB.beat], pos: AMB_CLOCK, vol: 0.28, ref: 3, rev: 0.12, occl: false, norand: true, delay: Math.max(0, AMB.tick - now) }); AMB.tick += 1; }
   }
-  // --- distant battle ---
-  AMB.next -= dt; if (AMB.next <= 0) { AMB.next = rand(AMBMIX.battleGap[0], AMBMIX.battleGap[1]); distantBattle(); }
-  // --- aircraft flyover with doppler ---
+  // --- aircraft with doppler: a lone fighter low over the trees, or bombers droning past high up (engines a little apart) ---
   AMB.planeNext -= dt;
   if (AMB.planeNext <= 0 && !AMB.plane) {
-    AMB.planeNext = rand(AMBMIX.planeGap[0], AMBMIX.planeGap[1]);
-    const a = rand(0, TAU), z0 = rand(-150, 150), src = ctx.createBufferSource(); src.buffer = AU.buf.plane; src.loop = true;
-    const g = ctx.createGain(); g.gain.value = 0; const pn = ctx.createPanner(); pn.panningModel = 'equalpower'; pn.distanceModel = 'inverse'; pn.refDistance = 120; pn.rolloffFactor = 1;
-    src.connect(g); g.connect(pn); pn.connect(AMB.bus); const rs = ctx.createGain(); rs.gain.value = 0.25 * ambLevel(); g.connect(rs); rs.connect(AU.rev); src.start();
-    const dir = [Math.cos(a), 0, Math.sin(a)], side = [-dir[2], 0, dir[0]];
-    AMB.plane = { src, g, pn, t: 0, dur: 30, start: vadd(vscale(dir, -1600), vadd(vscale(side, z0), [0, 320, 0])), vel: vscale(dir, 110), last: null };
+    AMB.planeNext = rand(AMB_WAR[map].plane[0], AMB_WAR[map].plane[1]);
+    if (AU.buf.am_plane && ambLevel() > 0.001) {
+      const low = Math.random() < 0.4, a = rand(0, TAU), z0 = rand(-150, 150), v = low ? 140 : 95, dur = low ? 20 : 34, buf = AU.buf.am_plane[0];
+      const g = ctx.createGain(); g.gain.value = 0; const pn = ctx.createPanner(); pn.panningModel = 'equalpower'; pn.distanceModel = 'inverse'; pn.refDistance = low ? 90 : 160; pn.rolloffFactor = 1;
+      const srcs = (low ? [1.12] : [0.74, 0.772]).map(r => { const s = ctx.createBufferSource(); s.buffer = buf; s.loop = true; s.loopStart = 0.2; s.loopEnd = 0.2 + AMB_PLANE; s.playbackRate.value = r; s.connect(g); s.start(0, 0.2 + Math.random() * 4); return { s, r }; });
+      g.connect(pn); pn.connect(AMB.bus);
+      const dir = [Math.cos(a), 0, Math.sin(a)], side = [-dir[2], 0, dir[0]];
+      AMB.plane = { srcs, g, pn, t: 0, dur, vol: low ? 1.1 : 0.85, start: vadd(vscale(dir, -v * dur / 2), vadd(vscale(side, z0), [0, low ? 170 : 360, 0])), vel: vscale(dir, v) };
+    }
   }
   if (AMB.plane) {
     const P = AMB.plane; P.t += dt; const p = vadd(P.start, vscale(P.vel, P.t));
     if (P.pn.positionX) { P.pn.positionX.value = p[0]; P.pn.positionY.value = p[1]; P.pn.positionZ.value = p[2]; } else P.pn.setPosition(...p);
     const toL = vnorm(vsub(CAM.p, p)), vr = vdot(P.vel, toL);
-    if (AMB.aT === 0.1) { P.src.playbackRate.setTargetAtTime(clamp(343 / (343 - vr), 0.6, 1.6), now, 0.1); P.g.gain.setTargetAtTime(0.9 * AMBMIX.plane * Math.min(1, P.t / 4, (P.dur - P.t) / 4), now, 0.2); }
-    if (P.t > P.dur) { try { P.src.stop(); } catch (e) { } AMB.plane = null; }
+    if (AMB.aT === 0.1) { for (const e of P.srcs) e.s.playbackRate.setTargetAtTime(e.r * clamp(343 / (343 - vr), 0.6, 1.7), now, 0.1); P.g.gain.setTargetAtTime(P.vol * Math.min(1, P.t / 7, Math.max(0, P.dur - P.t) / 8) ** 2, now, 0.2); }
+    if (P.t > P.dur) { for (const e of P.srcs) try { e.s.stop(); } catch (e2) { } AMB.plane = null; }
   }
-  // --- village sounds: church bell, crows, creaking shutter, settling rubble ---
-  if (FOR.on) { AMB.bellNext = Math.max(AMB.bellNext, 30); AMB.creakNext = Math.max(AMB.creakNext, 5); AMB.rubbleNext = Math.max(AMB.rubbleNext, 30); }
-  AMB.bellNext -= dt; if (AMB.bellNext <= 0) { AMB.bellNext = rand(150, 260); for (let i = 0; i < randi(3, 6); i++) ambSfx('bell', { pos: [38, 25, -62], vol: 0.55, ref: 30, roll: 0.6, rev: 0.9, occl: false, delay: i * 2.4, norand: true }); }
-  AMB.crowNext -= dt; if (AMB.crowNext <= 0) { AMB.crowNext = rand(25, 55); const a = rand(0, TAU); ambSfx('crow', { pos: [Math.cos(a) * rand(40, 70), 9, Math.sin(a) * rand(30, 50)], vol: 0.25, ref: 12, rev: 0.6, occl: false, rate: rand(0.9, 1.1) }); }
-  AMB.creakNext -= dt; if (AMB.creakNext <= 0) { AMB.creakNext = rand(6, 16) / (0.5 + AMB.gust); const sp = pick([[-10.9, 4.5, -9.9], [10.9, 4.5, 9.9], [11, 2, -11], [-11, 2, 11]]); ambSfx('creak', { pos: sp, vol: 0.35 + AMB.gust * 0.3, ref: 3, rate: rand(0.85, 1.15) }); }
-  AMB.rubbleNext -= dt; if (AMB.rubbleNext <= 0) { AMB.rubbleNext = rand(18, 40); const rp = pick([[-7.6, 1, -8.6], [7.6, 1, 8.6], [29.5, 0.5, -12.5], [-29.5, 0.5, 12.5], [-23, 0.5, -18.6], [23, 0.5, 18.6]]); ambSfx('rubble', { pos: rp, vol: 0.3, ref: 3 }); }
 }
+const AMB_PLANE = 4.9570068;   // one turn of the engine's loop [s] (the file holds it and 0.4 s more)
 const sfxCasing = (p, big) => sfx('casing', { pos: p, vol: big ? 0.25 : 0.18, rate: big ? 0.85 : 1.1, ref: 1.5, occl: false });
 
 // ---- 10_weapons.js ----
@@ -16340,7 +16286,7 @@ function updateGrenades(dt) {
   }
 }
 function explode(p, owner) {
-  explosionFX(p);
+  explosionFX(p); ambShot(p, true);
   sfx('explosion', { pos: p, vol: 1.0, ref: 9, roll: 0.7, rev: 0.9, echo: 0.8, occl: false, sos: true, bus: AU.gun });
   NOISES.push({ p: p.slice(), r: 60, t: 0, ent: owner, shot: true });
   const c = vadd(p, [0, 0.35, 0]);
@@ -18514,7 +18460,7 @@ function simulate(sec, renderEvery = 0) {
   return (performance.now() - t0) / frames;
 }
 boot();
-window.__AU = AU; window.__AUX = { mkBuf, mkLoop, gunSynth, GUNSND, hitSynth }; window.__G = { MUS, MUSMIX, musTick, SWSND, switchSnd, FIRESYNC, GUNREC, gunshotRec, netTick, lobbyRoom, NET, openNet, netRooms, rayCharacters, PLY_: () => PLY, netHostStart, netWaitTick, netFrozen, avDefault, avMake, mktTick, MKDRY, gunshot, TAILV: () => TAILV, REFL, mktReflPass, moveChar, GLIDE, mktGeometry, mktRng, ML, L, MK, MKGD, ROOMAC, MKAU, mktDoorSnd, mktHumTick, mkgCatalog, mktDrawGoods, mktLightAt, glc: () => gl, AMB: () => AMB, walkable, floorAt, aabbHit, buildNav, MKT, MKTL, DOORK, mktDoorToggle, mktReset, mktNetOut, mktNetIn, mktBreak, mktGlassRay, buildMarket, wantMap, hitMarker, AMBMIX, ambLevel, ambApply, killStreak, killSound, killOnce, KILLSND, surfaceAt, footstep, STEP_CREDITS, VOICES, BWS, audioInit, gunshot, updateAmbience, AMBf: () => AMB, ECHO, GUNMIX, HX, HXP, HXW, HXE, HGRIP: () => HGRIP, hgSave, hxInspect, hxeOpen, hxeClose, hxTick, hxDyn, hxContacts, HELM, helmKnock, helmPrep,  gunIcon, hudUpdate, dynResTick, R, DYNR, raycast, LIGHTS, spawnBolt, QB, handPenDetail, handSelfPen, hcDist, hcSDF, handUpdate, m4unit, KPOSE, HANDS, handsInit, handFK, handSolve, handSolve1, handPenetration, karHandCols, renderScene, stepRender: (dt) => { simulate(dt); DYN.length = 0; renderScene(true, 0); }, renderAt: (p, yaw, pitch) => { DYN.length = 0; CAM.p = p; CAM.yaw = yaw; CAM.pitch = pitch; CAM.roll = 0; renderScene(false, 0, true); }, ANIM, VMS, CHR, KARM, KAR, THM, MP4G, UGS, ugsVMState, ugsReloadPlan, ugsKnobHand, karQ, kFrameAt, karDraw, karBoltM, karReloadPlan, karReloadEvents, karVMState, startReload, chNew, chPose, chJoints, chClipAt, chFingers, chArmTo, chPalette, clipAt, animJoints, hitMarker, playerShoot, VMR, handMesh, HAND_POSES, HANDMESH, m4trs, m4mul, m4xf, VM_SKIN, HITSEQ, LAY, throwGrenade, NET, netJoin, netConnect, netLeave, openNet, buildSoldierMeshes, vmProject, camProject, MODELS, FX_FLASH, addWorldFlash, curAds, equipLoadout, openArmory, OPTICS, PLY_OPT: () => PLY.optics, gripHand, GRIP_THUMB, buildHandMesh, UNIF, botGrenade, endMatch, showEnd, simulate, updateBot, botSpawn, makeBot, fireBullet, die, GAME, ENTS, PLY, CAM, W, NAV, RANGE, rangeHud, chTexLoad, useMap, MAPS, FOR, FL, TERR, groundH, moveChar, IN, FX, VM, startMatch, pickSpawn, ffaSpots, FFASP, beginPlay, damageEntity, poseSoldier, R, WEAPONS, CORPSES, GRENS, explode, ARROWS, LB_BODY, LBM, LBC, LBS, LBVM, LBH, LBT, lbK, lbTipAt, lbDZ, TK, tkLine, tkLen, tkLeave, lbLHand, lbRHook, handFrame, HAND_POSES, lbSlowmo, lbPop, lbWarp, IN, VM };
+window.__AU = AU; window.__AUX = { mkBuf, mkLoop, gunSynth, GUNSND, hitSynth }; window.__G = { MUS, MUSMIX, musTick, SWSND, switchSnd, FIRESYNC, GUNREC, gunshotRec, netTick, lobbyRoom, NET, openNet, netRooms, rayCharacters, PLY_: () => PLY, netHostStart, netWaitTick, netFrozen, avDefault, avMake, mktTick, MKDRY, gunshot, TAILV: () => TAILV, REFL, mktReflPass, moveChar, GLIDE, mktGeometry, mktRng, ML, L, MK, MKGD, ROOMAC, MKAU, mktDoorSnd, mktHumTick, mkgCatalog, mktDrawGoods, mktLightAt, glc: () => gl, AMB: () => AMB, walkable, floorAt, aabbHit, buildNav, MKT, MKTL, DOORK, mktDoorToggle, mktReset, mktNetOut, mktNetIn, mktBreak, mktGlassRay, buildMarket, wantMap, hitMarker, AMBMIX, ambLevel, ambApply, killStreak, killSound, killOnce, KILLSND, surfaceAt, footstep, STEP_CREDITS, VOICES, BWS, audioInit, gunshot, updateAmbience, AMBf: () => AMB, AMBPK, AMB_EV, ambWar, ambShot, ambSfx, ECHO, GUNMIX, HX, HXP, HXW, HXE, HGRIP: () => HGRIP, hgSave, hxInspect, hxeOpen, hxeClose, hxTick, hxDyn, hxContacts, HELM, helmKnock, helmPrep,  gunIcon, hudUpdate, dynResTick, R, DYNR, raycast, LIGHTS, spawnBolt, QB, handPenDetail, handSelfPen, hcDist, hcSDF, handUpdate, m4unit, KPOSE, HANDS, handsInit, handFK, handSolve, handSolve1, handPenetration, karHandCols, renderScene, stepRender: (dt) => { simulate(dt); DYN.length = 0; renderScene(true, 0); }, renderAt: (p, yaw, pitch) => { DYN.length = 0; CAM.p = p; CAM.yaw = yaw; CAM.pitch = pitch; CAM.roll = 0; renderScene(false, 0, true); }, ANIM, VMS, CHR, KARM, KAR, THM, MP4G, UGS, ugsVMState, ugsReloadPlan, ugsKnobHand, karQ, kFrameAt, karDraw, karBoltM, karReloadPlan, karReloadEvents, karVMState, startReload, chNew, chPose, chJoints, chClipAt, chFingers, chArmTo, chPalette, clipAt, animJoints, hitMarker, playerShoot, VMR, handMesh, HAND_POSES, HANDMESH, m4trs, m4mul, m4xf, VM_SKIN, HITSEQ, LAY, throwGrenade, NET, netJoin, netConnect, netLeave, openNet, buildSoldierMeshes, vmProject, camProject, MODELS, FX_FLASH, addWorldFlash, curAds, equipLoadout, openArmory, OPTICS, PLY_OPT: () => PLY.optics, gripHand, GRIP_THUMB, buildHandMesh, UNIF, botGrenade, endMatch, showEnd, simulate, updateBot, botSpawn, makeBot, fireBullet, die, GAME, ENTS, PLY, CAM, W, NAV, RANGE, rangeHud, chTexLoad, useMap, MAPS, FOR, FL, TERR, groundH, moveChar, IN, FX, VM, startMatch, pickSpawn, ffaSpots, FFASP, beginPlay, damageEntity, poseSoldier, R, WEAPONS, CORPSES, GRENS, explode, ARROWS, LB_BODY, LBM, LBC, LBS, LBVM, LBH, LBT, lbK, lbTipAt, lbDZ, TK, tkLine, tkLen, tkLeave, lbLHand, lbRHook, handFrame, HAND_POSES, lbSlowmo, lbPop, lbWarp, IN, VM };
 
 })();</script>
 <script>
