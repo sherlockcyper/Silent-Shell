@@ -3685,8 +3685,14 @@ function forestSound(on) {
     FOR.snd = { strm: mk(FOR.wheelP, 0.42, 3, 1), wheel: mk(FOR.wheelP, 0.55, 2.2, 0.8), t: 0, creak: 6 };
   } else if (!on && FOR.snd) { for (const k of ['strm', 'wheel']) try { FOR.snd[k].src.stop(); } catch (e) { } FOR.snd = null; }
 }
+// with the beds off the stream is silent, but the trees still creak now and then
+function forestCreakTick(dt) {
+  FOR.creakT = (FOR.creakT ?? 6) - dt; if (FOR.creakT > 0) return; FOR.creakT = rand(7, 18);
+  const near = (FOR.trees || []).filter(t => t.kind !== 'live' || Math.random() < 0.3).filter(t => Math.hypot(t.x - CAM.p[0], t.z - CAM.p[2]) < 22);
+  if (near.length) { const t = pick(near); ambSfx('creak', { pos: [t.x, groundH(t.x, t.z) + 6, t.z], vol: 0.14, rate: rand(0.6, 0.85), ref: 5, rev: 0.6, occl: false }); }
+}
 function forestSoundTick(dt) {
-  if (!FOR.snd) { if (AMB) forestSound(true); return; }
+  if (!FOR.snd) { if (AMB && AMBMIX.beds) forestSound(true); else if (!AMBMIX.beds) forestCreakTick(dt); return; }
   const S = FOR.snd; S.t -= dt; S.creak -= dt;
   if (S.t <= 0) { S.t = 0.25; const q = nearSeg(TERR.strm, CAM.p[0], CAM.p[2]), i = Math.min(TERR.strm.length - 1, Math.round(q.i)), p = TERR.strm[i].p, y = streamWaterY(p[0], p[1]); if (S.strm.pn.positionX) { S.strm.pn.positionX.value = p[0]; S.strm.pn.positionY.value = y; S.strm.pn.positionZ.value = p[1]; } }
   if (S.creak <= 0) { S.creak = rand(7, 18); const near = (FOR.trees || []).filter(t => t.kind !== 'live' || Math.random() < 0.3).filter(t => Math.hypot(t.x - CAM.p[0], t.z - CAM.p[2]) < 22); if (near.length) { const t = pick(near); ambSfx('creak', { pos: [t.x, groundH(t.x, t.z) + 6, t.z], vol: 0.14, rate: rand(0.6, 0.85), ref: 5, rev: 0.6, occl: false }); } }
@@ -3715,7 +3721,7 @@ async function useMap(name, prog) {
   FOR.lodD = GAME.opts.quality === 'low' ? 12 : GAME.opts.quality === 'high' ? 32 : 22;
   // the things that hang on the map: the HUD's little map, the fires' sounds, the corpses and marks of the last fight
   MMBASE = null; FX.decals.length = 0; CORPSES.length = 0; HELM.list.length = 0; FX.parts.length = 0;
-  if (AMB && AU.ctx) { for (const f of AMB.fires || []) { try { f.src.stop(); } catch (e) { } } AMB.fires = W.emitters.filter(e => e.type === 'fire').map(e => loopAt('fireLoop', e.p, 0.55, 2.5)); }
+  if (AMB && AU.ctx) { for (const f of AMB.fires || []) { try { f.src.stop(); } catch (e) { } } AMB.fires = AMBMIX.beds ? W.emitters.filter(e => e.type === 'fire').map(e => loopAt('fireLoop', e.p, 0.55, 2.5)) : []; }
   mapMenuText();
 }
 // the map a match is played on: the forest for fights against the AI if chosen; the range and online rooms keep the village
@@ -5783,7 +5789,7 @@ function mktHumSounds() {
       // brushes: swung eighths
       const sw = (tb < beat * 0.66 ? tb : tb - beat * 0.66); y += n1() * 0.12 * Math.exp(-sw * 30) * (b % 2 ? 1.3 : 0.8);
       let x = lp(hp(y)); x = Math.tanh(x * 1.6) * 0.8;
-      x = x * (0.92 + 0.08 * Math.sin(TAU * 0.21 * t)) + crk(n1()) * 0.05 + (Math.random() < 0.0004 ? n1() * 0.6 : 0) + lp2(n1()) * 0.03;
+      x = x * (0.92 + 0.08 * Math.sin(TAU * 0.21 * t));   // clean: no station hiss or crackle
       d[i] = x;
     }
   });
@@ -5799,7 +5805,7 @@ function mktHumTick(dt) {
   const ctx = AU.ctx, now = ctx.currentTime;
   if (!MKAU.bus) { MKAU.bus = ctx.createGain(); MKAU.bus.gain.value = ambLevel() * AMBMIX.mkt; MKAU.bus.connect(AU.master); }
   const c = CAM.p, N = IS_TOUCH ? MKAU.nPhone : MKAU.n, room = mktRoomAt(MKT.rooms, c), inStore = room && room.id === 'sales';
-  const near = MKT.hum.filter(h => HUMK[h.k]).map(h => ({ h, d: vdist(h.p, c) })).filter(e => e.d < MKAU.R).sort((a, b) => a.d - b.d).slice(0, N);
+  const near = MKT.hum.filter(h => HUMK[h.k] && (AMBMIX.beds || h.k === 'radio')).map(h => ({ h, d: vdist(h.p, c) })).filter(e => e.d < MKAU.R).sort((a, b) => a.d - b.d).slice(0, N);
   // keep the ones still near, fade out the rest, start the new ones
   for (const L of MKAU.live) { if (!L.dead && !near.some(e => e.h === L.h)) { L.g.gain.setTargetAtTime(0, now, 0.3); L.dead = now + 1.5; } }   // once: a far machine stops after its fade
   MKAU.live = MKAU.live.filter(L => { if (L.dead && now > L.dead) { try { L.src.stop(); } catch (e) { } return false; } return true; });
@@ -5817,7 +5823,7 @@ function mktHumTick(dt) {
     L.g.gain.setTargetAtTime(v, now, 0.4); L.lp.frequency.setTargetAtTime(occl ? 1500 : 12000, now, 0.3);
   }
   // the hall's own tone while inside the store
-  if (!MKAU.tone && AU.buf.mktTone) { const src = ctx.createBufferSource(); src.buffer = AU.buf.mktTone; src.loop = true; const g = ctx.createGain(); g.gain.value = 0; src.connect(g); g.connect(MKAU.bus); src.start(); MKAU.tone = { src, g }; }
+  if (!MKAU.tone && AU.buf.mktTone && AMBMIX.beds) { const src = ctx.createBufferSource(); src.buffer = AU.buf.mktTone; src.loop = true; const g = ctx.createGain(); g.gain.value = 0; src.connect(g); g.connect(MKAU.bus); src.start(); MKAU.tone = { src, g }; }
   if (MKAU.tone) MKAU.tone.g.gain.setTargetAtTime(inStore ? 0.035 : room ? 0.018 : 0, now, 0.6);
 }
 function mktHumStop() {
@@ -7771,7 +7777,10 @@ let AMB = null;
 // rubble, fires, the forest's stream and trees, the store's machines and radio. They sit well under the fight (about
 // -9 dB from the first mix, the distant battle and the aircraft further down and less often). AMBMIX.k is the base
 // level; the pause menu's "صوت البيئة المحيطة" (opts.ambVol, 0-200%) scales it.
-const AMBMIX = { k: 0.35, battle: 0.7, battleGap: [8, 22], plane: 0.6, planeGap: [110, 200], mkt: 1 };
+// beds: the steady hiss-like layers (wind, gusts, leaf rustle, fire crackle, the forest's stream and mill wheel, the
+// store's machine hum, fans, light ballasts and hall air). The person found them noisy like static: OFF (false) since
+// 2026-12-23. Only events are left (distant battle, aircraft, bell, crows, shutters, rubble, the store's radio).
+const AMBMIX = { k: 0.35, battle: 0.7, battleGap: [8, 22], plane: 0.6, planeGap: [110, 200], mkt: 1, beds: false };
 function ambLevel() { const v = typeof GAME !== 'undefined' ? GAME.opts.ambVol : 1; return AMBMIX.k * (v ?? 1); }
 // a one-shot of the surroundings, at the ambience level (nothing at all when it is turned off)
 function ambSfx(name, o) { const L = ambLevel(); if (L <= 0.001) return null; o.vol = (o.vol ?? 1) * L; return sfx(name, o); }
@@ -7792,8 +7801,8 @@ function startAmbience() {
   const ctx = AU.ctx;
   AMB = { next: rand(6, 12), gustT: 0, gust: 0.4, gustTgt: 0.5, envT: 0, indoor: 0, plane: null, planeNext: rand(70, 130), bellNext: rand(90, 160), crowNext: rand(20, 40), creakNext: rand(8, 15), rubbleNext: rand(15, 30) };
   AMB.lp = ctx.createBiquadFilter(); AMB.lp.type = 'lowpass'; AMB.lp.frequency.value = 18000; AMB.bus = ctx.createGain(); AMB.bus.gain.value = ambLevel(); AMB.bus.connect(AMB.lp); AMB.lp.connect(AU.master);
-  AMB.wind = loopAt('wind', null, 0.12); AMB.gustL = loopAt('gust', null, 0.0); AMB.rust = loopAt('rustle', null, 0.0);
-  AMB.fires = W.emitters.filter(e => e.type === 'fire').map(e => loopAt('fireLoop', e.p, 0.55, 2.5));
+  if (AMBMIX.beds) { AMB.wind = loopAt('wind', null, 0.12); AMB.gustL = loopAt('gust', null, 0.0); AMB.rust = loopAt('rustle', null, 0.0); }
+  AMB.fires = AMBMIX.beds ? W.emitters.filter(e => e.type === 'fire').map(e => loopAt('fireLoop', e.p, 0.55, 2.5)) : [];
 }
 // distant battle events that place real gun recordings far away in the countryside
 function distantBattle() {
@@ -7829,9 +7838,11 @@ function updateAmbience(dt) {
   AMB.aT = (AMB.aT || 0) - dt;
   if (AMB.aT <= 0) {
     AMB.aT = 0.1; ambApply();
-    AMB.wind.g.gain.setTargetAtTime(0.1 + AMB.gust * 0.08, now, 0.3);
-    AMB.gustL.g.gain.setTargetAtTime(AMB.gust * 0.16, now, 0.4);
-    AMB.rust.g.gain.setTargetAtTime((0.02 + AMB.gust * 0.16) * AMB.nearLeaves, now, 0.3);
+    if (AMB.wind) {
+      AMB.wind.g.gain.setTargetAtTime(0.1 + AMB.gust * 0.08, now, 0.3);
+      AMB.gustL.g.gain.setTargetAtTime(AMB.gust * 0.16, now, 0.4);
+      AMB.rust.g.gain.setTargetAtTime((0.02 + AMB.gust * 0.16) * AMB.nearLeaves, now, 0.3);
+    }
   }
   // --- distant battle ---
   AMB.next -= dt; if (AMB.next <= 0) { AMB.next = rand(AMBMIX.battleGap[0], AMBMIX.battleGap[1]); distantBattle(); }
