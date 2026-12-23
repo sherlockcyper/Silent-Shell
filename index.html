@@ -16163,7 +16163,9 @@ function botShoot(e, tgt, now) {
 const GAME = { state: 'loading', mode: 'pvp', now: 0, opts: { enemies: 1, diff: 'regular', limit: 20, time: 600, primary: 'thompson', sens: 1, adsSens: 1, aimAssist: 'light', tracers: 'bf', smoke: 'on', quality: 'med', chq: 'hd', map: 'village', vol: 0.9, gunVol: 1, ambVol: 1, musVol: 1, hpP: 200, hpE: 150, optics: {} }, scoreA: 0, scoreB: 0, tLeft: 600, deathT: 0, killer: null, over: false };
 const CORPSES = [], GRENS = [];
 function pickSpawn(team, self) {
-  if (GAME.mode === 'ffa' || GAME.mode === 'online') return pickSpawnFFA(team, self);
+  // against the AI in two sides: the opening is at the sides' own ends, and everyone who falls after that, the player
+  // and the enemy alike, comes back on the far side like in the free-for-all
+  if (GAME.mode === 'ffa' || GAME.mode === 'online' || (GAME.mode === 'pvp' && self && self.deaths > 0)) return pickSpawnFar(team, self);
   const list = (GAME.mode === 'pvp' && W.spawns[team]) ? W.spawns[team] : W.spawns.A.concat(W.spawns.B), foes = ENTS.filter(o => o.alive && o.team !== team);
   let best = list[0], bs = -1e9;
   for (const s of list) {
@@ -16174,12 +16176,12 @@ function pickSpawn(team, self) {
   }
   return best;
 }
-// ---- free-for-all spawns (vs AI and online) ----
-// Anyone who falls comes back anywhere on the map: a random open spot on the far side from every living rival and out
-// of their sight, so a kill sends the enemy away across the map and they have to come and find you again.
+// ---- far-side respawns (vs AI and online) ----
+// Anyone who falls comes back anywhere on the map: a random open spot on the far side from every living rival and from
+// where he fell, and out of their sight, so a kill sends the enemy away across the map and they have to come and find you again.
 // Candidates are the walkable ground-level nav cells with room around them (no crate or wall tops, no map edge, and in
 // the forest not up the edge bank, in the stream or in a flooded crater), gathered once per map.
-const FFASP = { ok: null, list: [], band: 0.62, minLast: 10, tries: 48 };
+const FFASP = { ok: null, list: [], band: 0.62, minLast: 10, tries: 48, by: 0.65 };   // by: how much nearer the killer and the place of death count than the other rivals do
 function ffaSpots() {
   if (FFASP.ok === NAV.ok) return FFASP.list;
   const forest = MAPS.cur === 'hurtgen', [bx0, bz0, bx1, bz1] = W.bounds, out = [];
@@ -16208,21 +16210,22 @@ function spawnYaw(p) {
   }
   return angWrap(by);
 }
-function pickSpawnFFA(team, self) {
+function pickSpawnFar(team, self) {
   const list = ffaSpots(), real = o => o !== self && o.team !== team && !o.isDummy;
   let foes = ENTS.filter(o => o.alive && real(o));
   if (!foes.length) foes = ENTS.filter(o => real(o) && (o.body.p[0] || o.body.p[2]));   // nobody up yet: keep away from where they fell
-  const live = GRENS.map(g => g.p), last = self && self.lastSpawn;
+  const live = GRENS.map(g => g.p), last = self && self.lastSpawn, fell = self && self.deaths > 0 && !netTdm() ? self.body.p : null;   // (online team matches stay as they were, at the person's request)
   const D = new Float32Array(list.length); let mx = 0;
   for (let i = 0; i < list.length; i++) {
     const q = list[i].p; let md = 1e9;
-    for (const f of foes) md = Math.min(md, vdist2(q, f.body.p));
+    for (const f of foes) md = Math.min(md, vdist2(q, f.body.p) * (fell && f === self.killedBy ? FFASP.by : 1));
+    if (fell) md = Math.min(md, vdist2(q, fell) * FFASP.by);
     for (const g of live) if (vdist2(q, g) < 9) md = -1;      // not beside a live grenade
     if (last && vdist2(q, last) < FFASP.minLast) md = Math.min(md, 0);   // not the same spot twice running
     D[i] = md; if (md > mx) mx = md;
   }
   // the far band (at least ~60% as far from the nearest rival as the farthest spot is), tried in random order
-  const cut = foes.length ? mx * FFASP.band : -0.5, band = [];
+  const cut = foes.length || fell ? mx * FFASP.band : -0.5, band = [];
   for (let i = 0; i < list.length; i++) if (D[i] >= cut) band.push(i);
   let best = -1, bi = -1;
   for (let t = 0; t < FFASP.tries && band.length; t++) {
@@ -16285,7 +16288,7 @@ function damageEntity(e, dmg, info) {
   if (e.hp <= 0) die(e, info);
 }
 function die(e, info) {
-  const now = GAME.now; e.alive = false; e.hp = 0; e.deaths++;
+  const now = GAME.now; e.alive = false; e.hp = 0; e.deaths++; e.killedBy = info.from || null;
   const k = info.from;
   if (k && k !== e) { k.kills++; if (k.team === 'A') GAME.scoreA++; else GAME.scoreB++; }
   else if (e.team === 'A') GAME.scoreA = Math.max(0, GAME.scoreA - 1); else GAME.scoreB = Math.max(0, GAME.scoreB - 1);
