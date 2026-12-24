@@ -9101,7 +9101,7 @@ function karModel() {
     muzzle: A.Muzzle, eject: [0.024, 0.046, -0.058], sightY: A.ADS_Iron[1], adsZ: -A.ADS_Iron[2],
     adsScope: { sightY: A.ADS_Scope[1], eyeZ: A.ADS_Scope[2] },
     // hip carry fitted to CoD Vanguard: muzzle just off the centre of the view, the action low and right, canted a little
-    hip: [0.0657, -0.0831, -0.3292], vmRot: [0.011, 0.004, 0.179],
+    hip: [0.0637, -0.0782, -0.281], vmRot: [0.0092, -0.0083, 0.16], work: { hip: [0.0657, -0.0831, -0.3292], vmRot: [0.011, 0.004, 0.179] },
     rail: [0, 0.0496, -0.137], knob: KAR.knob,
   };
   MODELS.kar98.hands = {
@@ -9414,7 +9414,7 @@ function karVMState(ws, now, hs) {
     // open hand off to the right of the action on the way in and out, then just outside the knob
     out: kFrameAt(vadd(C0, [0.17, -0.03, 0.08]), KQh, UP, IN, hs),
     near: kFrameAt(vadd(m4xf(karBoltM(rot, back), C0), [0.03, 0.025, 0.02]), KQh, UP, IN, hs),
-    lift: kFrameAt(vadd(m4xf(karBoltM(PI / 2, back), C0), [0.075, 0.025, 0.04]), KQp, [0.1, 0.95, -0.3], [-0.78, -0.15, 0.6], hs),
+    lift: kFrameAt(vadd(m4xf(karBoltM(PI / 2, back), C0), fpOn() ? [0.036, 0.014, 0.030] : [0.075, 0.025, 0.04]), KQp, [0.1, 0.95, -0.3], [-0.78, -0.15, 0.6], hs),
     // let go: the open hand lifted off up and out from the knob, palm still turned in
     rel: kFrameAt(vadd(C0, [0.045, 0.055, 0.03]), KQh, [-0.45, 0.85, -0.25], [-0.55, -0.1, -0.83], hs),
   });
@@ -9578,7 +9578,7 @@ const THM = {
     const A = S.A;
     return {
       muzzle: A.Muzzle, eject: [0.017, 0.03, -0.022], sightY: A.ADS_Iron[1], adsZ: -A.ADS_Iron[2],
-      hip: [0.078, -0.088, -0.385], vmRot: [0.045, -0.01, 0.02], rail: [0, 0.036, 0.12],
+      hip: [0.080, -0.0693, -0.4335], vmRot: [0.0247, -0.0009, 0.011], work: { hip: [0.082, -0.056, -0.365], vmRot: [0.045, -0.01, 0.02] }, run: { hip: [0.078, -0.088, -0.385], vmRot: [0.045, -0.01, 0.02] }, rail: [0, 0.036, 0.12],
       hands: {
         // firing hand round the pistol grip, index finger on the trigger
         R: H_([0.016, -0.066, 0.092], [0, -0.33, -0.944], [-1, 0, 0.08], 'trigger'),
@@ -9766,7 +9766,7 @@ const MP4G = {
       muzzle: A.Muzzle, eject: [0.022, 0.012, -0.235],
       // aiming over the irons: the weapon pitched down by the notch-to-post line, the eye 29 cm behind the notch on it, cheek on the stock
       sightY: RS[1] + RS[2] * sl, adsZ: -0.2, adsPitch: -Math.atan(sl),
-      hip: [0.11, -0.08, -0.385], vmRot: [0.05, 0.015, 0.03], rail: [0, 0.0205, 0.02],
+      hip: [0.056, -0.0486, -0.204], vmRot: [0.0138, -0.002, 0.245], work: { hip: [0.11, -0.08, -0.385], vmRot: [0.05, 0.015, 0.03] }, rail: [0, 0.0205, 0.02],
       hands: {
         R: H_([0.016, -0.096, 0.045], [0, -0.45, -0.893], [-1, 0, 0.08], 'trigger'),
         // support hand round the magazine housing (as the soldiers held it): palm on its left face, fingers round the front
@@ -13328,15 +13328,15 @@ window.addEventListener('touchstart', (e) => {
 
 // ---- 11j_fphands.js ----
 // ===== First-person arms, modelled in Blender =====
-// One arm (hands2/arm.json, base64: 28-byte vertices as the soldier's, 40 bones) serves both sides, mirrored for the left. Its
+// One arm (hands3/arm.json, base64: 28-byte vertices as the soldier's, 40 bones) serves both sides, mirrored for the left. Its
 // skeleton: upper arm, three forearm bones (so the forearm twists along its length like radius and ulna), the carpus, four
 // moving metacarpals (the palm folds round what it holds), fifteen finger bones, and a half-way bone in every joint that
 // turns half the angle (knuckles keep their volume when bent, the wrist does not wring). Everything is measured from this mesh: the contact solver (11g) gets this hand's
 // joints, skin thickness and palm, so any weapon that lists its colliders is gripped by it without further work.
 // Files missing: the soldier's own arms are used, as before.
-const FPH = { tint: [0.735, 0.645, 0.575], ready: false, off: false, B: 40, tex: 2048, st: { R: {}, L: {} } };
+const FPH = { tint: [0.76, 0.70, 0.66], ready: false, off: false, B: 40, tex: 2048, st: { R: {}, L: {} } };
 const fpOn = () => FPH.ready && !FPH.off;
-async function fpInit(dir = 'hands2/') {
+async function fpInit(dir = 'hands3/') {
   if (FPH.ready || !CHR.ready) return;
   try {
     const get = async (f) => { const r = await fetch(dir + f); if (!r.ok) throw new Error(f + ' HTTP ' + r.status); return r; };
@@ -13477,7 +13477,7 @@ function fpThumb(T, pens, prev, rest) {
   T.abd = best[0]; T.opp = best[1]; T.f[0] = best[2]; T.f[1] = best[3]; T.f[2] = best[4];
 }
 // ===== Holds, movements and physics of the hand =====
-// Everything here comes from the hand's Blender files (hands2/arm.json: holds, clips, phys):
+// Everything here comes from the hand's Blender files (hands3/arm.json: holds, clips, phys):
 //  holds   how the hand takes each part of each weapon: its place and 22 joint values, solved there on the real skin against
 //          the real metal (a rifle's grip, two hands on a pistol, a magazine, a bolt, the bow's grip and string ...)
 //  clips   movements of the hand drawn as Bezier curves on the armature (recoil, re-grip, letting go, taking hold, idle ...)
@@ -13493,13 +13493,14 @@ const FG_MAP = {   // what the reload's own names mean, weapon by weapon (anythi
   colt: { L: { pinch: (k) => k < 0.62 ? 'mag' : 'toggle' } },
   webley: { L: { palm: (k) => k < 0.4 ? 'top' : 'under', round: 'loader' } },
 };
+const FG_ID = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
 const FG_STICK = { loader: 1, clip: 1, grenade: 1 };   // in the hand from the pouch on: never opened on the way
 const fgOn = (wep) => fpOn() && FG.ready && !FG.off && !!FG.H[wep];
 function fgInit(D) {
   FG.H = {}; FG.C = {};
   const m4 = (r) => new Float32Array([r[0], r[4], r[8], 0, r[1], r[5], r[9], 0, r[2], r[6], r[10], 0, r[3], r[7], r[11], 1]);
   for (const k in D.holds || {}) {
-    const [w, s, n] = k.split('_'), h = D.holds[k], M = m4(h.M), Mc = h.Mc ? m4(h.Mc) : null, o = { n, M, Mc, q: h.q, pr: h.pr, O: Mc ? m4mul(m4invRigid(Mc), M) : null, safe: h.safe, open: fgOpen(h.q) };
+    const [w, s, n] = k.split('_'), h = D.holds[k], M = m4(h.M), Mc = h.Mc ? m4(h.Mc) : null, o = { n, M, Mc, q: h.q, pr: h.pr, fd: h.fd, fc: h.fc, O: Mc ? m4mul(m4invRigid(Mc), M) : null, safe: h.safe, open: fgOpen(h.q) };
     ((FG.H[w] || (FG.H[w] = { R: {}, L: {} }))[s])[n] = o;
   }
   for (const k in D.clips || {}) { const c = D.clips[k]; FG.C[k] = { d: c.d, ch: c.c, v: c.v }; }
@@ -13539,9 +13540,18 @@ function fgBowR(H, S, KS, ws, dt) {
   if (u < 0.3 || !KS.ad) return { key: 'quiver', M: null, q: u > 0.2 ? H.carry.open : fgLerp(H.hook.open, H.carry.open, clamp(u / 0.2, 0, 1)), c: 0.3 };
   const A = lbArrowM(KS.nock, KS.ad), at = (h) => m4mul(A, m4mul(m4trs([0, -0.0591, -0.157], 0, 0, 0), h.M));
   const p = B.on ? smooth(clamp((B.p || 0) * 1.25, 0, 1)) : 0, e = smooth(S.hk), op = Math.sin(e * PI);
+  if (u < 1) return { key: 'nock', M: fgNock(H.carry, KS.nock, KS.ad), q: H.carry.q, c: 1 };
   let M = fgMix(at(H.carry), fgMix(at(H.hook), at(H.full), p), e), q = fgLerp(H.carry.q, fgLerp(H.hook.q, H.full.q, p), e);
   if (op > 0.01) q = fgLerp(q, H.hook.open, op * 0.55);
-  return { key: u < 1 ? 'nock' : 'string', M, q, c: 1 - op * 0.6 };
+  return { key: 'string', M, q, c: 1 - op * 0.6 };
+}
+// from the quiver to the string the arrow's nock never leaves the fingertips: the hand is set from the nock in every frame, turns with the
+// shaft as far as a wrist follows, and what is left the shaft turns between thumb and finger
+function fgNock(h, nock, ad) {
+  const n0 = [0, LBS.ny, LBS.brace], d0 = vnorm(vsub([LBS.rx, LBS.ny, 0], n0)), M0 = m4mul(m4mul(lbArrowM(n0, d0), m4trs([0, -0.0591, -0.157], 0, 0, 0)), h.M);
+  const p = m4xf(m4invRigid(M0), n0), d = vnorm(ad), an = Math.acos(clamp(vdot(d0, d), -1, 1)), ax = vcross(d0, d), l = vlen(ax); let q = fgQ(M0);
+  if (l > 1e-5) q = qMul(qAxis(vscale(ax, 1 / l), 0.9 * Math.tanh(an / 0.9)), q);
+  return fgM(q, vsub(nock, qRot(q, p)));
 }
 // how near the skin meant to touch is to the part (1: on it)
 function fgNear(h, M, cols) {
@@ -13553,8 +13563,8 @@ const fgCut = (A, B) => !!A && (Math.hypot(A[12] - B[12], A[13] - B[13], A[14] -
 // one hand for this frame. hm: where the animation wants it (camera space). Gives [frame in camera space, pose]
 function fgHand(side, hm, c) {
   const W = c.wep, H = FG.H[W][side], S = fgState(side), dt = clamp(c.dt || 1 / 60, 1 / 240, 0.05), Ms = m4unit(m4mul(c.inv, hm)), ws = c.ws;
-  let key, M, q, near = 1, lim = null, h = null;
-  if (W === 'bow' && side === 'R') { const b = fgBowR(H, S, c.KS, ws, dt); key = b.key; M = b.M || Ms; q = b.q; near = b.c; lim = near > 0.95 ? q : null; }
+  let key, M, q, near = 1, lim = null, h = null, rigid = false;
+  if (W === 'bow' && side === 'R') { const b = fgBowR(H, S, c.KS, ws, dt); key = b.key; M = b.M || Ms; q = b.q; near = b.c; rigid = key === 'nock' || key === 'string' && S.key !== 'quiver'; lim = near > 0.95 ? q : null; }
   else {
     key = fgKey(side, W, H, Ms, c); if (key === 'grenade') h = FG.H.grenade && FG.H.grenade.L.hold;
     else if (key === '' || !H[key]) h = S.wep === W && S.h || H.rest; else h = H[key];
@@ -13564,13 +13574,16 @@ function fgHand(side, hm, c) {
       if (run && c.sIn > 0.5) { key = 'mag'; h = H.mag; from = m4unit(handFrame(c.mdl.hands[(VMS.w[W] || {}).grip], 1)); }
       else if (!hip && (ws.s !== 'reload' && ws.s !== 'bolt' && ws.s !== 'grenade' && !(c.lhT > 0 && side === 'L') && !(c.rhT > 0 && side === 'R'))) from = h.Mc || Ms;   // home: exactly on the grip
     }
-    M = from === h.Mc ? h.M : h.O ? m4mul(from, h.O) : from;
+    // on the way home the hand turns into its grip only as it gets there (far off it keeps the turn the movement gave it)
+    M = from === h.Mc ? h.M : h.O ? m4mul(from, key === 'rest' && h.Mc ? fgMix(FG_ID, h.O, 1 - smooth(clamp((Math.hypot(from[12] - h.Mc[12], from[13] - h.Mc[13], from[14] - h.Mc[14]) - 0.015) / 0.13, 0, 1))) : h.O) : from;
     if (key === '') near = 0.15; else if (from === h.Mc || FG_STICK[key]) near = 1; else { near = fgNear(h, M, c.cols()); if (key === 'rest' && h.M) near = Math.min(near, 1 - smooth(clamp((Math.hypot(M[12] - h.M[12], M[13] - h.M[13], M[14] - h.M[14]) - 0.012) / 0.07, 0, 1))); }
-    q = near >= 1 ? h.q : fgLerp(h.open, h.q, smooth(near)); lim = near > 0.9 ? h.q : null;
+    let hq = h.q; if (key === 'rest' && H.ads && c.a > 0) { const u = smooth(clamp(c.a * 1.6, 0, 1)); hq = fgLerp(h.q, H.ads.q, u); M = fgMix(M, m4mul(from, m4mul(m4invRigid(h.Mc), H.ads.M)), u); }   // aiming has its own hold where the hip's would stand beside the sights
+    q = near >= 1 ? hq : fgLerp(h.open, hq, smooth(near)); lim = near > 0.9 ? hq : null;
   }
   if (key === 'grenade' && ws.thrown) { near = 0.05; lim = null; q = h.open; }   // it has left the hand
   // a change of hold (or a cut in what the animation asks): whatever the hand still lacks to its new place fades out in a springy moment (no jump, no slide)
   if (S.wep !== W || !S.M) { S.E = null; S.x = null; S.clips.length = 0; S.fresh = 1; }
+  else if (rigid) S.E = null;   // the arrow is in these fingers: no easing that would let it run ahead
   else if (S.key !== key || fgCut(S.T, M)) {
     const D = m4mul(m4invRigid(M), S.M); S.E = { q: fgQ(D), p: [D[12], D[13], D[14]] }; if (S.E.q[3] < 0) S.E.q = S.E.q.map(v => -v); S.Et = 0;
     if (S.c > 0.8 && S.key !== key && ws.s !== 'idle') fgPlay(S, 'letgo', 0.8);
@@ -13600,8 +13613,11 @@ function fgHand(side, hm, c) {
   const tr = fgPhys(S, t, lim, F, near, idx, dt);
   // the wrist trails the hand on its way (weight), and settles with a small swing
   { const k0 = 230, d0 = 17; for (let i = 0; i < 3; i++) { const f = i === 0 ? F[2] * 5 : i === 2 ? -F[0] * 4 * mir : 0; let n = dt; while (n > 1e-6) { const h_ = Math.min(n, 1 / 240); S.wv[i] += (f * (1 - 0.8 * near) - k0 * S.w[i] - d0 * S.wv[i]) * h_; S.w[i] = clamp(S.w[i] + S.wv[i] * h_, -0.3, 0.3); n -= h_; } } }
+  if (rigid) { ho.fill(0); S.w.fill(0); S.wv.fill(0); }
   const rx = ho[3] + S.w[0], ry = ho[4], rz = ho[5] + S.w[2];
   hc = m4mul(hc, fgM(qMul(qAxis([0, 0, 1], rz), qMul(qAxis([0, 1, 0], ry), qAxis([1, 0, 0], rx))), [ho[0], ho[1], ho[2]]));
+  // where the forearm lies for this hold (as it was solved with), in camera space; the arm eases onto it
+  S.fk = damp(S.fk || 0, h && (h.fd || h.fc) && (near > 0.6 || h.fc) ? 1 : 0, 9, dt); if (h && h.fc) S.fd = h.fc; else if (h && h.fd) { const L = c.local, d = h.fd; S.fd = [L[0] * d[0] + L[4] * d[1] + L[8] * d[2], L[1] * d[0] + L[5] * d[1] + L[9] * d[2], L[2] * d[0] + L[6] * d[1] + L[10] * d[2]]; }
   if (FG.dbg) FG.dbg(side, S, { key, near, M, hc });
   return [hc, S.pose];
 }
@@ -13647,8 +13663,8 @@ function fgEvents(c) {
   const land = (PLY.landV || 0) < -0.09; if (land && !E.land) { fgPlay(R, 'land', 0.8); fgPlay(L, 'land'); } E.land = land;
   for (const [s, S, busy, n] of [['R', R, busyR, 'regripR'], ['L', L, busyL, 'regripL']]) {
     const h = hx[s]; if (!h) continue;
-    if (h.rg >= 0 && !(S.rg >= 0) && !busy && !(bow && s === 'R')) fgPlay(S, n, c.a > 0.5 ? 0.45 : bow ? 0.5 : 0.9); S.rg = h.rg;
-    if (h.fid && S.fid !== h.fid && !busy && !(bow && s === 'R')) fgPlay(S, h.fid, s === 'R' && h.fid === 'flex' ? 0.6 : 1); S.fid = h.fid;
+    if (h.rg >= 0 && !(S.rg >= 0) && !busy && !(bow && s === 'R') && !S.clips.some(o => o.n === 'grab')) fgPlay(S, n, 0.18); S.rg = h.rg;
+    if (h.fid && S.fid !== h.fid && !busy && !(bow && s === 'R')) fgPlay(S, h.fid, s === 'R' ? 0.4 : 0.6); S.fid = h.fid;
   }
 }
 // both hands of a weapon that has its holds; false: the contact solver does it
@@ -13661,7 +13677,7 @@ function fgBoth(hR, hL, pR, pL, c) {
 // forward and back, 26 sideways); past that the elbow gives way instead. Camera space, a short lag for weight.
 const FPW = { fe: 0.9, pf: 1.2, dev: 0.46, soft: 0.55, lag: 16, FA: 0.31, top: -0.17, wide: 0.27 };
 function fpElbow(side, S, E, W, Hm, dt) {
-  const st = FPH.st[side], [X, Y, Z] = m4cols(Hm), f = vnorm(vsub(E, W)), c = clamp(vdot(f, Y), -1, 1), th = Math.acos(c), a = vdot(f, X), b = vdot(f, Z), r = Math.hypot(a, b);
+  const st = FPH.st[side], [X, Y, Z] = m4cols(Hm), fs = fgOn(PLY.cur) && FG.S[side], fk = fs && fs.fd && fs.wep === PLY.cur ? fs.fk || 0 : 0, f = fk > 0.001 ? vnorm(vlerp(vnorm(vsub(E, W)), fs.fd, fk)) : vnorm(vsub(E, W)), c = clamp(vdot(f, Y), -1, 1), th = Math.acos(c), a = vdot(f, X), b = vdot(f, Z), r = Math.hypot(a, b);
   let g = f;
   if (r > 1e-4) {
     const mx = 1 / Math.hypot(b / r / (b > 0 ? FPW.pf : FPW.fe), a / r / FPW.dev), k = mx * FPW.soft, t = th < k ? th : k + (mx - k) * Math.tanh((th - k) / (mx - k));
@@ -13671,7 +13687,7 @@ function fpElbow(side, S, E, W, Hm, dt) {
   if (g[1] > 0.05) g = vnorm([g[0], 0.05, g[2]]);
   // and the elbow itself stays out of the picture: under it, or off to its own side; the forearm turns as little as it must
   const m = side === 'L' ? -1 : 1, vis = (h) => { const y = W[1] + FPW.FA * h[1] - FPW.top, x = FPW.wide - m * (W[0] + FPW.FA * h[0]); return y > 0 && x > 0 ? (y * x / Math.hypot(y, x)) : 0; };
-  if (vis(g) > 0) {
+  if (fk < 0.5 && vis(g) > 0) {
     const cost = (h) => { const v = vis(h); return 1 - vdot(h, g) + v * v * 900 + Math.max(0, h[1]) * 0.4 + Math.max(0, -h[2] - 0.1); };
     let el = Math.asin(clamp(g[1], -1, 1)), az = Math.atan2(g[0], g[2]); const D = (p, q) => [Math.sin(q) * Math.cos(p), Math.sin(p), Math.cos(q) * Math.cos(p)];
     let bst = 1e9, P0 = [el, az]; for (let i = 0; i < 6; i++) for (let j = 0; j < 9; j++) { const p = -1.3 + i * 0.28, q = m * (-0.3 + j * 0.27), e = cost(D(p, q)); if (e < bst) { bst = e; P0 = [p, q]; } }
@@ -13699,7 +13715,7 @@ vec2 fpShade(vec3 p, vec3 n){
   }
   return vec2(ao, su);
 }`).replace('vLay = aNrm.w > 0.5 ? 1.0 : 0.0', 'vLay = floor(aNrm.w*2.0 + 0.5)').replace('vLP = uLightVP', 'vOC = aBI.x > 3.5 ? fpShade(wp, n) : vec2(1.0); vLP = uLightVP');
-const FP_FS = CHAR_FS.replace('rgb*uTint', 'rgb*mix(vec3(1.0), uTint, vSkin)').replace('in vec4 vLP;', 'in vec4 vLP; in vec2 vOC;')
+const FP_FS = CHAR_FS.replace('nxy.y *= uNY;', 'nxy.y *= uNY; nxy *= 1.0 - 0.42*vSkin;').replace('vec3(0.2, 0.06, 0.03)', 'vec3(0.12, 0.06, 0.04)').replace('rgb*uTint', 'rgb*mix(vec3(1.0), uTint, vSkin)').replace('in vec4 vLP;', 'in vec4 vLP; in vec2 vOC;')
   .replace('float occ = ao*cav;', 'float occ = ao*cav*vOC.x; sh *= vOC.y*mix(1.0, vOC.x, 0.35);')
   .replace('col += uVML.w*vec3(1.0, 0.96, 0.9)*(', 'col += uVML.w*vOC.x*vec3(1.0, 0.96, 0.9)*(');
 function fpDrawAll(vvp) {
@@ -16220,8 +16236,9 @@ function updateViewmodel(dt, now) {
   VM.sway[0] = damp(VM.sway[0], clamp(VM.lastLook[0] * 1.6, -0.05, 0.05), 9, dt); VM.sway[1] = damp(VM.sway[1], clamp(VM.lastLook[1] * 1.6, -0.05, 0.05), 9, dt);
   const lo = puLoose(a), swk = (1 - a * 0.95) * lo * (mdl.vmSwayK ? mdl.vmSwayK() : 1);
   const ap = curAds();
-  let pos = vlerp(puOn() ? vadd(mdl.hip, [-0.0125, -0.005, 0]) : mdl.hip, [0, -ap.sightY, ap.adsZ], a);   // hip carry with the PU scope: a touch nearer the middle, as in the video
-  const vr = mdl.vmRot || [0, 0, 0];
+  VM.wk = damp(VM.wk || 0, mdl.work && (ws.s === 'reload' || ws.s === 'bolt') ? 1 : 0, 8, dt); const wk = mdl.work ? VM.wk : 0, rk = mdl.work ? clamp(VM.spr || 0, 0, 1) : 0, rp = mdl.run || mdl.work, hip0 = wk > 0.001 ? vlerp(mdl.hip, mdl.work.hip, wk) : mdl.hip, hip_ = rk > 0.001 ? vlerp(hip0, rp.hip, rk) : hip0;   /* the run was drawn for the old carry */
+  let pos = vlerp(puOn() ? vadd(hip_, [-0.0125, -0.005, 0]) : hip_, [0, -ap.sightY, ap.adsZ], a);   // hip carry with the PU scope: a touch nearer the middle, as in the video
+  const vr0 = wk > 0.001 ? vlerp(mdl.vmRot, mdl.work.vmRot, wk) : mdl.vmRot || [0, 0, 0], vr = rk > 0.001 ? vlerp(vr0, rp.vmRot, rk) : vr0;
   let yaw = vr[0] * (1 - a), pitch = vr[1] * (1 - a) + (ap.ok === 'iron' ? (mdl.adsPitch || 0) * a : 0), roll = vr[2] * (1 - a);   // adsPitch: irons whose notch-to-post line is not parallel to the bore
   if (mdl.vmPose) ({ pos, yaw, pitch, roll } = mdl.vmPose(a, ws, now, dt));   // a weapon that sets its own pose (the bow)
   // bob
