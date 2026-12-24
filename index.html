@@ -8985,7 +8985,7 @@ function wbModel() {
   Object.assign(W_, { body: PT.body, bodyTP: PT.tp, mag: PT.tpRounds, muzzle: A.Muzzle, eject: [0, yc, cz0], grip: A.Hand_R, fore: A.Hand_L,
     // aiming over the irons: the blade's top level with the top of the notch in the stirrup's bridge; the revolver is
     // pitched by that line (the blade stands higher than the notch), the eye 36 cm behind
-    sightY: NT + RS[2] * sl, adsPitch: -Math.atan(sl), adsZ: -0.36, hip: [0.083, -0.045, -0.457], vmRot: [0.06, 0.01, -0.04],
+    sightY: NT + RS[2] * sl, adsPitch: -Math.atan(sl), adsZ: -0.47, hip: [0.083, -0.045, -0.457], vmRot: [0.06, 0.01, -0.04],
     col: wbmTris(S, 'tp'), colBody: wbmTris(S, 'tp'), colCyc: null, colMag: wbmTris(S, 'tpRounds') });
   // the grip on this frame: upright, square-butted, the trigger lower under the bore than on the procedural one
   W_.hands = { R: H([0.0175, -0.096, 0.037], [0, -0.3, -0.954], [-1, 0, 0.08], 'trigger'), L: H([-0.012, -0.135, 0.045], [0.35, -0.3, -0.89], [0.7, 0.7, 0], 'cup'), M: H([-0.012, -0.143, 0.052], [0, -0.1, -0.995], [1, 0, 0], 'hold') };
@@ -13328,15 +13328,15 @@ window.addEventListener('touchstart', (e) => {
 
 // ---- 11j_fphands.js ----
 // ===== First-person arms, modelled in Blender =====
-// One arm (hands/arm.json, base64: 28-byte vertices as the soldier's, 36 bones) serves both sides, mirrored for the left. Its
-// skeleton: upper arm, three forearm bones (so the forearm twists along its length like radius and ulna), the hand,
-// fifteen finger bones, and a half-way bone in every joint that turns half the angle (knuckles keep their volume when
-// bent, the wrist does not wring). Everything is measured from this mesh: the contact solver (11g) gets this hand's
+// One arm (hands2/arm.json, base64: 28-byte vertices as the soldier's, 40 bones) serves both sides, mirrored for the left. Its
+// skeleton: upper arm, three forearm bones (so the forearm twists along its length like radius and ulna), the carpus, four
+// moving metacarpals (the palm folds round what it holds), fifteen finger bones, and a half-way bone in every joint that
+// turns half the angle (knuckles keep their volume when bent, the wrist does not wring). Everything is measured from this mesh: the contact solver (11g) gets this hand's
 // joints, skin thickness and palm, so any weapon that lists its colliders is gripped by it without further work.
 // Files missing: the soldier's own arms are used, as before.
-const FPH = { tint: [0.74, 0.63, 0.55], ready: false, off: false, B: 36, tex: 2048, st: { R: {}, L: {} } };
+const FPH = { tint: [0.735, 0.645, 0.575], ready: false, off: false, B: 40, tex: 2048, st: { R: {}, L: {} } };
 const fpOn = () => FPH.ready && !FPH.off;
-async function fpInit(dir = 'hands/') {
+async function fpInit(dir = 'hands2/') {
   if (FPH.ready || !CHR.ready) return;
   try {
     const get = async (f) => { const r = await fetch(dir + f); if (!r.ok) throw new Error(f + ' HTTP ' + r.status); return r; };
@@ -13369,12 +13369,13 @@ function fpRig() {
   FPH.G = qAxis([0, 1, 0], D.roll);                        // the thumb's own bending plane
   FPH.el = D.elbow; FPH.sh = D.shoulder; FPH.elLen = vlen(D.elbow);
   FPH.n0 = vnorm(vcross(D.elbow, vsub(D.shoulder, D.elbow)));
+  fgInit(D);
   // what the contact solver needs, for each side
   FPH.hands = {};
   for (const s of ['R', 'L']) {
     const m = s === 'L' ? -1 : 1, mx = (p) => [p[0] * m * k, p[1] * k, p[2] * k], fin = (i) => ({ root: mx(D.J[i][0]), seg: [0, 1, 2].map(j => mx(vscale(D.S[i][j], D.L[i][j]))) });
     const H = { mir: m, G: m < 0 ? [FPH.G[0], -FPH.G[1], -FPH.G[2], FPH.G[3]] : FPH.G, fing: [1, 2, 3, 4].map(fin), thumb: fin(0) };
-    H.rad = { f: [1, 2, 3, 4].map(i => D.rad[i].map(r => clamp(r * k, 0.006, 0.014))), t: D.rad[0].map((r, j) => clamp(r * k, 0.007, j ? 0.014 : 0.016)) };
+    H.rad = { f: [1, 2, 3, 4].map(i => D.rad[i].map(r => clamp(r * k, 0.006, 0.0155))), t: D.rad[0].map((r, j) => clamp(r * k, 0.007, j ? 0.014 : 0.016)) };
     H.palm = D.palm.map(([c, r]) => [mx(c), r * k]);
     const heel = vscale(vlerp(H.fing[1].root, H.fing[2].root, 0.5), 0.12);
     // the ball of the thumb moves with the thumb: given in the thumb's own frame
@@ -13385,7 +13386,7 @@ function fpRig() {
 }
 function fpHands() { for (const s of ['R', 'L']) HANDS[s] = FPH.hands[s]; HANDS.ready = true; return true; }
 // The arm's palette for this frame: S, E, W shoulder, elbow, wrist (world), Hm the hand frame (world), pose the fingers.
-// out: 36 bones x 3 rows; oc: capsules of the fingers in the world (for their shade on the palm and on each other)
+// out: 40 bones x 3 rows; oc: capsules of the fingers in the world (for their shade on the palm and on each other)
 function fpArm(side, S, E, W, Hm, pose, out, oc) {
   const D = FPH.D, k = D.sc, mir = side === 'L' ? -1 : 1, st = FPH.st[side], X = [1, 0, 0];
   const [hx, hy, hz] = m4cols(Hm), Hw = qFromBasis(hx, hy, hz), M1 = (q) => mir < 0 ? [q[0], -q[1], -q[2], q[3]] : q, mp = (p) => [p[0] * mir, p[1], p[2]];
@@ -13399,18 +13400,23 @@ function fpArm(side, S, E, W, Hm, pose, out, oc) {
   };
   const toW = (p) => vadd(W, qRot(Hw, p));
   put(4, Hw, [0, 0, 0], W);
-  // fingers: thumb first, then index to little
+  // the palm folds first (each metacarpal about its root), then the fingers: thumb, index to little
+  const cup = pose.q ? pose.q[0] : pose.cup ?? 0.35;
   let no = 0;
   for (let i = 0; i < 5; i++) {
-    let m, fl;
+    let m, fl, p = vscale(D.J[i][0], k), Rp = [0, 0, 0, 1];
     if (i === 0) { const T = pose.th; m = qMul(qMul(qAxis(X, -T.opp), qAxis([0, 0, 1], -T.abd)), FPH.G); fl = T.f; }
-    else { m = qAxis([0, 0, 1], (pose.sp && pose.sp[i - 1]) || 0); fl = pose.f[i - 1]; }
-    let p = vscale(D.J[i][0], k), Rp = [0, 0, 0, 1];
+    else {
+      const c = D.C[i - 1]; Rp = qMul(qAxis([0, 1, 0], -cup * D.CUPY[i - 1]), qAxis(X, -cup * D.CUPX[i - 1]));
+      put(35 + i, qMul(Hw, M1(Rp)), mp(c), toW(mp(vscale(c, k))));
+      p = vadd(vscale(c, k), qRot(Rp, vsub(p, vscale(c, k))));
+      m = qMul(Rp, qAxis([0, 0, 1], (pose.sp && pose.sp[i - 1]) || 0)); fl = pose.f[i - 1];
+    }
     for (let j = 0; j < 3; j++) {
       m = qMul(m, qAxis(X, -fl[j])); const R = qMul(m, FPH.Q[i][j]), c = mp(D.J[i][j]), pw = toW(mp(p));
       put(5 + 3 * i + j, qMul(Hw, M1(R)), c, pw); put(20 + 3 * i + j, qMul(Hw, M1(qSlerpN(Rp, R, 0.5))), c, pw);
       p = vadd(p, vscale(qRot(m, D.S[i][j]), D.L[i][j] * k)); Rp = R;
-      if (oc) { const e = toW(mp(p)), r = D.rad[i][j] * k; oc[no] = pw[0]; oc[no + 1] = pw[1]; oc[no + 2] = pw[2]; oc[no + 3] = Math.min(r, 0.0125) * 0.93; oc[no + 4] = e[0]; oc[no + 5] = e[1]; oc[no + 6] = e[2]; oc[no + 7] = 0; no += 8; }
+      if (oc) { const e = toW(mp(p)), r = D.rad[i][j] * k; oc[no] = pw[0]; oc[no + 1] = pw[1]; oc[no + 2] = pw[2]; oc[no + 3] = Math.min(r, 0.0135) * 0.93; oc[no + 4] = e[0]; oc[no + 5] = e[1]; oc[no + 6] = e[2]; oc[no + 7] = 0; no += 8; }
     }
   }
   // forearm: at the wrist it goes round with the hand, at the elbow with the upper arm's hinge, half-way between
@@ -13431,33 +13437,8 @@ function fpDraw(side, S, E, W, Hm, pose) {
   fpArm(side, S, E, W, Hm, pose, pal, oc);
   DYN.push({ ch: true, vm: true, fp: true, mesh: FPH.mesh[side], pal, oc, tint: FPH.tint, emis: 0.03 + (1 - (VM.sunK ?? 1)) * 0.16 });
 }
-// ---- how this hand takes hold ----
-// Where the thumb means to lie on each weapon (abduction, opposition, bends), per side; the solver lays it on the part.
-const FPT = {
-  thompson: {
-    R: {p: [4.39, 3.14, -5.51], r: [-5.04, -17.24, -3.02], fg: [[0.02, 0.95, 0.49], [0.77, 1.09, 0.69], [0.58, 1.15, 0.71], [0.37, 0.57, 0.96]], th: [0.27, 0.48, 0, 0.2, 0.6], s0: 0.02},
-    L: {p: [4.05, -11.32, -1.49], r: [1.22, 23.85, -7.09], fg: [[0, 1.35, 0.13], [1.01, 0.71, 0], [1.39, 0.35, 0.14], [1.44, 1.35, 0.95]], th: [0.15, 0.6, -0.15, -0.2, 0.1]},
-  },
-  garand: {
-    R: {p: [-7.02, -6.72, -0.71], r: [-3.26, -9.66, -5.33], fg: [[0.03, 0.5, 0.29], [0.32, 0.38, 1.45], [0.88, 1.04, 0.86], [1.02, 0.6, 0.85]], th: [0.71, 1.08, 0, 0.54, 0.47], s0: -0.04},
-    L: {p: [5.03, 3.01, 7.01], r: [6.51, 20.62, 3.62], fg: [[0.1, 0, 0], [0.44, 0.56, 0.31], [0.81, 0.44, 0], [1.29, 0.23, 0.16]], th: [0, 0.6, 0, -0.2, -0.18]},
-    M: {p: [-10.7, -5, 2.26], r: [0.85, -14.36, 21.68], fg: [[1.2, 1.45, 1], [0.83, 0.99, 1.15], [0.21, 0.56, 0.42], [0.2, 0, 0.06]], th: [0.39, 1.18, 0, 0.06, 0.27]},
-  },
-  kar98: {
-    R: {p: [-4.19, -4.61, 1.54], r: [4.73, -3.8, -5.7], fg: [[0.19, 0.55, 0.31], [0.72, 1.46, 0], [1.13, 0.96, 0.6], [1.32, 0.43, 0.51]], th: [0.6, 1.05, 0, 0.39, 0.63], s0: -0.12},
-    L: {p: [8.29, 7.07, 8.97], r: [8.07, 10.65, -9.19], fg: [[0.55, 0.73, 0.46], [1.25, 0.39, 0.49], [1.34, 0.5, 0.27], [1.55, 0.22, 0]], th: [0.46, 0.2, 0, 0.3, 0.27]},
-  },
-  mp40: {
-    R: {p: [10.95, -8.31, -5.93], r: [-0.97, -16.74, -6.22], fg: [[0.25, 0.92, 0.26], [0.67, 0.65, 1.45], [0.91, 0.82, 0.77], [0.72, 0.6, 0.26]], th: [0.6, 0.6, 0.35, 0.55, -0.17], s0: -0.1},
-    L: {p: [2.94, -4.91, -5.58], r: [-0.74, 1.24, -6.68], fg: [[0.5, 1.35, 0.43], [0.86, 1.07, 0.92], [0.68, 1.13, 0.67], [0.4, 0.61, 0.47]], th: [1.02, 0.65, 0, 0.3, 0.63]},
-  },
-  colt: {
-    R: {p: [-2.61, 19.04, 9.61], r: [15.24, -1.58, 1.74], fg: [[0.51, 0.39, 0.33], [1.08, 0.64, 0.97], [1.22, 0.74, 0.47], [1.62, 1.35, 0.95]], th: [0.24, 0.99, -0.24, 0.53, 0.89], s0: -0.02},
-  },
-  webley: {
-    R: {p: [-11.32, 8.96, 1.55], r: [5.9, -3.67, 0.24], fg: [[-0.01, 0.94, 0.69], [0.96, 0.97, 0.79], [0.73, 0.7, 0.97], [0.59, 0.63, 0.66]], th: [0.73, 1.02, 0, 0.52, 0.53], s0: -0.03},
-  },
-};
+// ---- a weapon without holds of its own: the contact solver (11g) lays this hand's fingers on its colliders ----
+const FPT = {};
 const FPG = { w: [0.5, 1, 1.5], near: 0.014, reach: 0.035, kGap: 4.5e4, kPen: 4e6, kWant: 0.35 };
 function fpGrip(out, wep, side) {
   const t = (FPT[wep] || {})[side]; if (!t) return;
@@ -13495,18 +13476,199 @@ function fpThumb(T, pens, prev, rest) {
   }
   T.abd = best[0]; T.opp = best[1]; T.f[0] = best[2]; T.f[1] = best[3]; T.f[2] = best[4];
 }
+// ===== Holds, movements and physics of the hand =====
+// Everything here comes from the hand's Blender files (hands2/arm.json: holds, clips, phys):
+//  holds   how the hand takes each part of each weapon: its place and 22 joint values, solved there on the real skin against
+//          the real metal (a rifle's grip, two hands on a pistol, a magazine, a bolt, the bow's grip and string ...)
+//  clips   movements of the hand drawn as Bezier curves on the armature (recoil, re-grip, letting go, taking hold, idle ...)
+//  phys    how heavy each finger segment is, from the mesh's own measures
+// Each frame: which hold (fgKey), how close the hand is to what it means to take (fgNear: the fingers open on the way and
+// close as they arrive), the clips laid over it, and then the 22 joints run as damped, driven masses (fgPhys): they feel the
+// hand's jolts and turns, pull their neighbours along, and stop against the part they hold.
+const FG = { ready: false, H: {}, C: {}, S: { R: null, L: null }, off: false, w0: 27, w1: 46, z0: 0.62, z1: 0.8, g: 0.55, lam: 15, dbg: null };
+const FG_MAP = {   // what the reload's own names mean, weapon by weapon (anything else: back to the rest grip)
+  thompson: { L: { hold: 'mag', palm: 'palm', pinch: 'bolt' } },
+  mp40: { L: { hold: 'mag', palm: 'mag', pinch: 'bolt' } },
+  kar98: { R: { hook: 'hook', near: 'hook', clip: 'clip', carry: 'clip', pouch: 'clip', push: 'push', fist: 'fist', behind: 'fist', lift: 'fist', palm: 'palm', rel: 'palm', pinch: 'pinch', hold: 'pinch' } },
+  colt: { L: { pinch: (k) => k < 0.62 ? 'mag' : 'toggle' } },
+  webley: { L: { palm: (k) => k < 0.4 ? 'top' : 'under', round: 'loader' } },
+};
+const FG_STICK = { loader: 1, clip: 1, grenade: 1 };   // in the hand from the pouch on: never opened on the way
+const fgOn = (wep) => fpOn() && FG.ready && !FG.off && !!FG.H[wep];
+function fgInit(D) {
+  FG.H = {}; FG.C = {};
+  const m4 = (r) => new Float32Array([r[0], r[4], r[8], 0, r[1], r[5], r[9], 0, r[2], r[6], r[10], 0, r[3], r[7], r[11], 1]);
+  for (const k in D.holds || {}) {
+    const [w, s, n] = k.split('_'), h = D.holds[k], M = m4(h.M), Mc = h.Mc ? m4(h.Mc) : null, o = { n, M, Mc, q: h.q, pr: h.pr, O: Mc ? m4mul(m4invRigid(Mc), M) : null, safe: h.safe, open: fgOpen(h.q) };
+    ((FG.H[w] || (FG.H[w] = { R: {}, L: {} }))[s])[n] = o;
+  }
+  for (const k in D.clips || {}) { const c = D.clips[k]; FG.C[k] = { d: c.d, ch: c.c, v: c.v }; }
+  FG.f = (D.phys || new Array(22).fill(1)).slice(); FG.ready = Object.keys(FG.H).length > 0;
+}
+// the same hold with the fingers standing open round it, ready to take it
+function fgOpen(q) {
+  const o = q.slice(); o[0] *= 0.35;
+  for (let i = 0; i < 4; i++) { const b = 1 + 4 * i; o[b] = q[b] * 0.6 + (i - 1.5) * 0.07; o[b + 1] = q[b + 1] * 0.55 + 0.03; o[b + 2] = q[b + 2] * 0.45 + 0.10; o[b + 3] = q[b + 3] * 0.45 + 0.06; }
+  o[17] = q[17] * 0.5 + 0.38; o[18] = q[18] * 0.75 + 0.12; o[19] = q[19] * 0.4 - 0.06; o[20] = q[20] * 0.45 + 0.05; o[21] = q[21] * 0.45 + 0.06; return o;
+}
+const fgState = (side) => FG.S[side] || (FG.S[side] = { x: null, v: new Float64Array(22), t: new Float64Array(22), key: '', wep: '', c: 1, clips: [], E: null, Et: 9, M: null, pv: null, vv: [0, 0, 0], a: [0, 0, 0], w: [0, 0, 0], wv: [0, 0, 0], g: null, fid: null, rg: -9, hk: 0 });
+const fgPlay = (S, n, amp = 1, t = 0) => { if (!FG.C[n]) return; const o = S.clips.find(c => c.n === n); if (o) { if (o.t > 0.05) { o.t = t; o.a = amp; } return; } S.clips.push({ n, t, a: amp }); };
+const fgNearRest = (h, M) => Math.hypot(h.Mc[12] - M[12], h.Mc[13] - M[13], h.Mc[14] - M[14]) < 0.012 && h.Mc[0] * M[0] + h.Mc[1] * M[1] + h.Mc[2] * M[2] > 0.96 && h.Mc[8] * M[8] + h.Mc[9] * M[9] + h.Mc[10] * M[10] > 0.96;
+// which hold the hand is in or on its way to ('' = between two of them)
+function fgKey(side, W, H, Ms, c) {
+  const { ws, KS } = c, k = ws.d > 0 ? ws.t / ws.d : 0;
+  if (side === 'L' && ws.s === 'grenade') return 'grenade';
+  if (side === 'L' && c.lhT > 0) return c.lhT > 0.5 ? (H.clip ? 'clip' : 'mag') : 'rest';
+  if (side === 'L' && !KS && c.lhT <= 0) return 'rest';
+  if (!KS) return c.rhT > 0.5 ? 'hook' : 'rest';
+  const n = (VM._kNames || [])[side === 'R' ? 0 : 1], mp = (FG_MAP[W] || {})[side];
+  if (H.rest && fgNearRest(H.rest, Ms)) return 'rest';
+  if (ws.s !== 'reload' && ws.s !== 'bolt') return 'rest';
+  if (n === 'open') return '';
+  const m = mp && mp[n]; return m ? (typeof m === 'function' ? m(k) : m) : 'rest';
+}
+const fgQ = (M) => qFromBasis([M[0], M[1], M[2]], [M[4], M[5], M[6]], [M[8], M[9], M[10]]);
+const fgM = (q, p) => m4basis(qRot(q, [1, 0, 0]), qRot(q, [0, 1, 0]), qRot(q, [0, 0, 1]), p);
+const fgMix = (A, B, t) => t <= 0 ? A : t >= 1 ? B : fgM(qSlerpN(fgQ(A), fgQ(B), t), vlerp([A[12], A[13], A[14]], [B[12], B[13], B[14]], t));
+const fgLerp = (a, b, t) => { const o = new Array(22); for (let i = 0; i < 22; i++) o[i] = a[i] + (b[i] - a[i]) * t; return o; };
+// the bow's string hand: at rest it only pinches the nock between thumb and fingers; for the shot three fingers take the
+// string (Mediterranean draw), and at full draw they lie as the string's sharp angle asks. Always set from the arrow's nock.
+function fgBowR(H, S, KS, ws, dt) {
+  const B = PLY.lb || {}, u = ws.s === 'nock' && !B.on ? clamp(ws.t / ws.d, 0, 1) : 1, want = B.on ? clamp((LBVM.kA - 0.15) / 0.75, 0, 1) : 0;   // the hand turns from the pinch to the hook as the bow swings up
+  S.hk = want > S.hk ? Math.min(want, S.hk + dt / 0.17) : Math.max(want, S.hk - dt / 0.3);
+  if (u < 0.3 || !KS.ad) return { key: 'quiver', M: null, q: u > 0.2 ? H.carry.open : fgLerp(H.hook.open, H.carry.open, clamp(u / 0.2, 0, 1)), c: 0.3 };
+  const A = lbArrowM(KS.nock, KS.ad), at = (h) => m4mul(A, m4mul(m4trs([0, -0.0591, -0.157], 0, 0, 0), h.M));
+  const p = B.on ? smooth(clamp((B.p || 0) * 1.25, 0, 1)) : 0, e = smooth(S.hk), op = Math.sin(e * PI);
+  let M = fgMix(at(H.carry), fgMix(at(H.hook), at(H.full), p), e), q = fgLerp(H.carry.q, fgLerp(H.hook.q, H.full.q, p), e);
+  if (op > 0.01) q = fgLerp(q, H.hook.open, op * 0.55);
+  return { key: u < 1 ? 'nock' : 'string', M, q, c: 1 - op * 0.6 };
+}
+// how near the skin meant to touch is to the part (1: on it)
+function fgNear(h, M, cols) {
+  if (!h.pr || !h.pr.length || !cols || !cols.length) return 1;
+  let d = 0; for (const p of h.pr) d += clamp(hcSDF(cols, m4xf(M, p)), 0, 0.08); d /= h.pr.length;
+  return 1 - smooth(clamp((d - 0.007) / 0.045, 0, 1));
+}
+const fgCut = (A, B) => !!A && (Math.hypot(A[12] - B[12], A[13] - B[13], A[14] - B[14]) > 0.14 || A[4] * B[4] + A[5] * B[5] + A[6] * B[6] < 0.8 || A[8] * B[8] + A[9] * B[9] + A[10] * B[10] < 0.8);
+// one hand for this frame. hm: where the animation wants it (camera space). Gives [frame in camera space, pose]
+function fgHand(side, hm, c) {
+  const W = c.wep, H = FG.H[W][side], S = fgState(side), dt = clamp(c.dt || 1 / 60, 1 / 240, 0.05), Ms = m4unit(m4mul(c.inv, hm)), ws = c.ws;
+  let key, M, q, near = 1, lim = null, h = null;
+  if (W === 'bow' && side === 'R') { const b = fgBowR(H, S, c.KS, ws, dt); key = b.key; M = b.M || Ms; q = b.q; near = b.c; lim = near > 0.95 ? q : null; }
+  else {
+    key = fgKey(side, W, H, Ms, c); if (key === 'grenade') h = FG.H.grenade && FG.H.grenade.L.hold;
+    else if (key === '' || !H[key]) h = S.wep === W && S.h || H.rest; else h = H[key];
+    let from = Ms;
+    if (key === 'rest') {
+      const hip = c.mdl.pistol && side === 'L' && !(c.mdl.hands || {}).LH && c.a < 0.8, run = side === 'L' && c.sIn > 0.01 && (VMS.w[W] || {}).grip && H.mag && ws.s !== 'reload';
+      if (run && c.sIn > 0.5) { key = 'mag'; h = H.mag; from = m4unit(handFrame(c.mdl.hands[(VMS.w[W] || {}).grip], 1)); }
+      else if (!hip && (ws.s !== 'reload' && ws.s !== 'bolt' && ws.s !== 'grenade' && !(c.lhT > 0 && side === 'L') && !(c.rhT > 0 && side === 'R'))) from = h.Mc || Ms;   // home: exactly on the grip
+    }
+    M = from === h.Mc ? h.M : h.O ? m4mul(from, h.O) : from;
+    if (key === '') near = 0.15; else if (from === h.Mc || FG_STICK[key]) near = 1; else { near = fgNear(h, M, c.cols()); if (key === 'rest' && h.M) near = Math.min(near, 1 - smooth(clamp((Math.hypot(M[12] - h.M[12], M[13] - h.M[13], M[14] - h.M[14]) - 0.012) / 0.07, 0, 1))); }
+    q = near >= 1 ? h.q : fgLerp(h.open, h.q, smooth(near)); lim = near > 0.9 ? h.q : null;
+  }
+  if (key === 'grenade' && ws.thrown) { near = 0.05; lim = null; q = h.open; }   // it has left the hand
+  // a change of hold (or a cut in what the animation asks): whatever the hand still lacks to its new place fades out in a springy moment (no jump, no slide)
+  if (S.wep !== W || !S.M) { S.E = null; S.x = null; S.clips.length = 0; S.fresh = 1; }
+  else if (S.key !== key || fgCut(S.T, M)) {
+    const D = m4mul(m4invRigid(M), S.M); S.E = { q: fgQ(D), p: [D[12], D[13], D[14]] }; if (S.E.q[3] < 0) S.E.q = S.E.q.map(v => -v); S.Et = 0;
+    if (S.c > 0.8 && S.key !== key && ws.s !== 'idle') fgPlay(S, 'letgo', 0.8);
+  }
+  if (S.fresh) S.fresh = 0;
+  if (near > 0.88 && S.c <= 0.88 && key !== '') { fgPlay(S, key === 'palm' || key === 'push' || key === 'top' || key === 'under' ? 'seat' : 'grab', 1); }
+  S.T = M; S.c = near; S.key = key; S.wep = W; S.h = h; S.Et += dt;
+  if (S.E) { const x = S.Et * FG.lam, k = (1 + x) * Math.exp(-x); if (k < 0.004) S.E = null; else M = m4mul(M, fgM(qSlerpN([0, 0, 0, 1], S.E.q, k), vscale(S.E.p, k))); }
+  S.M = M;
+  // movements laid over the hold
+  const t = S.t, qh = S.x && S.qh ? S.qh : (S.qh = Float64Array.from(q)), ke = 1 - Math.exp(-dt * 30); for (let i = 0; i < 22; i++) t[i] = (qh[i] += (q[i] - qh[i]) * ke);
+  const ho = [0, 0, 0, 0, 0, 0], idx = side === 'R' && h && h.safe ? fgIndex(S, h, t, c) : 0;
+  for (let n = S.clips.length - 1; n >= 0; n--) {
+    const cl = S.clips[n], C = FG.C[cl.n]; cl.t += dt; const f = cl.t * 60, i0 = Math.floor(f), a = C.v[i0], b = C.v[i0 + 1]; if (!a || !b) { S.clips.splice(n, 1); continue; }
+    const u = f - i0; for (let j = 0; j < C.ch.length; j++) { const ch = C.ch[j], x = (a[j] + (b[j] - a[j]) * u) * cl.a; if (ch < 22) { if (!(idx && ch > 0 && ch < 5 && cl.n !== 'fireR')) t[ch] += x; } else ho[ch - 22] += x; }
+  }
+  if (side === 'L') { ho[0] *= -1; ho[4] *= -1; ho[5] *= -1; }
+  // life: the fingers are never quite still (more so when tired or hurt)
+  { const A = 0.004 + (HX.tremA || 0) * 0.6, n = HX.t || 0, o = side === 'L' ? 3.1 : 0; for (let i = 0; i < 4; i++) { t[2 + 4 * i] += A * Math.sin(n * (7.1 + i * 1.3) + i * 2.1 + o); t[3 + 4 * i] += A * 0.8 * Math.sin(n * (9.7 - i * 0.9) + i + o); } t[18] += A * Math.sin(n * 5.3 + o); t[0] += 0.03 * Math.sin(n * 1.35 + o); }
+  // the hand's own jolts, felt in its own frame (camera space, so the weapon's kick and sway are in it)
+  let hc = m4mul(c.local, M); const pw = [hc[12] - hc[4] * 0.09, hc[13] - hc[5] * 0.09, hc[14] - hc[6] * 0.09];
+  if (S.pv && dt > 0) { const v = vscale(vsub(pw, S.pv), 1 / dt), av = vscale(vsub(v, S.vv), 1 / Math.max(dt, 1 / 120)); S.vv = v; const L = vlen(av), A = L > 60 ? vscale(av, 60 / L) : av; S.a = vlerp(S.a, A, 1 - Math.exp(-dt * 60)); }
+  S.pv = pw;
+  const X = [hc[0], hc[1], hc[2]], Y = [hc[4], hc[5], hc[6]], Z = [hc[8], hc[9], hc[10]], up = [CAM.world[1], CAM.world[5], CAM.world[9]];
+  const gl_ = [vdot(up, X), vdot(up, Y), vdot(up, Z)].map(v => -9.8 * v); S.g = S.g ? vlerp(S.g, gl_, 1 - Math.exp(-dt * 2.5)) : gl_;   // the muscles have long since taken up the steady weight
+  const mir = side === 'L' ? -1 : 1, F = [0, 1, 2].map(i => (-vdot(S.a, [X, Y, Z][i]) + gl_[i] - S.g[i]) * (i ? 1 : mir));
+  const tr = fgPhys(S, t, lim, F, near, idx, dt);
+  // the wrist trails the hand on its way (weight), and settles with a small swing
+  { const k0 = 230, d0 = 17; for (let i = 0; i < 3; i++) { const f = i === 0 ? F[2] * 5 : i === 2 ? -F[0] * 4 * mir : 0; let n = dt; while (n > 1e-6) { const h_ = Math.min(n, 1 / 240); S.wv[i] += (f * (1 - 0.8 * near) - k0 * S.w[i] - d0 * S.wv[i]) * h_; S.w[i] = clamp(S.w[i] + S.wv[i] * h_, -0.3, 0.3); n -= h_; } } }
+  const rx = ho[3] + S.w[0], ry = ho[4], rz = ho[5] + S.w[2];
+  hc = m4mul(hc, fgM(qMul(qAxis([0, 0, 1], rz), qMul(qAxis([0, 1, 0], ry), qAxis([1, 0, 0], rx))), [ho[0], ho[1], ho[2]]));
+  if (FG.dbg) FG.dbg(side, S, { key, near, M, hc });
+  return [hc, S.pose];
+}
+// the trigger finger: straight along the frame when it has no business inside the guard, on the trigger, and through it
+function fgIndex(S, h, t, c) {
+  const R = HX.st && HX.st.R || {}, d = smooth(clamp(R.dsc || 0, 0, 1)), p = smooth(clamp(R.tp || 0, 0, 1));
+  for (let j = 0; j < 4; j++) t[1 + j] += (h.safe[j] - t[1 + j]) * d;
+  const e = p * (1 - d); t[2] += 0.05 * e; t[3] += 0.17 * e; t[4] += 0.10 * e; return Math.max(d, e) > 0.01 ? 1 : 0.5;
+}
+// 22 joints as driven masses, 240 steps a second. t: where the muscles pull; lim: the part the hand holds; F: what the hand's
+// jolts and the changing pull of gravity do to the fingers (hand frame, m/s2); near 1: a firm grip, 0: a loose, swinging hand
+function fgPhys(S, t, lim, F, near, idx, dt) {
+  if (!S.x) { S.x = Float64Array.from(t); S.v.fill(0); }
+  const x = S.x, v = S.v, w = lerp(FG.w0, FG.w1, near), z = lerp(FG.z0, FG.z1, near), g = FG.g * lerp(1, 0.4, near);
+  let n = Math.max(1, Math.round(dt * 240)); const h = dt / n; if (n > 12) n = 12;
+  for (; n > 0; n--) {
+    for (let i = 0; i < 22; i++) {
+      let to = t[i], ex = 0; const f = i - 1, fi = f >> 2, j = f & 3;
+      if (i > 0 && i < 17) {
+        if (j === 0) ex = 1.2 * F[0] / 0.075 * Math.cos(x[i + 1]);
+        else {   // the bend is pushed by what lies across the segment as it is turned now
+          const b = 1 + 4 * fi, a = x[b + 1] + (j > 1 ? x[b + 2] : 0) + (j > 2 ? x[b + 3] : 0); ex = 1.5 * (F[1] * Math.sin(a) + F[2] * Math.cos(a)) / (j === 1 ? 0.085 : j === 2 ? 0.05 : 0.026);
+          if (j === 3) to += 0.45 * (x[i - 1] - t[i - 1]);                                                                  // one tendon bends both last joints
+          else if (!(idx && fi === 0)) { if (fi > (idx ? 1 : 0)) to += 0.16 * (x[i - 4] - t[i - 4]); if (fi < 3) to += 0.16 * (x[i + 4] - t[i + 4]); }   // neighbours are pulled along
+        }
+      } else if (i === 17) ex = -0.8 * F[0] / 0.09; else if (i === 18) ex = 0.8 * F[2] / 0.09; else if (i > 18) ex = 0.8 * F[2] / 0.06;
+      const wi = w * FG.f[i], q = clamp(ex * g, -700, 700); let A = q + wi * wi * (to - x[i]) - 2 * z * wi * v[i];
+      if (lim && i > 0 && (i < 17 ? j > 0 && !(idx === 1 && fi === 0) : i > 18)) { const o = x[i] - lim[i] - 0.035; if (o > 0) { A -= 9000 * Math.min(o, 0.1) + (v[i] > 0 ? 90 * v[i] : 0); } }   // flesh, then metal
+      v[i] += A * h;
+    }
+    for (let i = 0; i < 22; i++) { x[i] += v[i] * h; if (i > 0 && i < 17 && ((i - 1) & 3)) { const lo = ((i - 1) & 3) === 1 ? -0.45 : -0.12; if (x[i] < lo) { x[i] = lo; if (v[i] < 0) v[i] *= -0.2; } else if (x[i] > 1.9) { x[i] = 1.9; v[i] = 0; } } }
+  }
+  if (!(x[2] === x[2])) { S.x = Float64Array.from(t); S.v.fill(0); }
+  const y = S.x; S.pose = { q: y, sp: [y[1], y[5], y[9], y[13]], f: [[y[2], y[3], y[4]], [y[6], y[7], y[8]], [y[10], y[11], y[12]], [y[14], y[15], y[16]]], th: { abd: y[17], opp: y[18], f: [y[19], y[20], y[21]] } };
+  return S.pose;
+}
+// what happens to the soldier sets the movements off (11i keeps the clock: trigger, discipline, re-grips, idle)
+function fgEvents(c) {
+  const R = fgState('R'), L = fgState('L'), E = FG.ev || (FG.ev = {}), hx = HX.st || {}, bow = !!c.mdl.bow, w = WEAPONS[PLY.cur] || {}, busyL = c.ws.s === 'reload' || c.ws.s === 'grenade', busyR = c.ws.s === 'bolt' || (busyL && c.KS && c.ws.s === 'reload');
+  if (!HX.on) { E.shot = VM.cycT0; return; }
+  if (E.shot !== undefined && E.shot !== VM.cycT0) { const k = clamp((w.recoil ? w.recoil[0] : 1) * 0.9, 0.55, 1.7); if (bow) { fgPlay(R, 'looseR'); fgPlay(L, 'looseL', 0.8); } else { fgPlay(R, 'fireR', k); fgPlay(L, 'fireL', k * (1 - 0.35 * c.a)); } } E.shot = VM.cycT0;
+  const hurt = PLY.ent ? PLY.ent.lastHurt : 0; if (E.hurt !== undefined && E.hurt !== hurt) { fgPlay(R, 'hurt', 0.8); fgPlay(L, 'hurt'); } E.hurt = hurt;
+  const land = (PLY.landV || 0) < -0.09; if (land && !E.land) { fgPlay(R, 'land', 0.8); fgPlay(L, 'land'); } E.land = land;
+  for (const [s, S, busy, n] of [['R', R, busyR, 'regripR'], ['L', L, busyL, 'regripL']]) {
+    const h = hx[s]; if (!h) continue;
+    if (h.rg >= 0 && !(S.rg >= 0) && !busy && !(bow && s === 'R')) fgPlay(S, n, c.a > 0.5 ? 0.45 : bow ? 0.5 : 0.9); S.rg = h.rg;
+    if (h.fid && S.fid !== h.fid && !busy && !(bow && s === 'R')) fgPlay(S, h.fid, s === 'R' && h.fid === 'flex' ? 0.6 : 1); S.fid = h.fid;
+  }
+}
+// both hands of a weapon that has its holds; false: the contact solver does it
+function fgBoth(hR, hL, pR, pL, c) {
+  fgEvents(c); let cl = null; const inv = m4invRigid(c.local);
+  c.inv = inv; c.cols = () => { if (!cl) { cl = c.mdl.handCols ? c.mdl.handCols(c.KS || { gen: c.gen }) : []; if (c.ws.s === 'grenade' && VM.grenC) for (const [a, b, r] of VM.grenC) cl.push(hcCapsule(m4xf(inv, a), m4xf(inv, b), r)); } return cl; };
+  const r = fgHand('R', hR, c), l = fgHand('L', hL, c); return [r[0], r[1], l[0], l[1]];
+}
 // The wrist stays a wrist: the forearm may lean from the hand's line only as far as a real one bends (about 52 degrees
 // forward and back, 26 sideways); past that the elbow gives way instead. Camera space, a short lag for weight.
-const FPW = { fe: 0.9, dev: 0.46, soft: 0.55, lag: 16, FA: 0.31, top: -0.17, wide: 0.27 };
+const FPW = { fe: 0.9, pf: 1.2, dev: 0.46, soft: 0.55, lag: 16, FA: 0.31, top: -0.17, wide: 0.27 };
 function fpElbow(side, S, E, W, Hm, dt) {
   const st = FPH.st[side], [X, Y, Z] = m4cols(Hm), f = vnorm(vsub(E, W)), c = clamp(vdot(f, Y), -1, 1), th = Math.acos(c), a = vdot(f, X), b = vdot(f, Z), r = Math.hypot(a, b);
   let g = f;
   if (r > 1e-4) {
-    const mx = 1 / Math.hypot(b / r / FPW.fe, a / r / FPW.dev), k = mx * FPW.soft, t = th < k ? th : k + (mx - k) * Math.tanh((th - k) / (mx - k));
+    const mx = 1 / Math.hypot(b / r / (b > 0 ? FPW.pf : FPW.fe), a / r / FPW.dev), k = mx * FPW.soft, t = th < k ? th : k + (mx - k) * Math.tanh((th - k) / (mx - k));
     g = vadd(vscale(Y, Math.cos(t)), vadd(vscale(X, a / r * Math.sin(t)), vscale(Z, b / r * Math.sin(t))));
   } else if (c < 0) g = Y;
   // never up into the picture: the elbow stays under the wrist's own height plus a little
-  if (g[1] > 0.12) g = vnorm([g[0], 0.12, g[2]]);
+  if (g[1] > 0.05) g = vnorm([g[0], 0.05, g[2]]);
   // and the elbow itself stays out of the picture: under it, or off to its own side; the forearm turns as little as it must
   const m = side === 'L' ? -1 : 1, vis = (h) => { const y = W[1] + FPW.FA * h[1] - FPW.top, x = FPW.wide - m * (W[0] + FPW.FA * h[0]); return y > 0 && x > 0 ? (y * x / Math.hypot(y, x)) : 0; };
   if (vis(g) > 0) {
@@ -13516,6 +13678,7 @@ function fpElbow(side, S, E, W, Hm, dt) {
     for (let t = 0.14; t > 0.01; t *= 0.6) for (const [dp, dq] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const e = cost(D(P0[0] + dp * t, P0[1] + dq * t)); if (e < bst) { bst = e; P0 = [P0[0] + dp * t, P0[1] + dq * t]; } }
     g = D(P0[0], P0[1]);
   }
+  if (m * g[0] < 0.09) g = vnorm([0.09 * m, g[1], g[2]]);   // an elbow keeps to its own side of the hand: the arms never cross
   st.f = st.f ? vnorm(vlerp(st.f, g, 1 - Math.exp(-(dt || 1 / 60) * FPW.lag))) : g;
   return vadd(W, vscale(st.f, FPW.FA));
 }
@@ -16112,7 +16275,7 @@ function updateViewmodel(dt, now) {
       const g = k < 0.3 ? 1 - k / 0.3 * 0 : 1;
       // clip comes from above into receiver
       const ci = clamp((k - 0.25) / 0.3, 0, 1);
-      magOff = k < 0.25 ? [0, 0.35, 0.1] : vlerp([0, 0.18, 0.06], [0, 0, 0], smooth(ci));
+      magOff = !fpOn() ? (k < 0.25 ? [0, 0.35, 0.1] : vlerp([0, 0.18, 0.06], [0, 0, 0], smooth(ci))) : k < 0.2 ? [-0.2, -0.3, 0.16] : k < 0.38 ? vadd(vlerp([-0.2, -0.3, 0.16], [-0.012, 0.075, 0.03], smooth((k - 0.2) / 0.18)), vscale([-0.05, 0.05, 0], Math.sin((k - 0.2) / 0.18 * PI))) : vlerp([-0.012, 0.075, 0.03], [0, 0, 0], smooth(clamp((k - 0.4) / 0.15, 0, 1)));
       magVis = k > 0.2 && k < 0.75 || k >= 0.75;
       lhT = smooth(clamp((k - 0.12) / 0.1, 0, 1)) * (1 - smooth(clamp((k - 0.6) / 0.12, 0, 1)));
       if (PLY.cur === 'kar98') { rhT = smooth(clamp(k / 0.08, 0, 1)) * (1 - smooth(clamp((k - 0.88) / 0.08, 0, 1))); boltRot = k < 0.12 ? k / 0.12 : k > 0.86 ? 1 - (k - 0.86) / 0.1 : 1; boltBack = k < 0.12 ? 0 : k > 0.8 ? clamp(1 - (k - 0.8) / 0.06, 0, 1) : 1; boltRot = clamp(boltRot, 0, 1); }
@@ -16204,16 +16367,18 @@ function updateViewmodel(dt, now) {
       // the whole hand wraps the grenade (body ~31 mm round, fuze on top): it closes onto it rather than taking a set curl
       pL = VM.grenPose || (VM.grenPose = Object.assign({}, HAND_POSES.hold, { g: [1, 1, 1, 1, 1] }));
       const gc = vadd(gp, [0.01, 0, 0]); VM.grenC = d > 0.15 ? [[vadd(gc, [0, -0.012, 0]), vadd(gc, [0, 0.012, 0]), 0.031], [vadd(gc, [0, 0.042, 0]), vadd(gc, [0, 0.064, 0]), 0.009]] : null;
-      DYN.push({ mesh: MODELS.grenade, m: m4mul(CAM.world, m4trs(vadd(gp, [0.01, 0.0, 0.0]), 0, 0, 0)), vm: true });
+      if (!(ws.thrown && fpOn())) DYN.push({ mesh: MODELS.grenade, m: m4mul(CAM.world, m4trs(vadd(gp, [0.01, 0.0, 0.0]), 0, 0, 0)), vm: true });
     }
     // ---- living hands (11i_handpro): motion layers for this frame, the editor's grip overrides ----
     hxTick(dt, { mdl, ws, a, sIn, KS, lhT, rhT });
-    if (CHR.ready && !VM.oldArms) {
+    const fgb = CHR.ready && !VM.oldArms && fgOn(PLY.cur) && !HXE.on;
+    if (fgb) { handsInit(); [hR, pR, hL, pL] = fgBoth(hR, hL, pR, pL, { wep: PLY.cur, mdl, ws, a, sIn, KS, lhT, rhT, dt, local, gen: { magOff, magVis, cu: VM.cycU } }); }
+    if (CHR.ready && !VM.oldArms && !fgb) {
       const restR = !(rhT > 0.01) && ws.s !== 'bolt' && !(KS && ws.s === 'reload'), restL = !(lhT > 0.01) && ws.s !== 'reload' && ws.s !== 'grenade';
       [hR, pR] = hxGripApply(mdl, HF, 'R', hR, pR, restR, KS); [hL, pL] = hxGripApply(mdl, HF, 'L', hL, pL, restL, KS);
     }
     // ---- hand solver: every finger stops on the metal it reaches (weapons that list their colliders) ----
-    if (CHR.ready && !VM.oldArms && mdl.handCols && !VM.noHandSolve && handsInit()) {
+    if (CHR.ready && !VM.oldArms && !fgb && mdl.handCols && !VM.noHandSolve && handsInit()) {
       const cols = mdl.handCols(KS || { gen: { magOff, magVis, cu: VM.cycU } }), inv = m4invRigid(local);
       if (ws.s === 'grenade' && VM.grenC) for (const [a, b, r] of VM.grenC) cols.push(hcCapsule(m4xf(inv, a), m4xf(inv, b), r));
       const solve = (side, hm, pose) => {
@@ -19018,7 +19183,7 @@ function simulate(sec, renderEvery = 0) {
   return (performance.now() - t0) / frames;
 }
 boot();
-window.__AU = AU; window.__AUX = { mkBuf, mkLoop, gunSynth, GUNSND, hitSynth }; window.__G = { m4trs, FPT, FPG, FPH, FPW, fpElbow, fpArm, fpInit, SLIDEMOVE, SLSND, slideSndTick, slideSndStop, FCAP, FPSM, DYNR, dynResTick, MCALL, matchCall, REVG, PUM, PUC, PUK, puFov, MUS, MUSMIX, musTick, SWSND, switchSnd, FIRESYNC, GUNREC, gunshotRec, netTick, lobbyRoom, NET, openNet, netRooms, rayCharacters, PLY_: () => PLY, netHostStart, netWaitTick, netFrozen, avDefault, avMake, mktTick, MKDRY, gunshot, TAILV: () => TAILV, REFL, mktReflPass, moveChar, GLIDE, mktGeometry, mktRng, ML, L, MK, MKGD, ROOMAC, MKAU, mktDoorSnd, mktHumTick, mkgCatalog, mktDrawGoods, mktLightAt, glc: () => gl, AMB: () => AMB, walkable, floorAt, aabbHit, buildNav, MKT, MKTL, DOORK, mktDoorToggle, mktReset, mktNetOut, mktNetIn, mktBreak, mktGlassRay, buildMarket, wantMap, hitMarker, AMBMIX, ambLevel, ambApply, killStreak, killSound, killOnce, KILLSND, surfaceAt, footstep, STEP_CREDITS, VOICES, BWS, audioInit, gunshot, updateAmbience, AMBf: () => AMB, AMBPK, AMB_EV, ambWar, ambShot, ambSfx, ECHO, GUNMIX, HX, HXP, HXW, HXE, HGRIP: () => HGRIP, hgSave, hxInspect, hxeOpen, hxeClose, hxTick, hxDyn, hxContacts, HELM, helmKnock, helmPrep,  gunIcon, hudUpdate, dynResTick, R, DYNR, raycast, LIGHTS, spawnBolt, QB, handPenDetail, handSelfPen, hcDist, hcSDF, handUpdate, m4unit, KPOSE, HANDS, handsInit, handFK, handSolve, handSolve1, handPenetration, karHandCols, renderScene, stepRender: (dt) => { simulate(dt); DYN.length = 0; renderScene(true, 0); }, renderAt: (p, yaw, pitch) => { DYN.length = 0; CAM.p = p; CAM.yaw = yaw; CAM.pitch = pitch; CAM.roll = 0; renderScene(false, 0, true); }, ANIM, VMS, CHR, KARM, KAR, THM, MP4G, UGS, ugsVMState, ugsReloadPlan, ugsKnobHand, karQ, kFrameAt, karDraw, karBoltM, karReloadPlan, karReloadEvents, karVMState, startReload, chNew, chPose, chJoints, chClipAt, chFingers, chArmTo, chPalette, clipAt, animJoints, hitMarker, playerShoot, VMR, handMesh, HAND_POSES, HANDMESH, m4trs, m4mul, m4xf, VM_SKIN, HITSEQ, LAY, throwGrenade, NET, netJoin, netConnect, netLeave, openNet, buildSoldierMeshes, vmProject, camProject, MODELS, FX_FLASH, addWorldFlash, curAds, equipLoadout, openArmory, OPTICS, PLY_OPT: () => PLY.optics, gripHand, GRIP_THUMB, buildHandMesh, UNIF, botGrenade, endMatch, showEnd, simulate, updateBot, botSpawn, makeBot, fireBullet, die, GAME, ENTS, PLY, CAM, W, NAV, RANGE, rangeHud, chTexLoad, useMap, MAPS, FOR, FL, TERR, groundH, moveChar, IN, FX, VM, startMatch, pickSpawn, ffaSpots, FFASP, beginPlay, damageEntity, poseSoldier, R, WEAPONS, CORPSES, GRENS, explode, ARROWS, LB_BODY, LBM, LBC, LBS, LBVM, LBH, LBT, lbK, lbTipAt, lbDZ, TK, tkLine, tkLen, tkLeave, lbLHand, lbRHook, handFrame, HAND_POSES, lbSlowmo, lbPop, lbWarp, IN, VM };
+window.__AU = AU; window.__AUX = { mkBuf, mkLoop, gunSynth, GUNSND, hitSynth }; window.__G = { FG, fgState, m4trs, FPT, FPG, FPH, FPW, fpElbow, fpArm, fpInit, SLIDEMOVE, SLSND, slideSndTick, slideSndStop, FCAP, FPSM, DYNR, dynResTick, MCALL, matchCall, REVG, PUM, PUC, PUK, puFov, MUS, MUSMIX, musTick, SWSND, switchSnd, FIRESYNC, GUNREC, gunshotRec, netTick, lobbyRoom, NET, openNet, netRooms, rayCharacters, PLY_: () => PLY, netHostStart, netWaitTick, netFrozen, avDefault, avMake, mktTick, MKDRY, gunshot, TAILV: () => TAILV, REFL, mktReflPass, moveChar, GLIDE, mktGeometry, mktRng, ML, L, MK, MKGD, ROOMAC, MKAU, mktDoorSnd, mktHumTick, mkgCatalog, mktDrawGoods, mktLightAt, glc: () => gl, AMB: () => AMB, walkable, floorAt, aabbHit, buildNav, MKT, MKTL, DOORK, mktDoorToggle, mktReset, mktNetOut, mktNetIn, mktBreak, mktGlassRay, buildMarket, wantMap, hitMarker, AMBMIX, ambLevel, ambApply, killStreak, killSound, killOnce, KILLSND, surfaceAt, footstep, STEP_CREDITS, VOICES, BWS, audioInit, gunshot, updateAmbience, AMBf: () => AMB, AMBPK, AMB_EV, ambWar, ambShot, ambSfx, ECHO, GUNMIX, HX, HXP, HXW, HXE, HGRIP: () => HGRIP, hgSave, hxInspect, hxeOpen, hxeClose, hxTick, hxDyn, hxContacts, HELM, helmKnock, helmPrep,  gunIcon, hudUpdate, dynResTick, R, DYNR, raycast, LIGHTS, spawnBolt, QB, handPenDetail, handSelfPen, hcDist, hcSDF, handUpdate, m4unit, KPOSE, HANDS, handsInit, handFK, handSolve, handSolve1, handPenetration, karHandCols, renderScene, stepRender: (dt) => { simulate(dt); DYN.length = 0; renderScene(true, 0); }, renderAt: (p, yaw, pitch) => { DYN.length = 0; CAM.p = p; CAM.yaw = yaw; CAM.pitch = pitch; CAM.roll = 0; renderScene(false, 0, true); }, ANIM, VMS, CHR, KARM, KAR, THM, MP4G, UGS, ugsVMState, ugsReloadPlan, ugsKnobHand, karQ, kFrameAt, karDraw, karBoltM, karReloadPlan, karReloadEvents, karVMState, startReload, chNew, chPose, chJoints, chClipAt, chFingers, chArmTo, chPalette, clipAt, animJoints, hitMarker, playerShoot, VMR, handMesh, HAND_POSES, HANDMESH, m4trs, m4mul, m4xf, VM_SKIN, HITSEQ, LAY, throwGrenade, NET, netJoin, netConnect, netLeave, openNet, buildSoldierMeshes, vmProject, camProject, MODELS, FX_FLASH, addWorldFlash, curAds, equipLoadout, openArmory, OPTICS, PLY_OPT: () => PLY.optics, gripHand, GRIP_THUMB, buildHandMesh, UNIF, botGrenade, endMatch, showEnd, simulate, updateBot, botSpawn, makeBot, fireBullet, die, GAME, ENTS, PLY, CAM, W, NAV, RANGE, rangeHud, chTexLoad, useMap, MAPS, FOR, FL, TERR, groundH, moveChar, IN, FX, VM, startMatch, pickSpawn, ffaSpots, FFASP, beginPlay, damageEntity, poseSoldier, R, WEAPONS, CORPSES, GRENS, explode, ARROWS, LB_BODY, LBM, LBC, LBS, LBVM, LBH, LBT, lbK, lbTipAt, lbDZ, TK, tkLine, tkLen, tkLeave, lbLHand, lbRHook, handFrame, HAND_POSES, lbSlowmo, lbPop, lbWarp, IN, VM };
 
 })();</script>
 <script>
