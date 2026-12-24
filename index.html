@@ -6351,11 +6351,12 @@ function renderFrame(drawViewmodel) {
       for (const d of DYN) if (d.mesh.gun && d.vm && !d.blend) drawGun(ug, d, 0.06 + (1 - (VM.sunK ?? 1)) * 0.2);
       gl.useProgram(P.lit.p); setLitUniforms(u, vvp); gl.uniform1f(u.uShadowOn, 0); gl.uniform3fv(u.uSunCol, vscale(ENV.sunCol, VM.sunK ?? 1));
     }
-    if (P.char && DYN.some(d => d.ch && d.vm)) {
+    if (DYN.some(d => d.fp)) { fpDrawAll(vvp); gl.useProgram(P.lit.p); setLitUniforms(u, vvp); gl.uniform1f(u.uShadowOn, 0); gl.uniform3fv(u.uSunCol, vscale(ENV.sunCol, VM.sunK ?? 1)); }
+    if (P.char && DYN.some(d => d.ch && d.vm && !d.fp)) {
       const uc = setCharUniforms(vvp);
       gl.uniform1f(uc.uShadowOn, 0); gl.uniform3fv(uc.uSunCol, vscale(ENV.sunCol, VM.sunK ?? 1));
       const kl = vnorm(vadd(vadd(CAM.up, vscale(CAM.fwd, 0.6)), vscale(CAM.right, 0.15))); gl.uniform4f(uc.uVML, kl[0], kl[1], kl[2], 1.1 * (0.45 + 0.55 * (VM.sunK ?? 1)));
-      for (const d of DYN) if (d.ch && d.vm) drawChar(uc, d);
+      for (const d of DYN) if (d.ch && d.vm && !d.fp) drawChar(uc, d);
       gl.useProgram(P.lit.p); setLitUniforms(u, vvp); gl.uniform1f(u.uShadowOn, 0); gl.uniform3fv(u.uSunCol, vscale(ENV.sunCol, VM.sunK ?? 1));
     }
     if (P.gun && DYN.some(d => d.blend && d.vm)) {   // the optic's glass over the weapon and the hands
@@ -12218,6 +12219,7 @@ const H_LIM = { f: [[-0.35, 1.62], [0, 1.92], [0, 1.45]], t: [[-0.3, 1.0], [-0.2
 function handsInit() {
   if (HANDS.ready) return true;
   if (!CHR.ready) return false;
+  if (fpOn()) return fpHands();
   const sc = VM.chSc ?? 1.1, B = CHR.B, zero = { f: [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]], sp: [0, 0, 0, 0], th: { abd: 0, opp: 0, f: [0, 0, 0] } };
   for (const k of ['R', 'L']) {
     const S = CHR.side[k], s = k === 'R' ? 'Right' : 'Left', ch = chNew();
@@ -12289,7 +12291,7 @@ function handFK(k, pose) {
     for (let j = 0; j < 3; j++) { m = qMul(m, qAxis(X, -fl[j])); p = vadd(p, qRot(m, c.seg[j])); J.push(p); }
     F.push(J);
   }
-  const T = pose.th, c = H.thumb; let m = qMul(qAxis(X, -T.opp), qAxis([0, 0, 1], -T.abd * mir)), p = c.root; const J = [p];
+  const T = pose.th, c = H.thumb; let m = qMul(qAxis(X, -T.opp), qAxis([0, 0, 1], -T.abd * mir)), p = c.root; if (H.G) m = qMul(m, H.G); const J = [p];
   const Th = (H.then || []).map(([o, r]) => [vadd(c.root, qRot(m, o)), r]);
   for (let j = 0; j < 3; j++) { m = qMul(m, qAxis(X, -T.f[j])); p = vadd(p, qRot(m, c.seg[j])); J.push(p); }
   return { F, T: J, Th };
@@ -12541,6 +12543,7 @@ function handSolve1(k, M, pose, cols, opt = {}) {
   const solveFinger = (i) => {
     const c = H.fing[i], a = out.f[i];
     const m0 = qAxis([0, 0, 1], (out.sp[i] || 0) * H.mir), want = a.slice();
+    if (g[i] && H.G) { fpWrap(a, want, opt.prev && opt.prev.f[i], (b, l0) => sweepChain(c.root, m0, c.seg, b, l0, H.rad.f[i], true, null), (b) => { let m = m0, p = c.root; const o = []; for (let j = 0; j < 3; j++) { m = qMul(m, qAxis(X, -b[j])); const v = qRot(m, c.seg[j]); curJ = j; o.push(segPen(p, v, H.rad.f[i][j], j < 2 ? H.rad.f[i][j + 1] : H.rad.f[i][j] * 0.85)); p = vadd(p, v); } return o; }); return; }
     sweepChain(c.root, m0, c.seg, a, H_LIM.f, H.rad.f[i], !!g[i], opt.prev && opt.prev.f[i], !!g[i]);
     if (!g[i]) {
       // a free finger whose posture is blocked: joint-by-joint escapes can trap it on the far side of a part, so the
@@ -12567,11 +12570,12 @@ function handSolve1(k, M, pose, cols, opt = {}) {
   mark('fingers');
   const selfCaps = () => { const fk = handFK(k, out), C = palmL.slice(); for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) C.push([fk.F[i][j], fk.F[i][j + 1], H.rad.f[i][j]]); return pack(C); };
   self = selfCaps();
-  const T = out.th, tc = H.thumb, tm = (abd, opp) => qMul(qAxis(X, -opp), qAxis([0, 0, 1], -abd * H.mir));
+  const T = out.th, tc = H.thumb, tm = (abd, opp) => { const q = qMul(qAxis(X, -opp), qAxis([0, 0, 1], -abd * H.mir)); return H.G ? qMul(q, H.G) : q; };
   // the thenar pads at a thumb base (abduction, opposition): worst sinking, and its cost
   const thenP = (abd, opp) => { if (!H.then || !H.then.length) return -1; const m = tm(abd, opp); let w = -1; for (const [o, r] of H.then) { const q = qRot(m, o), d = r - sdf2(tc.root[0] + q[0], tc.root[1] + q[1], tc.root[2] + q[2]); if (d > w) w = d; } return w; };
   const thenE = () => { const d = thenP(T.abd, T.opp); return d > TOL ? (d - TOL) * (d - TOL) * 4e6 : 0; };
-  sweepChain(tc.root, tm(T.abd, T.opp), tc.seg, T.f, H_LIM.t, H.rad.t, !!g[4], opt.prev && opt.prev.th.f);
+  if (H.G && (pose.fpT || g[0] || g[1] || g[4])) fpThumb(T, (abd, opp, f) => { let m = tm(abd, opp), p = tc.root; const o = [thenP(abd, opp)]; for (let j = 0; j < 3; j++) { m = qMul(m, qAxis(X, -f[j])); const v = qRot(m, tc.seg[j]); curJ = j; o.push(segPen(p, v, H.rad.t[j], j < 2 ? H.rad.t[j + 1] : H.rad.t[j] * 0.85)); p = vadd(p, v); } return o; }, opt.prev && opt.prev.th, pose.fpT);
+  else sweepChain(tc.root, tm(T.abd, T.opp), tc.seg, T.f, H_LIM.t, H.rad.t, !!g[4], opt.prev && opt.prev.th.f);
   mark('thumbSweep');
   { // the thumb's two inner bones still buried: swing the thumb round its base (abduction / opposition), nearest the
     // intended posture first, and take the first placement where both clear; the joints beyond are swept again
@@ -13163,12 +13167,13 @@ function hxInspectPose(dt, ws) {
 // ---- 4) the grip editor's overrides, applied to the hand frames and postures before the contact solve ----
 function hxGripApply(mdl, HF, side, hm, pose, rest, KS) {
   const ov = HGRIP[PLY.cur] && HGRIP[PLY.cur][side], wr = HX.on && hxW(PLY.cur).wrap, auto = wr && !(mdl.pistol && side === 'L') && wr[side];   // a pistol's support hand cups the other hand, not the metal
-  if (!ov && !auto) return [hm, pose];
+  const held = side === 'L' && fpOn() && !KS && HF.M && pose === HF.M.pose && FPT[PLY.cur] && FPT[PLY.cur].M ? 'M' : side, fo = !ov && fpOv(PLY.cur, held); if (fo) rest = held === 'M' || fpRest(rest, HF, side, KS, pose);
+  if (!ov && !auto && !fo) return [hm, pose];
   const S = HX.st[side] || (HX.st[side] = { tp: 0, dsc: 0, rg: -9, fid: null, fidT: 0 });
   S.gw = damp(S.gw ?? (rest ? 1 : 0), rest ? 1 : 0, 10, VM.dtLast || 1 / 60);
   const w = S.gw; if (w < 0.002) return [hm, pose];
   const d2r = PI / 180;
-  if (ov) { const p = ov.p || [0, 0, 0], r = ov.r || [0, 0, 0];
+  if (ov || fo) { const { p = [0, 0, 0], r = [0, 0, 0] } = ov || fo;
     if (p[0] || p[1] || p[2] || r[0] || r[1] || r[2]) hm = m4mul(hm, m4trs([p[0] * 0.001 * w, p[1] * 0.001 * w, p[2] * 0.001 * w], r[1] * d2r * w, r[0] * d2r * w, r[2] * d2r * w)); }
   if (w < 0.5) return [hm, pose];
   const hd = HF[side], base = typeof pose === 'object' ? pose : hd && hd.solved && pose === hd.pose ? hd.solved : (HAND_POSES[pose] || HAND_POSES.hold);
@@ -13179,6 +13184,7 @@ function hxGripApply(mdl, HF, side, hm, pose, rest, KS) {
   if (mm && mm.ver === HX.ver && mm.w === tag) return [hm, mm.out];
   const out = { f: base.f.map(r => r.slice()), sp: (base.sp || [0, 0, 0, 0]).slice(), th: { abd: base.th.abd, opp: base.th.opp, f: base.th.f.slice() }, g: (base.g || [0, 0, 0, 0, 0]).slice() };
   if (auto && !base.g) for (let i = 0; i < 5; i++) out.g[i] = auto[i];
+  if (fpOn()) fpGrip(out, PLY.cur, held);
   if (ov) {
     if (ov.f) for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) out.f[i][j] += ((ov.f[i] || [])[j] || 0) * d2r;
     if (ov.sp) for (let i = 0; i < 4; i++) out.sp[i] += (ov.sp[i] || 0) * d2r;
@@ -13319,6 +13325,233 @@ window.addEventListener('touchstart', (e) => {
   for (const t of e.changedTouches) if (t.clientX >= r.left - 12 && t.clientX <= r.right + 12 && t.clientY >= r.top - 12 && t.clientY <= r.bottom + 12) { hxInspect(); break; }
 }, { passive: true });
 // ---- end 11i_handpro.js ----
+
+// ---- 11j_fphands.js ----
+// ===== First-person arms, modelled in Blender =====
+// One arm (hands/arm.json, base64: 28-byte vertices as the soldier's, 36 bones) serves both sides, mirrored for the left. Its
+// skeleton: upper arm, three forearm bones (so the forearm twists along its length like radius and ulna), the hand,
+// fifteen finger bones, and a half-way bone in every joint that turns half the angle (knuckles keep their volume when
+// bent, the wrist does not wring). Everything is measured from this mesh: the contact solver (11g) gets this hand's
+// joints, skin thickness and palm, so any weapon that lists its colliders is gripped by it without further work.
+// Files missing: the soldier's own arms are used, as before.
+const FPH = { tint: [0.74, 0.63, 0.55], ready: false, off: false, B: 36, tex: 2048, st: { R: {}, L: {} } };
+const fpOn = () => FPH.ready && !FPH.off;
+async function fpInit(dir = 'hands/') {
+  if (FPH.ready || !CHR.ready) return;
+  try {
+    const get = async (f) => { const r = await fetch(dir + f); if (!r.ok) throw new Error(f + ' HTTP ' + r.status); return r; };
+    const bs = atob((await (await get('arm.json')).json()).b64), buf = Uint8Array.from(bs, c => c.charCodeAt(0)).buffer, hl = new DataView(buf).getUint32(0, true), D = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, hl)));
+    const vb = new Uint8Array(buf.slice(4 + hl, 4 + hl + D.nv * 28)), ib = new Uint16Array(buf.slice(4 + hl + D.nv * 28, 4 + hl + D.nv * 28 + D.ni * 2));
+    // the left arm: the right one mirrored across the hand
+    const vl = vb.slice(), dv = new DataView(vl.buffer), il = ib.slice();
+    for (let o = 0; o < vl.length; o += 28) { dv.setInt16(o, -dv.getInt16(o, true), true); dv.setInt8(o + 8, -dv.getInt8(o + 8)); dv.setInt8(o + 12, -dv.getInt8(o + 12)); dv.setInt8(o + 15, -dv.getInt8(o + 15)); }
+    for (let i = 0; i < il.length; i += 3) { const t = il[i + 1]; il[i + 1] = il[i + 2]; il[i + 2] = t; }
+    const mk = (v, x) => {
+      const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, v, gl.STATIC_DRAW);
+      [[4, gl.SHORT, false, 0], [4, gl.BYTE, true, 8], [4, gl.BYTE, true, 12], [2, gl.UNSIGNED_SHORT, true, 16], [4, gl.UNSIGNED_BYTE, false, 20], [4, gl.UNSIGNED_BYTE, true, 24]].forEach(([n, t, nm, of], i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, t, nm, 28, of); });
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, x, gl.STATIC_DRAW);
+      gl.bindVertexArray(null); return { vao, count: x.length };
+    };
+    const img = (f) => async () => createImageBitmap(await (await get(f)).blob(), CH_BMP);
+    FPH.dif = await chTexArray([img('dif_0.jpg'), img('dif_1.jpg'), img('dif_2.jpg')], gl.SRGB8_ALPHA8);
+    FPH.nrm = await chTexArray([img('nrm_0.jpg'), img('nrm_1.jpg'), img('nrm_2.jpg')], gl.RGBA8);
+    FPH.mesh = { R: mk(vb, ib), L: mk(vl, il) }; FPH.D = D;
+    P.fparm = program(FP_VS, FP_FS);
+    fpRig(); FPH.ready = true;
+    HANDS.ready = false; HANDS.cache = {}; HANDS.state = {};   // the solver re-reads the hand
+  } catch (err) { console.warn('First-person arms unavailable:', err && err.message); }
+}
+const fpQM = (r) => qFromBasis([r[0][0], r[1][0], r[2][0]], [r[0][1], r[1][1], r[2][1]], [r[0][2], r[1][2], r[2][2]]);   // rows -> quaternion
+function fpRig() {
+  const D = FPH.D, k = D.sc;
+  FPH.Q = D.Q.map(f => f.map(fpQM));                       // rest pose -> straight fingers, per bone
+  FPH.G = qAxis([0, 1, 0], D.roll);                        // the thumb's own bending plane
+  FPH.el = D.elbow; FPH.sh = D.shoulder; FPH.elLen = vlen(D.elbow);
+  FPH.n0 = vnorm(vcross(D.elbow, vsub(D.shoulder, D.elbow)));
+  // what the contact solver needs, for each side
+  FPH.hands = {};
+  for (const s of ['R', 'L']) {
+    const m = s === 'L' ? -1 : 1, mx = (p) => [p[0] * m * k, p[1] * k, p[2] * k], fin = (i) => ({ root: mx(D.J[i][0]), seg: [0, 1, 2].map(j => mx(vscale(D.S[i][j], D.L[i][j]))) });
+    const H = { mir: m, G: m < 0 ? [FPH.G[0], -FPH.G[1], -FPH.G[2], FPH.G[3]] : FPH.G, fing: [1, 2, 3, 4].map(fin), thumb: fin(0) };
+    H.rad = { f: [1, 2, 3, 4].map(i => D.rad[i].map(r => clamp(r * k, 0.006, 0.014))), t: D.rad[0].map((r, j) => clamp(r * k, 0.007, j ? 0.014 : 0.016)) };
+    H.palm = D.palm.map(([c, r]) => [mx(c), r * k]);
+    const heel = vscale(vlerp(H.fing[1].root, H.fing[2].root, 0.5), 0.12);
+    // the ball of the thumb moves with the thumb: given in the thumb's own frame
+    H.then = [[vlerp(heel, H.thumb.root, 0.7), 0.0125], [vadd(H.thumb.root, vscale(H.thumb.seg[0], 0.5)), H.rad.t[0] * 0.85]].map(([c, r]) => [vsub(c, H.thumb.root), r]);
+    H.then[0][0] = vscale(H.then[0][0], 0.4);
+    FPH.hands[s] = H;
+  }
+}
+function fpHands() { for (const s of ['R', 'L']) HANDS[s] = FPH.hands[s]; HANDS.ready = true; return true; }
+// The arm's palette for this frame: S, E, W shoulder, elbow, wrist (world), Hm the hand frame (world), pose the fingers.
+// out: 36 bones x 3 rows; oc: capsules of the fingers in the world (for their shade on the palm and on each other)
+function fpArm(side, S, E, W, Hm, pose, out, oc) {
+  const D = FPH.D, k = D.sc, mir = side === 'L' ? -1 : 1, st = FPH.st[side], X = [1, 0, 0];
+  const [hx, hy, hz] = m4cols(Hm), Hw = qFromBasis(hx, hy, hz), M1 = (q) => mir < 0 ? [q[0], -q[1], -q[2], q[3]] : q, mp = (p) => [p[0] * mir, p[1], p[2]];
+  // bone b: rotation q (world), the rest point c goes to p
+  const put = (b, q, c, p) => {
+    const x = q[0], y = q[1], z = q[2], w = q[3], o = b * 12;
+    const a00 = (1 - 2 * (y * y + z * z)) * k, a01 = 2 * (x * y - z * w) * k, a02 = 2 * (x * z + y * w) * k, a10 = 2 * (x * y + z * w) * k, a11 = (1 - 2 * (x * x + z * z)) * k, a12 = 2 * (y * z - x * w) * k, a20 = 2 * (x * z - y * w) * k, a21 = 2 * (y * z + x * w) * k, a22 = (1 - 2 * (x * x + y * y)) * k;
+    out[o] = a00; out[o + 1] = a01; out[o + 2] = a02; out[o + 3] = p[0] - (a00 * c[0] + a01 * c[1] + a02 * c[2]);
+    out[o + 4] = a10; out[o + 5] = a11; out[o + 6] = a12; out[o + 7] = p[1] - (a10 * c[0] + a11 * c[1] + a12 * c[2]);
+    out[o + 8] = a20; out[o + 9] = a21; out[o + 10] = a22; out[o + 11] = p[2] - (a20 * c[0] + a21 * c[1] + a22 * c[2]);
+  };
+  const toW = (p) => vadd(W, qRot(Hw, p));
+  put(4, Hw, [0, 0, 0], W);
+  // fingers: thumb first, then index to little
+  let no = 0;
+  for (let i = 0; i < 5; i++) {
+    let m, fl;
+    if (i === 0) { const T = pose.th; m = qMul(qMul(qAxis(X, -T.opp), qAxis([0, 0, 1], -T.abd)), FPH.G); fl = T.f; }
+    else { m = qAxis([0, 0, 1], (pose.sp && pose.sp[i - 1]) || 0); fl = pose.f[i - 1]; }
+    let p = vscale(D.J[i][0], k), Rp = [0, 0, 0, 1];
+    for (let j = 0; j < 3; j++) {
+      m = qMul(m, qAxis(X, -fl[j])); const R = qMul(m, FPH.Q[i][j]), c = mp(D.J[i][j]), pw = toW(mp(p));
+      put(5 + 3 * i + j, qMul(Hw, M1(R)), c, pw); put(20 + 3 * i + j, qMul(Hw, M1(qSlerpN(Rp, R, 0.5))), c, pw);
+      p = vadd(p, vscale(qRot(m, D.S[i][j]), D.L[i][j] * k)); Rp = R;
+      if (oc) { const e = toW(mp(p)), r = D.rad[i][j] * k; oc[no] = pw[0]; oc[no + 1] = pw[1]; oc[no + 2] = pw[2]; oc[no + 3] = Math.min(r, 0.0125) * 0.93; oc[no + 4] = e[0]; oc[no + 5] = e[1]; oc[no + 6] = e[2]; oc[no + 7] = 0; no += 8; }
+    }
+  }
+  // forearm: at the wrist it goes round with the hand, at the elbow with the upper arm's hinge, half-way between
+  const e0 = mp(FPH.el), ax = vnorm(vsub(E, W)), qs = qMul(qSwing(qRot(Hw, vnorm(e0)), ax), Hw), n1 = vcross(vsub(E, W), vsub(S, E)), nl = vlen(n1);
+  let tw = st.tw || 0;
+  if (nl > 1e-4) {
+    let n0 = qRot(qs, mp(FPH.n0)); if (mir < 0) n0 = vscale(n0, -1);
+    const a = Math.atan2(vdot(vcross(n0, n1), ax), vdot(n0, n1)); tw = st.tw === undefined ? a : st.tw + angWrap(a - st.tw); if (tw > 4) tw -= TAU; if (tw < -4) tw += TAU;
+  }
+  st.tw = tw; const t0 = clamp(tw, -2.4, 2.4), qe = qMul(qAxis(ax, t0), qs);
+  put(3, qMul(qAxis(ax, t0 * 0.1), qs), [0, 0, 0], W); put(2, qMul(qAxis(ax, t0 * 0.5), qs), vscale(e0, 0.5), vlerp(W, E, 0.5)); put(1, qe, e0, E);
+  put(35, qSlerpN(qs, Hw, 0.5), [0, 0, 0], W);
+  const us = vsub(mp(FPH.sh), e0); put(0, qMul(qSwing(vnorm(qRot(qe, us)), vnorm(vsub(S, E))), qe), e0, E);
+  return out;
+}
+function fpDraw(side, S, E, W, Hm, pose) {
+  const st = FPH.st[side], pal = st.pal || (st.pal = new Float32Array(FPH.B * 12)), oc = st.oc || (st.oc = new Float32Array(120));
+  fpArm(side, S, E, W, Hm, pose, pal, oc);
+  DYN.push({ ch: true, vm: true, fp: true, mesh: FPH.mesh[side], pal, oc, tint: FPH.tint, emis: 0.03 + (1 - (VM.sunK ?? 1)) * 0.16 });
+}
+// ---- how this hand takes hold ----
+// Where the thumb means to lie on each weapon (abduction, opposition, bends), per side; the solver lays it on the part.
+const FPT = {
+  thompson: {
+    R: {p: [4.39, 3.14, -5.51], r: [-5.04, -17.24, -3.02], fg: [[0.02, 0.95, 0.49], [0.77, 1.09, 0.69], [0.58, 1.15, 0.71], [0.37, 0.57, 0.96]], th: [0.27, 0.48, 0, 0.2, 0.6], s0: 0.02},
+    L: {p: [4.05, -11.32, -1.49], r: [1.22, 23.85, -7.09], fg: [[0, 1.35, 0.13], [1.01, 0.71, 0], [1.39, 0.35, 0.14], [1.44, 1.35, 0.95]], th: [0.15, 0.6, -0.15, -0.2, 0.1]},
+  },
+  garand: {
+    R: {p: [-7.02, -6.72, -0.71], r: [-3.26, -9.66, -5.33], fg: [[0.03, 0.5, 0.29], [0.32, 0.38, 1.45], [0.88, 1.04, 0.86], [1.02, 0.6, 0.85]], th: [0.71, 1.08, 0, 0.54, 0.47], s0: -0.04},
+    L: {p: [5.03, 3.01, 7.01], r: [6.51, 20.62, 3.62], fg: [[0.1, 0, 0], [0.44, 0.56, 0.31], [0.81, 0.44, 0], [1.29, 0.23, 0.16]], th: [0, 0.6, 0, -0.2, -0.18]},
+    M: {p: [-10.7, -5, 2.26], r: [0.85, -14.36, 21.68], fg: [[1.2, 1.45, 1], [0.83, 0.99, 1.15], [0.21, 0.56, 0.42], [0.2, 0, 0.06]], th: [0.39, 1.18, 0, 0.06, 0.27]},
+  },
+  kar98: {
+    R: {p: [-4.19, -4.61, 1.54], r: [4.73, -3.8, -5.7], fg: [[0.19, 0.55, 0.31], [0.72, 1.46, 0], [1.13, 0.96, 0.6], [1.32, 0.43, 0.51]], th: [0.6, 1.05, 0, 0.39, 0.63], s0: -0.12},
+    L: {p: [8.29, 7.07, 8.97], r: [8.07, 10.65, -9.19], fg: [[0.55, 0.73, 0.46], [1.25, 0.39, 0.49], [1.34, 0.5, 0.27], [1.55, 0.22, 0]], th: [0.46, 0.2, 0, 0.3, 0.27]},
+  },
+  mp40: {
+    R: {p: [10.95, -8.31, -5.93], r: [-0.97, -16.74, -6.22], fg: [[0.25, 0.92, 0.26], [0.67, 0.65, 1.45], [0.91, 0.82, 0.77], [0.72, 0.6, 0.26]], th: [0.6, 0.6, 0.35, 0.55, -0.17], s0: -0.1},
+    L: {p: [2.94, -4.91, -5.58], r: [-0.74, 1.24, -6.68], fg: [[0.5, 1.35, 0.43], [0.86, 1.07, 0.92], [0.68, 1.13, 0.67], [0.4, 0.61, 0.47]], th: [1.02, 0.65, 0, 0.3, 0.63]},
+  },
+  colt: {
+    R: {p: [-2.61, 19.04, 9.61], r: [15.24, -1.58, 1.74], fg: [[0.51, 0.39, 0.33], [1.08, 0.64, 0.97], [1.22, 0.74, 0.47], [1.62, 1.35, 0.95]], th: [0.24, 0.99, -0.24, 0.53, 0.89], s0: -0.02},
+  },
+  webley: {
+    R: {p: [-11.32, 8.96, 1.55], r: [5.9, -3.67, 0.24], fg: [[-0.01, 0.94, 0.69], [0.96, 0.97, 0.79], [0.73, 0.7, 0.97], [0.59, 0.63, 0.66]], th: [0.73, 1.02, 0, 0.52, 0.53], s0: -0.03},
+  },
+};
+const FPG = { w: [0.5, 1, 1.5], near: 0.014, reach: 0.035, kGap: 4.5e4, kPen: 4e6, kWant: 0.35 };
+function fpGrip(out, wep, side) {
+  const t = (FPT[wep] || {})[side]; if (!t) return;
+  out.th = { abd: t.th[0], opp: t.th[1], f: t.th.slice(2) }; out.fpT = 1; out.f = t.fg.map(r => r.slice()); if (t.s0 != null) out.sp[0] = t.s0;
+}
+const fpOv = (wep, side) => fpOn() && FPT[wep] ? FPT[wep][side] : null;   // where the hand itself sits on the weapon (mm, degrees)
+// a hand that stays on its grip while the other one works (reload, bolt) keeps this grip
+function fpRest(rest, HF, side, KS, pose, local) {
+  if (rest || !fpOn() || !KS || !HF[side]) return rest;
+  const g = HF[side], k = side === 'R' ? KS.rh : KS.lh; if (!k || !(pose === g.pose || pose === g.solved || pose === HAND_POSES[g.pose])) return rest;
+  const a = handFrame(g, 1.06), b = k.M; return Math.hypot(a[12] - b[12], a[13] - b[13], a[14] - b[14]) < 0.012 && a[0] * b[0] + a[1] * b[1] + a[2] * b[2] > 0.97 && a[8] * b[8] + a[9] * b[9] + a[10] * b[10] > 0.97;
+}
+// one gripping finger. sweep(b, limits) closes b's joints onto the part; pens(b) says how deep each bone sits (< 0: how far off)
+function fpWrap(a, want, prev, sweep, pens) {
+  const cost = (b) => { const p = pens(b); let e = 0; for (let j = 0; j < 3; j++) { const d = p[j]; if (d > 0.0008) e += (d - 0.0008) ** 2 * FPG.kPen; else { const q = Math.min(-d, FPG.near); e += q * q * FPG.kGap * FPG.w[j]; } e += (b[j] - want[j]) ** 2 * FPG.kWant * (j ? 0.5 : 1); } if (prev) e += Math.min(0.6, Math.abs(b[0] - prev[0])) * 0.8; return e; };
+  const W2 = Math.max(want[1], 1.0), W3 = Math.max(want[2], 0.6);
+  let best = null, E = 1e9;
+  const b0 = [want[0], W2, W3]; sweep(b0, H_LIM.f); const top = b0[0];
+  const go = (k, b) => { if (!b) { b = [k, W2, W3]; sweep(b, [[k, k], H_LIM.f[1], H_LIM.f[2]]); } const e = cost(b); if (e < E) { E = e; best = b.slice(); } };
+  go(0, b0); let last = top;
+  for (const d of [-0.18, -0.38, -0.6, -0.85, -1.1]) { const k = Math.max(H_LIM.f[0][0], top + d); if (k >= last - 0.02) break; last = k; go(k); }
+  a[0] = best[0]; a[1] = best[1]; a[2] = best[2];
+}
+// the thumb: a short descent over its five angles from where it means to be (and from last time) onto whatever the hand
+// holds. rest: a grip worked out beforehand; otherwise (magazine, clip, bolt) it reaches further for the part.
+function fpThumb(T, pens, prev, rest) {
+  const w = rest ? [T.abd, T.opp, T.f[0], T.f[1], T.f[2]] : [T.abd, T.opp * 0.9, 0, T.f[1] * 0.7, T.f[2] * 0.7], lo = [-0.2, -0.5, H_LIM.t[0][0], H_LIM.t[1][0], H_LIM.t[2][0]], hi = [1.2, 1.6, 0.5, 1.1, 1.3], kd = rest ? [1.6, 1.1, 1, 0.5, 0.4] : [1, 0.6, 1.5, 0.6, 0.6], near = rest ? FPG.near : FPG.reach, kn = rest ? 1 : 0.6;
+  const cost = (v) => { const p = pens(v[0], v[1], [v[2], v[3], v[4]]); let e = 0; for (let j = 0; j < 4; j++) { const d = p[j]; if (d > 0.0008) e += (d - 0.0008) ** 2 * FPG.kPen; else if (j > 1) { const q = Math.min(-d, near); e += q * q * FPG.kGap * kn * (j === 3 ? 1.4 : 0.8); } } for (let i = 0; i < 5; i++) e += (v[i] - w[i]) ** 2 * kd[i]; return e; };
+  let best = null, E = 1e9;
+  const warm = prev && !rest, from = warm ? [[prev.abd, prev.opp, ...prev.f]] : [w]; if (prev && rest) from.push([prev.abd, prev.opp, ...prev.f]); else if (FPG.wide || !warm && !rest) for (const [a, o] of [[0.35, 0], [-0.3, 0], [0, 0.35], [0, -0.45]]) from.push([w[0] + a, w[1] + o, w[2], w[3], w[4]]);
+  for (const s of from) {
+    const v = s.map((x, i) => clamp(x, lo[i], hi[i])); let e = cost(v);
+    for (let st = warm ? 0.14 : 0.24; st > 0.03; st *= 0.55) for (let i = 0; i < 5; i++) for (const sg of [1, -1]) { const x = v[i]; v[i] = clamp(x + sg * st, lo[i], hi[i]); const n = cost(v); if (n < e) e = n; else v[i] = x; }
+    if (e < E) { E = e; best = v.slice(); }
+  }
+  T.abd = best[0]; T.opp = best[1]; T.f[0] = best[2]; T.f[1] = best[3]; T.f[2] = best[4];
+}
+// The wrist stays a wrist: the forearm may lean from the hand's line only as far as a real one bends (about 52 degrees
+// forward and back, 26 sideways); past that the elbow gives way instead. Camera space, a short lag for weight.
+const FPW = { fe: 0.9, dev: 0.46, soft: 0.55, lag: 16, FA: 0.31, top: -0.17, wide: 0.27 };
+function fpElbow(side, S, E, W, Hm, dt) {
+  const st = FPH.st[side], [X, Y, Z] = m4cols(Hm), f = vnorm(vsub(E, W)), c = clamp(vdot(f, Y), -1, 1), th = Math.acos(c), a = vdot(f, X), b = vdot(f, Z), r = Math.hypot(a, b);
+  let g = f;
+  if (r > 1e-4) {
+    const mx = 1 / Math.hypot(b / r / FPW.fe, a / r / FPW.dev), k = mx * FPW.soft, t = th < k ? th : k + (mx - k) * Math.tanh((th - k) / (mx - k));
+    g = vadd(vscale(Y, Math.cos(t)), vadd(vscale(X, a / r * Math.sin(t)), vscale(Z, b / r * Math.sin(t))));
+  } else if (c < 0) g = Y;
+  // never up into the picture: the elbow stays under the wrist's own height plus a little
+  if (g[1] > 0.12) g = vnorm([g[0], 0.12, g[2]]);
+  // and the elbow itself stays out of the picture: under it, or off to its own side; the forearm turns as little as it must
+  const m = side === 'L' ? -1 : 1, vis = (h) => { const y = W[1] + FPW.FA * h[1] - FPW.top, x = FPW.wide - m * (W[0] + FPW.FA * h[0]); return y > 0 && x > 0 ? (y * x / Math.hypot(y, x)) : 0; };
+  if (vis(g) > 0) {
+    const cost = (h) => { const v = vis(h); return 1 - vdot(h, g) + v * v * 900 + Math.max(0, h[1]) * 0.4 + Math.max(0, -h[2] - 0.1); };
+    let el = Math.asin(clamp(g[1], -1, 1)), az = Math.atan2(g[0], g[2]); const D = (p, q) => [Math.sin(q) * Math.cos(p), Math.sin(p), Math.cos(q) * Math.cos(p)];
+    let bst = 1e9, P0 = [el, az]; for (let i = 0; i < 6; i++) for (let j = 0; j < 9; j++) { const p = -1.3 + i * 0.28, q = m * (-0.3 + j * 0.27), e = cost(D(p, q)); if (e < bst) { bst = e; P0 = [p, q]; } }
+    for (let t = 0.14; t > 0.01; t *= 0.6) for (const [dp, dq] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const e = cost(D(P0[0] + dp * t, P0[1] + dq * t)); if (e < bst) { bst = e; P0 = [P0[0] + dp * t, P0[1] + dq * t]; } }
+    g = D(P0[0], P0[1]);
+  }
+  st.f = st.f ? vnorm(vlerp(st.f, g, 1 - Math.exp(-(dt || 1 / 60) * FPW.lag))) : g;
+  return vadd(W, vscale(st.f, FPW.FA));
+}
+// ---- shading: the soldier's shader with the hand's own shade ----
+// per vertex, how much of the sky and of the sun the fingers take from the palm and from each other (15 capsules)
+const FP_VS = CHAR_VS.replace('out vec4 vLP;', `out vec4 vLP; out vec2 vOC; uniform vec4 uOc[30]; uniform vec3 uSunDir, uKeyDir;
+vec2 fpShade(vec3 p, vec3 n){
+  float ao = 1.0, su = 1.0; vec3 q = p + n*0.0012;
+  for (int i = 0; i < 15; i++) {
+    vec3 a = uOc[i*2].xyz, ab = uOc[i*2+1].xyz - a; float r = uOc[i*2].w, ll = dot(ab, ab);
+    vec3 d = a + ab*clamp(dot(q - a, ab)/ll, 0.0, 1.0) - q; float l = length(d);
+    if (l < r*1.02 || l > 0.11) continue;                                        // its own finger
+    ao *= 1.0 - 0.85*clamp(dot(n, d)/l*0.7 + 0.3, 0.0, 1.0)*r*r/(l*l);
+    // the sun: how near the ray toward it passes to the finger's axis
+    vec3 L = uSunDir, w0 = q - a; float b = dot(L, ab), dd = dot(L, w0), e = dot(ab, w0), den = ll - b*b;
+    float s = clamp(den > 1e-9 ? (e - b*dd)/den : 0.0, 0.0, 1.0), t = max(dot(a + ab*s - q, L), 0.0); s = clamp(dot(q + L*t - a, ab)/ll, 0.0, 1.0);
+    float m = length(q + L*t - a - ab*s); if (t > r*0.5) su *= mix(1.0, smoothstep(r*0.55, r*1.15 + t*0.12, m), 0.9);
+  }
+  return vec2(ao, su);
+}`).replace('vLay = aNrm.w > 0.5 ? 1.0 : 0.0', 'vLay = floor(aNrm.w*2.0 + 0.5)').replace('vLP = uLightVP', 'vOC = aBI.x > 3.5 ? fpShade(wp, n) : vec2(1.0); vLP = uLightVP');
+const FP_FS = CHAR_FS.replace('rgb*uTint', 'rgb*mix(vec3(1.0), uTint, vSkin)').replace('in vec4 vLP;', 'in vec4 vLP; in vec2 vOC;')
+  .replace('float occ = ao*cav;', 'float occ = ao*cav*vOC.x; sh *= vOC.y*mix(1.0, vOC.x, 0.35);')
+  .replace('col += uVML.w*vec3(1.0, 0.96, 0.9)*(', 'col += uVML.w*vOC.x*vec3(1.0, 0.96, 0.9)*(');
+function fpDrawAll(vvp) {
+  const u = P.fparm.u; gl.useProgram(P.fparm.p); setLitUniforms(u, vvp);
+  gl.uniform1f(u.uNY, 1); gl.uniform1f(u.uDbg, CHR.dbg || 0);
+  gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D_ARRAY, FPH.dif); gl.uniform1i(u.uDif, 2);
+  gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D_ARRAY, FPH.nrm); gl.uniform1i(u.uNrm, 3);
+  gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D_ARRAY, FPH.spc || (FPH.spc = fpSpc())); gl.uniform1i(u.uSpc, 6);
+  gl.activeTexture(gl.TEXTURE0);
+  gl.uniform1f(u.uShadowOn, 0); gl.uniform3fv(u.uSunCol, vscale(ENV.sunCol, VM.sunK ?? 1));
+  const kl = vnorm(vadd(vadd(CAM.up, vscale(CAM.fwd, 0.6)), vscale(CAM.right, 0.15))); gl.uniform4f(u.uVML, kl[0], kl[1], kl[2], 1.1 * (0.45 + 0.55 * (VM.sunK ?? 1)));
+  for (const d of DYN) if (d.fp) { gl.uniform4fv(u.uOc, d.oc); drawChar(u, d); }
+}
+function fpSpc() { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.R8, 1, 1, 3); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, 0, 1, 1, 3, gl.RED, gl.UNSIGNED_BYTE, new Uint8Array(3)); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.NEAREST); return t; }
+// ---- end 11j_fphands.js ----
 
 // ---- 11h_helmet.js ----
 // ===== The helmet knocked off by a hit to the head =====
@@ -14462,12 +14695,12 @@ function webleyVM(W_, ws, now, hs) {
   let lh = { M: idleL, pose: HF.L.pose, name: HF.L.pose }, lhLock = false, tilt = [0, 0, 0, 0, 0, 0];
   if (rel) {
     tilt = wbKey(WB_TILT, k); lhLock = k > 0.02 && k < 0.95;
-    const oT = D.onTop || [[-0.003, D.yb + 0.0128, -0.118], [0.22, 0.05, -0.97], [0, -1, 0]], uN = D.under || [[0.0, D.yb - 0.0093, -0.105], [0.2, 0, -0.98], [0, 1, 0]];
+    const oT = fpOn() && [[-0.012, D.yb + 0.0128, -0.115], [0.85, 0.05, 0.5], [0, -1, 0]] || D.onTop || [[-0.003, D.yb + 0.0128, -0.118], [0.22, 0.05, -0.97], [0, -1, 0]], uN = D.under || [[0.0, D.yb - 0.0093, -0.105], [0.2, 0, -0.98], [0, 1, 0]];
     const onTop = m4mul(BM, hf(...oT));      // palm on the rib, pushing the barrel down
     const under = m4mul(BM, hf(...uN));      // palm under it, snapping it shut
     const pouch = hf([-0.13, -0.3, 0.16], [0.35, 0.8, -0.45], [0.9, 0, 0.3]);
     // speedloader: up from the belt, lined up behind the opened cylinder, pushed in, turned to let go, pulled clear
-    const CA = m4mul(CYL, m4trs([0, D.yc, D.cz0], 0, 0, 0)), seat = m4mul(CA, m4trs([0, 0, 0.0012], 0, 0, 0));
+    const CA = m4mul(BM, m4trs([0, D.yc, D.cz0], 0, 0, 0)), seat = m4mul(CA, m4trs([0, 0, 0.0012], 0, 0, 0));
     const ready = m4mul(CA, m4trs([0, 0.006, 0.042], 0, 0, 0)), low = m4trs([-0.11, -0.25, 0.16], 0, 0.9, 0.6), twist = m4mul(seat, m4trs([0, 0, 0], 0, 0, 0.45));
     let Lm = null;
     // (timed to the recording: the rounds clicking into the chambers as it is pushed home, then the knob's twist)
@@ -14477,7 +14710,7 @@ function webleyVM(W_, ws, now, hs) {
     else if (k >= 0.585 && k < 0.62) Lm = m4mul(seat, m4trs([0, 0, 0], 0, 0, 0.45 * wbSeg(k, 0.585, 0.62)));
     else if (k >= 0.62 && k < 0.69) Lm = wbArc(twist, low, wbSeg(k, 0.62, 0.69), [-0.05, 0.03, 0.05]);
     if (Lm) { if (D.toLoader) { parts.push([D.loaderE, Lm]); if (k < 0.585) parts.push([D.rims, m4mul(Lm, D.toLoader)]); } else parts.push([k < 0.585 ? D.loader : D.loaderE, Lm]); }
-    const onLoader = (m) => m4mul(m, hf([0.002, 0.004, 0.0295], [0.25, 0.97, 0], [0, 0, -1]));           // palm on the knob, fingers over and round it
+    const onLoader = (m) => m4mul(m, hf([0.002, 0.004, 0.0295], fpOn() ? [0.98, -0.2, 0] : [0.25, 0.97, 0], [0, 0, -1]));           // palm on the knob, fingers over and round it
     if (k < 0.06) lh = { M: wbArc(idleL, onTop, wbSeg(k, 0.0, 0.06), [-0.06, 0.04, 0]), pose: KPOSE.open, name: 'open' };
     else if (k < 0.21) lh = { M: onTop, pose: KPOSE.palm, name: 'palm' };
     else if (k < 0.33) lh = { M: wbArc(onTop, pouch, wbSeg(k, 0.21, 0.33), [-0.08, 0.0, 0.04]), pose: KPOSE.open, name: 'open' };
@@ -16003,6 +16236,7 @@ function updateViewmodel(dt, now) {
       const s = toW(S), el = toW(E), wr = toW(Wr), hd = HF[side];
       if (CHR.ready && !VM.oldArms) {   // the Mixamo soldier's own forearms and hands, fingers on this weapon's solved grip
         const ch = VM.ch || (VM.ch = chNew()), pz = typeof pose === 'object' ? pose : hd && hd.solved && pose === hd.pose ? hd.solved : (HAND_POSES[pose] || HAND_POSES.hold);
+        if (fpOn()) { const w = [hm[12], hm[13], hm[14]]; fpDraw(side, s, toW(fpElbow(side, S, E, w, hm, dt)), toW(w), m4mul(CAM.world, hm), pz); return; }   /* the hand stays on the weapon, the arm follows it */
         chArmFP(ch, side, s, el, wr, m4mul(CAM.world, hm), pz, VM.chSc ?? 1.1, hxTw(side));
         const pk = 'pal' + side, pal = chPalette(ch, CHR.side[side].follow, ch[pk] || (ch[pk] = new Float32Array(CHR.nsk * 12)));
         DYN.push({ ch: true, vm: true, mesh: CHR.mesh, range: CHR.mesh.ranges['arm' + side], pal, emis: 0.08 + (1 - (VM.sunK ?? 1)) * 0.22 });
@@ -18511,7 +18745,7 @@ async function boot() {
   await step(() => { prog(0.82, 'رسم شبكة الملاحة للذكاء الاصطناعي…'); buildNav(); });
   prog(0.88, 'تحميل بندقية Kar98k…'); await karInit(); await puInit(); prog(0.89, 'تحميل رشاشي تومسون وMP40…'); await thmInit(); prog(0.895, 'تحميل منظار نيدار M47…'); await nydarInit(); prog(0.897, 'تحميل مسدس ويبلي Mk VI…'); await wbmInit(); prog(0.898, 'تحميل القوس الخشبي…'); await tkInit();
   await step(() => { prog(0.9, 'تجهيز الأسلحة والجنود…'); buildWeaponModels(); buildOpticMeshes(); animInit(); buildSoldierMeshes(); renderInit(); applyQuality(); });
-  prog(0.92, 'تحميل الجندي الأمريكي…'); { const tc = performance.now(); await charInit(); window.__chMs = performance.now() - tc; }
+  prog(0.92, 'تحميل الجندي الأمريكي…'); { const tc = performance.now(); await charInit(); await fpInit(); window.__chMs = performance.now() - tc; }
   await step(() => { prog(0.93, 'تشكيل الأيدي والأصابع…'); const th0 = performance.now(); for (const ps in HAND_POSES) for (const sd of ['R', 'L']) for (const k of ['vm', 'us']) handMesh(ps, sd, k); window.__handMs = performance.now() - th0; const tg0 = performance.now(); for (const w in WEAPONS) for (const sd of ['R', 'L']) gripHand(w, sd); if (MODELS.kar98.kar) gripHand('kar98', 'B'); for (const w in WEAPONS) if (MODELS[w].hands && MODELS[w].hands.LH) gripHand(w, 'LH'); for (const k in UGS) if (MODELS[k].ugs) gripHand(k, 'M'); window.__gripMs = performance.now() - tg0; });
   await step(() => { prog(0.96, 'تسجيل أصوات الأسلحة…'); });
   await step(() => { const ta = performance.now(); audioInit(); window.__audMs = performance.now() - ta; });
@@ -18784,7 +19018,7 @@ function simulate(sec, renderEvery = 0) {
   return (performance.now() - t0) / frames;
 }
 boot();
-window.__AU = AU; window.__AUX = { mkBuf, mkLoop, gunSynth, GUNSND, hitSynth }; window.__G = { SLIDEMOVE, SLSND, slideSndTick, slideSndStop, FCAP, FPSM, DYNR, dynResTick, MCALL, matchCall, REVG, PUM, PUC, PUK, puFov, MUS, MUSMIX, musTick, SWSND, switchSnd, FIRESYNC, GUNREC, gunshotRec, netTick, lobbyRoom, NET, openNet, netRooms, rayCharacters, PLY_: () => PLY, netHostStart, netWaitTick, netFrozen, avDefault, avMake, mktTick, MKDRY, gunshot, TAILV: () => TAILV, REFL, mktReflPass, moveChar, GLIDE, mktGeometry, mktRng, ML, L, MK, MKGD, ROOMAC, MKAU, mktDoorSnd, mktHumTick, mkgCatalog, mktDrawGoods, mktLightAt, glc: () => gl, AMB: () => AMB, walkable, floorAt, aabbHit, buildNav, MKT, MKTL, DOORK, mktDoorToggle, mktReset, mktNetOut, mktNetIn, mktBreak, mktGlassRay, buildMarket, wantMap, hitMarker, AMBMIX, ambLevel, ambApply, killStreak, killSound, killOnce, KILLSND, surfaceAt, footstep, STEP_CREDITS, VOICES, BWS, audioInit, gunshot, updateAmbience, AMBf: () => AMB, AMBPK, AMB_EV, ambWar, ambShot, ambSfx, ECHO, GUNMIX, HX, HXP, HXW, HXE, HGRIP: () => HGRIP, hgSave, hxInspect, hxeOpen, hxeClose, hxTick, hxDyn, hxContacts, HELM, helmKnock, helmPrep,  gunIcon, hudUpdate, dynResTick, R, DYNR, raycast, LIGHTS, spawnBolt, QB, handPenDetail, handSelfPen, hcDist, hcSDF, handUpdate, m4unit, KPOSE, HANDS, handsInit, handFK, handSolve, handSolve1, handPenetration, karHandCols, renderScene, stepRender: (dt) => { simulate(dt); DYN.length = 0; renderScene(true, 0); }, renderAt: (p, yaw, pitch) => { DYN.length = 0; CAM.p = p; CAM.yaw = yaw; CAM.pitch = pitch; CAM.roll = 0; renderScene(false, 0, true); }, ANIM, VMS, CHR, KARM, KAR, THM, MP4G, UGS, ugsVMState, ugsReloadPlan, ugsKnobHand, karQ, kFrameAt, karDraw, karBoltM, karReloadPlan, karReloadEvents, karVMState, startReload, chNew, chPose, chJoints, chClipAt, chFingers, chArmTo, chPalette, clipAt, animJoints, hitMarker, playerShoot, VMR, handMesh, HAND_POSES, HANDMESH, m4trs, m4mul, m4xf, VM_SKIN, HITSEQ, LAY, throwGrenade, NET, netJoin, netConnect, netLeave, openNet, buildSoldierMeshes, vmProject, camProject, MODELS, FX_FLASH, addWorldFlash, curAds, equipLoadout, openArmory, OPTICS, PLY_OPT: () => PLY.optics, gripHand, GRIP_THUMB, buildHandMesh, UNIF, botGrenade, endMatch, showEnd, simulate, updateBot, botSpawn, makeBot, fireBullet, die, GAME, ENTS, PLY, CAM, W, NAV, RANGE, rangeHud, chTexLoad, useMap, MAPS, FOR, FL, TERR, groundH, moveChar, IN, FX, VM, startMatch, pickSpawn, ffaSpots, FFASP, beginPlay, damageEntity, poseSoldier, R, WEAPONS, CORPSES, GRENS, explode, ARROWS, LB_BODY, LBM, LBC, LBS, LBVM, LBH, LBT, lbK, lbTipAt, lbDZ, TK, tkLine, tkLen, tkLeave, lbLHand, lbRHook, handFrame, HAND_POSES, lbSlowmo, lbPop, lbWarp, IN, VM };
+window.__AU = AU; window.__AUX = { mkBuf, mkLoop, gunSynth, GUNSND, hitSynth }; window.__G = { m4trs, FPT, FPG, FPH, FPW, fpElbow, fpArm, fpInit, SLIDEMOVE, SLSND, slideSndTick, slideSndStop, FCAP, FPSM, DYNR, dynResTick, MCALL, matchCall, REVG, PUM, PUC, PUK, puFov, MUS, MUSMIX, musTick, SWSND, switchSnd, FIRESYNC, GUNREC, gunshotRec, netTick, lobbyRoom, NET, openNet, netRooms, rayCharacters, PLY_: () => PLY, netHostStart, netWaitTick, netFrozen, avDefault, avMake, mktTick, MKDRY, gunshot, TAILV: () => TAILV, REFL, mktReflPass, moveChar, GLIDE, mktGeometry, mktRng, ML, L, MK, MKGD, ROOMAC, MKAU, mktDoorSnd, mktHumTick, mkgCatalog, mktDrawGoods, mktLightAt, glc: () => gl, AMB: () => AMB, walkable, floorAt, aabbHit, buildNav, MKT, MKTL, DOORK, mktDoorToggle, mktReset, mktNetOut, mktNetIn, mktBreak, mktGlassRay, buildMarket, wantMap, hitMarker, AMBMIX, ambLevel, ambApply, killStreak, killSound, killOnce, KILLSND, surfaceAt, footstep, STEP_CREDITS, VOICES, BWS, audioInit, gunshot, updateAmbience, AMBf: () => AMB, AMBPK, AMB_EV, ambWar, ambShot, ambSfx, ECHO, GUNMIX, HX, HXP, HXW, HXE, HGRIP: () => HGRIP, hgSave, hxInspect, hxeOpen, hxeClose, hxTick, hxDyn, hxContacts, HELM, helmKnock, helmPrep,  gunIcon, hudUpdate, dynResTick, R, DYNR, raycast, LIGHTS, spawnBolt, QB, handPenDetail, handSelfPen, hcDist, hcSDF, handUpdate, m4unit, KPOSE, HANDS, handsInit, handFK, handSolve, handSolve1, handPenetration, karHandCols, renderScene, stepRender: (dt) => { simulate(dt); DYN.length = 0; renderScene(true, 0); }, renderAt: (p, yaw, pitch) => { DYN.length = 0; CAM.p = p; CAM.yaw = yaw; CAM.pitch = pitch; CAM.roll = 0; renderScene(false, 0, true); }, ANIM, VMS, CHR, KARM, KAR, THM, MP4G, UGS, ugsVMState, ugsReloadPlan, ugsKnobHand, karQ, kFrameAt, karDraw, karBoltM, karReloadPlan, karReloadEvents, karVMState, startReload, chNew, chPose, chJoints, chClipAt, chFingers, chArmTo, chPalette, clipAt, animJoints, hitMarker, playerShoot, VMR, handMesh, HAND_POSES, HANDMESH, m4trs, m4mul, m4xf, VM_SKIN, HITSEQ, LAY, throwGrenade, NET, netJoin, netConnect, netLeave, openNet, buildSoldierMeshes, vmProject, camProject, MODELS, FX_FLASH, addWorldFlash, curAds, equipLoadout, openArmory, OPTICS, PLY_OPT: () => PLY.optics, gripHand, GRIP_THUMB, buildHandMesh, UNIF, botGrenade, endMatch, showEnd, simulate, updateBot, botSpawn, makeBot, fireBullet, die, GAME, ENTS, PLY, CAM, W, NAV, RANGE, rangeHud, chTexLoad, useMap, MAPS, FOR, FL, TERR, groundH, moveChar, IN, FX, VM, startMatch, pickSpawn, ffaSpots, FFASP, beginPlay, damageEntity, poseSoldier, R, WEAPONS, CORPSES, GRENS, explode, ARROWS, LB_BODY, LBM, LBC, LBS, LBVM, LBH, LBT, lbK, lbTipAt, lbDZ, TK, tkLine, tkLen, tkLeave, lbLHand, lbRHook, handFrame, HAND_POSES, lbSlowmo, lbPop, lbWarp, IN, VM };
 
 })();</script>
 <script>
