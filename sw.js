@@ -23,7 +23,14 @@ self.addEventListener('fetch', (e) => {
   }
   // everything else (game files, fonts, the online-play library): saved copy first, network the first time
   e.respondWith(caches.match(req).then((hit) => hit || fetch(req).then((r) => {
-    if (r.ok || r.type === 'opaque') { const cp = r.clone(); caches.open(VERSION).then((c) => c.put(req, cp)); }
+    if (r.ok || r.type === 'opaque') {
+      const cp = r.clone(), m = /\/data\/([a-z0-9]+)\.[0-9a-f]{10}\.json$/.exec(url.pathname);
+      caches.open(VERSION).then(async (c) => {
+        await c.put(req, cp);
+        // data/<name>.<hash>.json: a changed file has a new name, so the copy it replaces can go
+        if (m) for (const k of await c.keys()) if (k.url !== req.url && new RegExp('/data/' + m[1] + '\\.[0-9a-f]{10}\\.json$').test(k.url)) c.delete(k);
+      }).catch(() => { });
+    }
     return r;
   })));
 });
