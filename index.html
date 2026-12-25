@@ -18021,7 +18021,7 @@ function netRoomsUI() {
   const box = $('netRooms'); if (!box || !$('net').classList.contains('on')) return;
   const st = $('netSt');
   st.textContent = NET.ok === false ? (NET.status || 'اللعب أونلاين غير متاح في هذه النافذة. افتح اللعبة من رابطها على claude.ai وأنت مسجّل الدخول.')
-    : NET.ok ? (NET.status || (NET.kind === 'peer' ? (srvBase() && NET.srvN >= 0 ? 'متصل بخادم اللعبة · ' + (NET.srvN ? 'يلعب الآن: ' + NET.srvN : 'لا أحد يلعب الآن، كن أول من يبدأ') : 'جاهز للعب أونلاين') : `متصل · ${NET.lobbyPeers.length} ${NET.lobbyPeers.length === 1 ? 'شخص (أنت) يفتح' : 'أشخاص يفتحون'} اللعبة الآن`)) : 'جارٍ الاتصال…';
+    : NET.ok ? (NET.status || (NET.kind === 'peer' ? (srvBase() && NET.srvN >= 0 ? 'متصل بخادم اللعبة · ' + (NET.srvN ? 'يلعب الآن: ' + NET.srvN : 'لا أحد يلعب الآن، كن أول من يبدأ') + srvFastTxt() : 'جاهز للعب أونلاين') : `متصل · ${NET.lobbyPeers.length} ${NET.lobbyPeers.length === 1 ? 'شخص (أنت) يفتح' : 'أشخاص يفتحون'} اللعبة الآن`)) : 'جارٍ الاتصال…';
   $('netRoomsSec').style.display = NET.kind === 'peer' ? 'none' : '';
   { const sp = $('netSiteP'); if (sp) sp.style.display = NET.kind === 'peer' ? 'none' : ''; }
   if (NET.ok && NET.kind === 'claude' && NET.api && !NET.api.connected() && !NET.status) st.textContent = 'جارٍ الاتصال بخادم اللعب…';
@@ -18068,15 +18068,35 @@ function openNet() {
   };
   $('netBack').onclick = () => showScr('menu');
   netRoomsUI();
-  netConnect().then(async () => { netRoomsUI(); if (NET.kind !== 'peer' || !srvBase()) return; const r = await srvAsk('/info'); NET.srvN = r ? r.n | 0 : -1; netRoomsUI(); });
+  netConnect().then(async () => { netRoomsUI(); if (NET.kind !== 'peer' || !srvBase()) return; const r = await srvAsk('/info'); NET.srvN = r ? r.n | 0 : -1; if (r) srvFastest(); netRoomsUI(); });
 }
 
-// a friends' room: the server gives the code, because it knows which room object runs in the city nearest to the players
+// ---- the fastest server: this phone measures it ----
+// The server starts empty rooms in several cities (/near), we ping each of them and keep the list, fastest first. The room we then
+// open IS the one measured. Measured when the online screen opens, and again if that is more than SRVF.old ago
+const SRVF = { old: 120000, pings: 10, ms: 5000, L: [], t: 0, run: null };
+const CITY_AR = { BUD: 'بودابست', PRG: 'براغ', VIE: 'فيينا', MXP: 'ميلانو', OTP: 'بوخارست', FRA: 'فرانكفورت', WAW: 'وارسو', SOF: 'صوفيا', ATH: 'أثينا', LHR: 'لندن', AMS: 'أمستردام', CDG: 'باريس', MRS: 'مرسيليا', MAD: 'مدريد', ZRH: 'زيورخ', ARN: 'ستوكهولم', HEL: 'هلسنكي', CPH: 'كوبنهاغن', DUB: 'دبلن', FCO: 'روما', TLV: 'تل أبيب', BOM: 'مومباي', DEL: 'دلهي', SIN: 'سنغافورة', IAD: 'واشنطن', EWR: 'نيويورك', ORD: 'شيكاغو' };
+const srvPing = (c) => new Promise((ok) => {
+  const R = []; let n = 0, ws = null; const end = () => { clearTimeout(T); try { ws.close(); } catch (e) { } R.sort((a, b) => a - b); ok({ code: c.code, at: c.at, ms: R.length > 2 ? Math.round(R[R.length >> 2]) : 0 }); }, T = setTimeout(end, SRVF.ms);
+  const go = () => { if (n++ < SRVF.pings) try { ws.send('t' + performance.now()); } catch (e) { end(); } else end(); };
+  try { ws = new WebSocket(srvBase().replace(/^http/, 'ws') + '/test/room/' + c.code); } catch (e) { end(); return; }
+  ws.onerror = end; ws.onmessage = (e) => { const d = String(e.data); if (d[0] === 't') { R.push(performance.now() - d.slice(1)); setTimeout(go, 40); } else go(); };      // (its first message says where it is)
+});
+function srvFastest() {
+  if (NET.kind !== 'peer' || !srvBase()) return Promise.resolve([]);
+  if (SRVF.L.length && performance.now() - SRVF.t < SRVF.old) return Promise.resolve(SRVF.L);
+  return SRVF.run || (SRVF.run = (async () => {
+    SRVF.L = []; const r = await srvAsk('/near', {}, 4000), L = Array.isArray(r) ? r.filter(x => x && /^[a-z0-9]{4}$/.test(x.code)).slice(0, 6) : [];
+    SRVF.L = (await Promise.all(L.map(srvPing))).filter(x => x.ms).sort((a, b) => a.ms - b.ms); SRVF.t = performance.now(); return SRVF.L;
+  })().catch(() => []).finally(() => { SRVF.run = null; netRoomsUI(); }));
+}
+const srvFastTxt = () => SRVF.run ? ' · نقيس أسرع خادم لك…' : SRVF.L.length ? ' · أسرع خادم لك: ' + (CITY_AR[SRVF.L[0].at] || SRVF.L[0].at) + ' \u2066' + SRVF.L[0].ms + ' ms\u2069' : '';
+// a friends' room opens in the city that is fastest for the one who opens it; not measured (no answer): the server picks
 async function netNewRoom() {
   if (netNewRoom.on) return; netNewRoom.on = true;
   try {
     if (!(await netConnect())) { netRoomsUI(); return; }
-    let r = null; if (NET.kind === 'peer' && srvBase()) { NET.status = 'جارٍ إنشاء الغرفة…'; netRoomsUI(); r = await srvAsk('/new', {}, 5000); }
+    let r = null; if (NET.kind === 'peer' && srvBase()) { NET.status = 'نختار أسرع خادم لك…'; netRoomsUI(); r = (await srvFastest())[0]; SRVF.L = []; NET.status = 'جارٍ إنشاء الغرفة…'; netRoomsUI(); if (!r) r = await srvAsk('/new', {}, 5000); }
     await netJoin(r && /^[a-z0-9]{4}$/.test(r.code) ? r.code : netCode(), true);
   } finally { netNewRoom.on = false; }
 }
@@ -18093,7 +18113,9 @@ async function netQuick() {
     netJoin(r ? r.code : netCode(), !r, false, null, { cfg: c }); return;
   }
   for (let i = 0; i < 4 && srvBase(); i++) {
-    const who = { pid: netRid(12), key: netRid(20) }, r = await srvAsk('/quick', { m: o.qMode, map: o.qMap, id: who.pid });
+    const F = await srvFastest(), ms = {}; for (const x of F) ms[x.at] = x.ms;
+    const who = { pid: netRid(12), key: netRid(20) }, r = await srvAsk('/quick', { m: o.qMode, map: o.qMap, id: who.pid, ms, mine: F[0] && F[0].code });
+    if (r && F[0] && r.code === F[0].code) SRVF.L = [];      // our room is in use now: the next one is measured anew
     if (!r || !/^[a-z0-9]{4}$/.test(r.code)) break;
     const c = netPubCfg(r.m === 'tdm' ? 'tdm' : 'ffa', netMapKey(r.map)); NET.mode = c.m; NET.map = c.map;
     try { if (await netJoin(r.code, false, true, null, { cfg: c, who })) return; }
@@ -20247,7 +20269,7 @@ function simulate(sec, renderEvery = 0) {
   return (performance.now() - t0) / frames;
 }
 boot().catch((e) => { if (!gpuWatch.gone) SSL.fail(e); });
-window.__AU = AU; window.__AUX = { mkBuf, mkLoop, gunSynth, GUNSND, hitSynth }; window.__G = { srvAsk, NETPUB, GX, GXV, gxMarkCanvas, gxTexData, gxBoom, gxBlast, updateFX, HITVOL, BLSND, bulletPass, bulletRic, botShoot, fireBullet, netRemoteShot, FG, fgState, m4trs, FPT, FPG, FPH, FPW, fpElbow, fpArm, fpInit, SLIDEMOVE, SLSND, slideSndTick, slideSndStop, FCAP, FPSM, DYNR, dynResTick, MCALL, matchCall, REVG, PUM, PUC, PUK, puFov, MUS, MUSMIX, musTick, SWSND, switchSnd, FIRESYNC, GUNREC, gunshotRec, netTick, lobbyRoom, NET, openNet, netRooms, rayCharacters, PLY_: () => PLY, netHostStart, netWaitTick, netFrozen, avDefault, avMake, mktTick, MKDRY, gunshot, TAILV: () => TAILV, REFL, mktReflPass, moveChar, GLIDE, mktGeometry, mktRng, ML, L, MK, MKGD, ROOMAC, MKAU, mktDoorSnd, mktHumTick, mkgCatalog, mktDrawGoods, mktLightAt, glc: () => gl, AMB: () => AMB, walkable, floorAt, aabbHit, buildNav, MKT, MKTL, DOORK, mktDoorToggle, mktReset, mktNetOut, mktNetIn, mktBreak, mktGlassRay, buildMarket, wantMap, hitMarker, AMBMIX, ambLevel, ambApply, killStreak, killSound, killOnce, KILLSND, surfaceAt, footstep, STEP_CREDITS, VOICES, BWS, audioInit, gunshot, updateAmbience, AMBf: () => AMB, AMBPK, AMB_EV, ambWar, ambShot, ambSfx, ECHO, GUNMIX, HX, HXP, HXW, HXE, HGRIP: () => HGRIP, hgSave, hxInspect, hxeOpen, hxeClose, hxTick, hxDyn, hxContacts, HELM, helmKnock, helmPrep,  gunIcon, hudUpdate, dynResTick, R, DYNR, raycast, LIGHTS, spawnBolt, QB, handPenDetail, handSelfPen, hcDist, hcSDF, handUpdate, m4unit, KPOSE, HANDS, handsInit, handFK, handSolve, handSolve1, handPenetration, karHandCols, renderScene, stepRender: (dt) => { simulate(dt); DYN.length = 0; renderScene(true, 0); }, renderAt: (p, yaw, pitch) => { DYN.length = 0; CAM.p = p; CAM.yaw = yaw; CAM.pitch = pitch; CAM.roll = 0; renderScene(false, 0, true); }, ANIM, VMS, CHR, KARM, KAR, THM, MP4G, UGS, ugsVMState, ugsReloadPlan, ugsKnobHand, karQ, kFrameAt, karDraw, karBoltM, karReloadPlan, karReloadEvents, karVMState, startReload, chNew, chPose, chJoints, chClipAt, chFingers, chArmTo, chPalette, clipAt, animJoints, hitMarker, playerShoot, VMR, handMesh, HAND_POSES, HANDMESH, m4trs, m4mul, m4xf, VM_SKIN, HITSEQ, LAY, throwGrenade, NET, netJoin, netConnect, netLeave, openNet, buildSoldierMeshes, vmProject, camProject, MODELS, FX_FLASH, addWorldFlash, curAds, equipLoadout, openArmory, OPTICS, PLY_OPT: () => PLY.optics, gripHand, GRIP_THUMB, buildHandMesh, UNIF, botGrenade, endMatch, showEnd, simulate, updateBot, botSpawn, makeBot, fireBullet, die, GAME, ENTS, PLY, CAM, W, NAV, RANGE, rangeHud, chTexLoad, useMap, MAPS, FOR, FL, TERR, groundH, moveChar, IN, FX, VM, startMatch, pickSpawn, ffaSpots, FFASP, beginPlay, damageEntity, poseSoldier, R, WEAPONS, CORPSES, GRENS, explode, ARROWS, LB_BODY, LBM, LBC, LBS, LBVM, LBH, LBT, lbK, lbTipAt, lbDZ, TK, tkLine, tkLen, tkLeave, lbLHand, lbRHook, handFrame, HAND_POSES, lbSlowmo, lbPop, lbWarp, IN, VM };
+window.__AU = AU; window.__AUX = { mkBuf, mkLoop, gunSynth, GUNSND, hitSynth }; window.__G = { srvAsk, SRVF, NETPUB, GX, GXV, gxMarkCanvas, gxTexData, gxBoom, gxBlast, updateFX, HITVOL, BLSND, bulletPass, bulletRic, botShoot, fireBullet, netRemoteShot, FG, fgState, m4trs, FPT, FPG, FPH, FPW, fpElbow, fpArm, fpInit, SLIDEMOVE, SLSND, slideSndTick, slideSndStop, FCAP, FPSM, DYNR, dynResTick, MCALL, matchCall, REVG, PUM, PUC, PUK, puFov, MUS, MUSMIX, musTick, SWSND, switchSnd, FIRESYNC, GUNREC, gunshotRec, netTick, lobbyRoom, NET, openNet, netRooms, rayCharacters, PLY_: () => PLY, netHostStart, netWaitTick, netFrozen, avDefault, avMake, mktTick, MKDRY, gunshot, TAILV: () => TAILV, REFL, mktReflPass, moveChar, GLIDE, mktGeometry, mktRng, ML, L, MK, MKGD, ROOMAC, MKAU, mktDoorSnd, mktHumTick, mkgCatalog, mktDrawGoods, mktLightAt, glc: () => gl, AMB: () => AMB, walkable, floorAt, aabbHit, buildNav, MKT, MKTL, DOORK, mktDoorToggle, mktReset, mktNetOut, mktNetIn, mktBreak, mktGlassRay, buildMarket, wantMap, hitMarker, AMBMIX, ambLevel, ambApply, killStreak, killSound, killOnce, KILLSND, surfaceAt, footstep, STEP_CREDITS, VOICES, BWS, audioInit, gunshot, updateAmbience, AMBf: () => AMB, AMBPK, AMB_EV, ambWar, ambShot, ambSfx, ECHO, GUNMIX, HX, HXP, HXW, HXE, HGRIP: () => HGRIP, hgSave, hxInspect, hxeOpen, hxeClose, hxTick, hxDyn, hxContacts, HELM, helmKnock, helmPrep,  gunIcon, hudUpdate, dynResTick, R, DYNR, raycast, LIGHTS, spawnBolt, QB, handPenDetail, handSelfPen, hcDist, hcSDF, handUpdate, m4unit, KPOSE, HANDS, handsInit, handFK, handSolve, handSolve1, handPenetration, karHandCols, renderScene, stepRender: (dt) => { simulate(dt); DYN.length = 0; renderScene(true, 0); }, renderAt: (p, yaw, pitch) => { DYN.length = 0; CAM.p = p; CAM.yaw = yaw; CAM.pitch = pitch; CAM.roll = 0; renderScene(false, 0, true); }, ANIM, VMS, CHR, KARM, KAR, THM, MP4G, UGS, ugsVMState, ugsReloadPlan, ugsKnobHand, karQ, kFrameAt, karDraw, karBoltM, karReloadPlan, karReloadEvents, karVMState, startReload, chNew, chPose, chJoints, chClipAt, chFingers, chArmTo, chPalette, clipAt, animJoints, hitMarker, playerShoot, VMR, handMesh, HAND_POSES, HANDMESH, m4trs, m4mul, m4xf, VM_SKIN, HITSEQ, LAY, throwGrenade, NET, netJoin, netConnect, netLeave, openNet, buildSoldierMeshes, vmProject, camProject, MODELS, FX_FLASH, addWorldFlash, curAds, equipLoadout, openArmory, OPTICS, PLY_OPT: () => PLY.optics, gripHand, GRIP_THUMB, buildHandMesh, UNIF, botGrenade, endMatch, showEnd, simulate, updateBot, botSpawn, makeBot, fireBullet, die, GAME, ENTS, PLY, CAM, W, NAV, RANGE, rangeHud, chTexLoad, useMap, MAPS, FOR, FL, TERR, groundH, moveChar, IN, FX, VM, startMatch, pickSpawn, ffaSpots, FFASP, beginPlay, damageEntity, poseSoldier, R, WEAPONS, CORPSES, GRENS, explode, ARROWS, LB_BODY, LBM, LBC, LBS, LBVM, LBH, LBT, lbK, lbTipAt, lbDZ, TK, tkLine, tkLen, tkLeave, lbLHand, lbRHook, handFrame, HAND_POSES, lbSlowmo, lbPop, lbWarp, IN, VM };
 
 };</script>
 <script>SSL.start();</script>
