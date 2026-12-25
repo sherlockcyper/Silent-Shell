@@ -973,7 +973,7 @@ const DEPTH_FS = `#version 300 es
 precision mediump float; out vec4 o; void main(){ o = vec4(1.0); }`;
 
 const SKY_VS = `#version 300 es
-out vec2 vP; void main(){ vec2 p = vec2((gl_VertexID<<1)&2, gl_VertexID&2); vP = p*2.0-1.0; gl_Position = vec4(vP, 0.9999, 1.0); }`;
+out vec2 vP; void main(){ vec2 p = vec2((gl_VertexID<<1)&2, gl_VertexID&2); vP = p*2.0-1.0; gl_Position = vec4(vP, 1.0, 1.0); }`;
 const SKY_FS = `#version 300 es
 precision highp float; in vec2 vP; out vec4 o;
 uniform mat4 uInvVP; uniform vec3 uSunDir, uFogCol, uZen, uHor; uniform float uTime, uHurt;
@@ -3729,7 +3729,7 @@ function forestCasterRects() {
     if (x1 > x0 && y1 > y0) out.push([x0, y0, x1, y1]);
   };
   for (const d of DYN) {
-    if (d.noShadow || d.vm) continue;
+    if (d.noShadow || d.offS || d.vm) continue;
     if (d.ch) { if (!d.at) return null; add(d.at[0], d.at[1], d.at[2], 1.9); }
     else if (d.bones) add(d.bones[12], d.bones[13], d.bones[14], 3.2);
     else if (d.m) { if (d.shC) add(d.shC[0], d.shC[1], d.shC[2], d.shR); else add(d.m[12], d.m[13], d.m[14], 1.6); }
@@ -6372,7 +6372,67 @@ function updateLights(dt) {
   PL.pos.fill(0); PL.col.fill(0);
   for (let k = 0; k < 2 && k < sc.length; k++) { const l = sc[k].l, f = 1 - l.t / l.life; PL.pos.set([l.p[0], l.p[1], l.p[2], l.i * f], k * 4); PL.col.set(l.c, k * 3); }
 }
+// the solid parts of the weapon, the hands and the optic (its glass and the muzzle flash are blended in at the end)
+const VM_DEPTH = 0.1;   // the slice of depth they use when drawn first: the world only gets this near 1 cm past the eye's near plane
+function vmSolid(vvp) {
+  const u = P.lit.u;
+  if (VM.puLens) puLensDraw(vvp);
+  gl.useProgram(P.lit.p); setLitUniforms(u, vvp);
+  gl.uniform1f(u.uShadowOn, 0); gl.uniform3fv(u.uSunCol, vscale(ENV.sunCol, VM.sunK ?? 1));
+  if (u.uVML) { const kl = vnorm(vadd(vadd(CAM.up, vscale(CAM.fwd, 0.6)), vscale(CAM.right, 0.15))); gl.uniform4f(u.uVML, kl[0], kl[1], kl[2], 1.1 * (0.45 + 0.55 * (VM.sunK ?? 1))); }
+  for (const d of DYN) if (d.vm && !d.ch && !d.mesh.gun) drawLit(u, d.mesh, d.m, d.tint, d.emis ?? 0.14 + (1 - (VM.sunK ?? 1)) * 0.25);
+  if (P.gun && DYN.some(d => d.mesh.gun && d.vm)) {
+    const ug = setGunUniforms(vvp);
+    gl.uniform1f(ug.uShadowOn, 0); gl.uniform3fv(ug.uSunCol, vscale(ENV.sunCol, VM.sunK ?? 1));
+    const kl = vnorm(vadd(vadd(CAM.up, vscale(CAM.fwd, 0.6)), vscale(CAM.right, 0.15))); gl.uniform4f(ug.uVML, kl[0], kl[1], kl[2], 1.1 * (0.45 + 0.55 * (VM.sunK ?? 1)));
+    for (const d of DYN) if (d.mesh.gun && d.vm && !d.blend) drawGun(ug, d, 0.06 + (1 - (VM.sunK ?? 1)) * 0.2);
+    gl.useProgram(P.lit.p); setLitUniforms(u, vvp); gl.uniform1f(u.uShadowOn, 0); gl.uniform3fv(u.uSunCol, vscale(ENV.sunCol, VM.sunK ?? 1));
+  }
+  if (DYN.some(d => d.fp)) { fpDrawAll(vvp); gl.useProgram(P.lit.p); setLitUniforms(u, vvp); gl.uniform1f(u.uShadowOn, 0); gl.uniform3fv(u.uSunCol, vscale(ENV.sunCol, VM.sunK ?? 1)); }
+  if (P.char && DYN.some(d => d.ch && d.vm && !d.fp)) {
+    const uc = setCharUniforms(vvp);
+    gl.uniform1f(uc.uShadowOn, 0); gl.uniform3fv(uc.uSunCol, vscale(ENV.sunCol, VM.sunK ?? 1));
+    const kl = vnorm(vadd(vadd(CAM.up, vscale(CAM.fwd, 0.6)), vscale(CAM.right, 0.15))); gl.uniform4f(uc.uVML, kl[0], kl[1], kl[2], 1.1 * (0.45 + 0.55 * (VM.sunK ?? 1)));
+    for (const d of DYN) if (d.ch && d.vm && !d.fp) drawChar(uc, d);
+    gl.useProgram(P.lit.p); setLitUniforms(u, vvp); gl.uniform1f(u.uShadowOn, 0); gl.uniform3fv(u.uSunCol, vscale(ENV.sunCol, VM.sunK ?? 1));
+  }
+}
+// Soldiers, their weapons and helmets outside the view were still sent to the graphics chip every frame, in the picture and
+// in the shadow map (15,000-54,000 triangles each; with several players online most of them are off screen). Marks what
+// cannot be seen: offV = not in the picture, offS = its shadow cannot reach anything in the picture either.
+const CULLV = { pl: new Float32Array(20), mir: null };
+function viewPlanes(M, P_) {   // left, right, bottom, top, near
+  for (let i = 0; i < 5; i++) {
+    const r = i < 2 ? 0 : i < 4 ? 1 : 2, sg = i & 1 ? -1 : 1, o = i * 4;
+    const a = M[3] + sg * M[r], b = M[7] + sg * M[4 + r], c = M[11] + sg * M[8 + r], d = M[15] + sg * M[12 + r], l = Math.hypot(a, b, c) || 1;
+    P_[o] = a / l; P_[o + 1] = b / l; P_[o + 2] = c / l; P_[o + 3] = d / l;
+  }
+  return P_;
+}
+function sweepOut(P_, x, y, z, r, dx, dy, dz) {   // sphere swept along d: wholly behind one plane?
+  for (let o = 0; o < 20; o += 4) { const a = P_[o] * x + P_[o + 1] * y + P_[o + 2] * z + P_[o + 3]; if (a < -r && a + P_[o] * dx + P_[o + 1] * dy + P_[o + 2] * dz < -r) return true; }
+  return false;
+}
+function cullDyn() {
+  const V = viewPlanes(CAM.vp, CULLV.pl), L = LIGHT_VP, ll = Math.hypot(L[2], L[6], L[10]) || 1, lx = L[2] / ll, ly = L[6] / ll, lz = L[10] / ll;   // the way the sunlight travels
+  let mir = null;   // the store's floor mirror looks at the room from below: its view counts too
+  if (MKT.on && MKT.ready && REFL.enabled) { mir = CULLV.mir || (CULLV.mir = new Float32Array(20)); viewPlanes(m4mul(CAM.vp, new Float32Array([1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1, 0, 0, 2 * MK.FY, 0, 1])), mir); }
+  for (const d of DYN) {
+    d.offV = d.offS = false; if (d.vm || CULLV.off) continue;
+    let x, y, z, r;
+    if (d.ch) { if (!d.at) continue; x = d.at[0]; y = d.at[1]; z = d.at[2]; r = 2.2; }
+    else if (d.bones) { x = d.bones[12]; y = d.bones[13]; z = d.bones[14]; r = 3.2; }
+    else if (d.mesh.gun && d.m) { x = d.m[12]; y = d.m[13]; z = d.m[14]; r = 2; }
+    else continue;
+    d.offV = sweepOut(V, x, y, z, r, 0, 0, 0);
+    if (!d.offV || d.noShadow) continue;
+    // its shadow ends at the ground: at most 12 m below it, or 60 m away
+    const k = Math.min(60, ly < -0.02 ? 12 / -ly : 60);
+    d.offS = sweepOut(V, x, y, z, r, lx * k, ly * k, lz * k) && (!mir || sweepOut(mir, x, y, z, r, lx * k, ly * k, lz * k));
+  }
+}
 function renderFrame(drawViewmodel) {
+  cullDyn();
   // ---- shadow pass ----
   if (R.shadows) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, SHADOW.fb); gl.viewport(0, 0, SHADOW.size, SHADOW.size);
@@ -6384,14 +6444,14 @@ function renderFrame(drawViewmodel) {
     gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(2.0, 3.0); gl.disable(gl.CULL_FACE);
     gl.uniformMatrix4fv(P.depth.u.uVP, false, LIGHT_VP);
     if (!worldDone && R.shadowDirty !== false && !FOR.on) { gl.uniformMatrix4fv(P.depth.u.uModel, false, IDM); gl.bindVertexArray(W.mesh.vao); gl.drawArrays(gl.TRIANGLES, 0, W.mesh.count); }
-    for (const d of DYN) { if (d.noShadow || d.vm || d.bones || d.ch) continue; gl.uniformMatrix4fv(P.depth.u.uModel, false, d.m); gl.bindVertexArray(d.mesh.vao); if (d.mesh.gun) gl.drawElements(gl.TRIANGLES, d.mesh.count, gl.UNSIGNED_SHORT, 0); else gl.drawArrays(gl.TRIANGLES, 0, d.mesh.count); }
+    for (const d of DYN) { if (d.noShadow || d.offS || d.vm || d.bones || d.ch) continue; gl.uniformMatrix4fv(P.depth.u.uModel, false, d.m); gl.bindVertexArray(d.mesh.vao); if (d.mesh.gun) gl.drawElements(gl.TRIANGLES, d.mesh.count, gl.UNSIGNED_SHORT, 0); else gl.drawArrays(gl.TRIANGLES, 0, d.mesh.count); }
     if (DYN.some(d => d.bones && !d.noShadow)) {
       gl.useProgram(P.depths.p); gl.uniformMatrix4fv(P.depths.u.uVP, false, LIGHT_VP);
-      for (const d of DYN) { if (!d.bones || d.noShadow) continue; gl.uniformMatrix4fv(P.depths.u.uBones, false, d.bones); gl.bindVertexArray(d.mesh.vao); gl.drawArrays(gl.TRIANGLES, 0, d.mesh.count); }
+      for (const d of DYN) { if (!d.bones || d.noShadow || d.offS) continue; gl.uniformMatrix4fv(P.depths.u.uBones, false, d.bones); gl.bindVertexArray(d.mesh.vao); gl.drawArrays(gl.TRIANGLES, 0, d.mesh.count); }
     }
     if (P.chard && DYN.some(d => d.ch && !d.noShadow && !d.vm)) {
       gl.useProgram(P.chard.p); gl.uniformMatrix4fv(P.chard.u.uVP, false, LIGHT_VP);
-      for (const d of DYN) { if (!d.ch || d.noShadow || d.vm) continue; gl.uniform4fv(P.chard.u.uB, d.pal); gl.bindVertexArray(d.shadow.vao); const sr = d.shadowRange; gl.drawElements(gl.TRIANGLES, sr ? sr[1] : d.shadow.count, gl.UNSIGNED_SHORT, sr ? sr[0] * 2 : 0); }
+      for (const d of DYN) { if (!d.ch || d.noShadow || d.offS || d.vm) continue; gl.uniform4fv(P.chard.u.uB, d.pal); gl.bindVertexArray(d.shadow.vao); const sr = d.shadowRange; gl.drawElements(gl.TRIANGLES, sr ? sr[1] : d.shadow.count, gl.UNSIGNED_SHORT, sr ? sr[0] * 2 : 0); }
     }
     gl.disable(gl.POLYGON_OFFSET_FILL); gl.enable(gl.CULL_FACE);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -6401,23 +6461,23 @@ function renderFrame(drawViewmodel) {
   const puCut = drawViewmodel && VM.puLens && VM.puLens.a > 0.6 && !VM.puNoMask, ck = puCut ? 0.12 : 0.5;
   gl.clearColor(ck, ck, ck, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   if (puCut) puMask(m4mul(m4persp(VM.fov, R.w / R.h, 0.01, 10), CAM.view));
-  // ---- sky ----
-  gl.useProgram(P.sky.p); gl.depthMask(false);
-  const inv = invertM4(CAM.vp);
-  gl.uniformMatrix4fv(P.sky.u.uInvVP, false, inv); gl.uniform3fv(P.sky.u.uSunDir, ENV.sunDir); gl.uniform3fv(P.sky.u.uFogCol, ENV.fog);
-  gl.uniform3fv(P.sky.u.uZen, ENV.zen); gl.uniform3fv(P.sky.u.uHor, ENV.hor); gl.uniform1f(P.sky.u.uTime, ENV.time); gl.uniform1f(P.sky.u.uHurt, ENV.hurt);
-  gl.bindVertexArray(P.skyVao); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.depthMask(true);
+  // The weapon and the hands hide a good part of the picture. They are drawn first, in the nearest sliver of the depth
+  // range, so the world behind them is thrown away before it is shaded. (Not while the PU scope shows the scene through
+  // its glass: that needs the finished world first.)
+  const u = P.lit.u, vvp = drawViewmodel ? m4mul(m4persp(VM.fov, R.w / R.h, 0.01, 10), CAM.view) : null;
+  const vmFirst = drawViewmodel && !VM.vmLast && (!VM.puLens || (VM.puLens.a <= 0.6 && !(VM.puLens.see > 0) && PUM.bad !== true));
+  if (vmFirst) { gl.depthRange(0, VM_DEPTH); vmSolid(vvp); gl.depthRange(0, 1); }
   // ---- world ----
-  const u = P.lit.u; gl.useProgram(P.lit.p); setLitUniforms(u, CAM.vp);
+  gl.useProgram(P.lit.p); setLitUniforms(u, CAM.vp);
   drawWorld(u);
   if (FOR.on && FOR.ready) { forestDraw(); setLitUniforms(u, CAM.vp); }
   for (const d of DYN) if (!d.vm && !d.shadowOnly && !d.bones && !d.ch && !d.mesh.gun) drawLit(u, d.mesh, d.m, d.tint, d.emis);
   if (P.gun && DYN.some(d => d.mesh.gun && !d.vm && !d.shadowOnly)) {
     const ug = setGunUniforms(CAM.vp);
-    for (const d of DYN) if (d.mesh.gun && !d.vm && !d.shadowOnly && !d.blend) drawGun(ug, d);
+    for (const d of DYN) if (d.mesh.gun && !d.vm && !d.shadowOnly && !d.offV && !d.blend) drawGun(ug, d);
     if (DYN.some(d => d.blend && !d.vm && !d.shadowOnly)) {   // optic glass: blended over the opaque scene, depth tested, not written
       gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.disable(gl.CULL_FACE);
-      for (const d of DYN) if (d.blend && !d.vm && !d.shadowOnly) drawGun(ug, d);
+      for (const d of DYN) if (d.blend && !d.vm && !d.shadowOnly && !d.offV) drawGun(ug, d);
       gl.disable(gl.BLEND); gl.depthMask(true); gl.enable(gl.CULL_FACE);
     }
     gl.useProgram(P.lit.p);
@@ -6425,16 +6485,23 @@ function renderFrame(drawViewmodel) {
   // skinned characters
   if (DYN.some(d => d.bones && !d.shadowOnly)) {
     const us = P.lits.u; gl.useProgram(P.lits.p); setLitUniforms(us, CAM.vp); gl.uniformMatrix4fv(us.uModel, false, IDM);
-    for (const d of DYN) { if (!d.bones || d.shadowOnly) continue; gl.uniformMatrix4fv(us.uBones, false, d.bones); gl.uniform3fv(us.uTint, d.tint || [1, 1, 1]); gl.uniform1f(us.uEmis, d.emis || 0); gl.bindVertexArray(d.mesh.vao); gl.drawArrays(gl.TRIANGLES, 0, d.mesh.count); }
+    for (const d of DYN) { if (!d.bones || d.shadowOnly || d.offV) continue; gl.uniformMatrix4fv(us.uBones, false, d.bones); gl.uniform3fv(us.uTint, d.tint || [1, 1, 1]); gl.uniform1f(us.uEmis, d.emis || 0); gl.bindVertexArray(d.mesh.vao); gl.drawArrays(gl.TRIANGLES, 0, d.mesh.count); }
     gl.useProgram(P.lit.p);
   }
   if (P.char && DYN.some(d => d.ch && !d.shadowOnly && !d.vm)) {
     const uc = setCharUniforms(CAM.vp);
-    for (const d of DYN) if (d.ch && !d.shadowOnly && !d.vm) drawChar(uc, d);
+    for (const d of DYN) if (d.ch && !d.shadowOnly && !d.vm && !d.offV) drawChar(uc, d);
     gl.useProgram(P.lit.p);
   }
+  if (MKT.on && MKT.ready) mktDrawGoods();
+  // ---- sky ---- (after everything solid, at the far plane: only the pixels that really show sky are shaded)
+  gl.useProgram(P.sky.p); gl.depthMask(false); gl.depthFunc(gl.LEQUAL);
+  const inv = invertM4(CAM.vp);
+  gl.uniformMatrix4fv(P.sky.u.uInvVP, false, inv); gl.uniform3fv(P.sky.u.uSunDir, ENV.sunDir); gl.uniform3fv(P.sky.u.uFogCol, ENV.fog);
+  gl.uniform3fv(P.sky.u.uZen, ENV.zen); gl.uniform3fv(P.sky.u.uHor, ENV.hor); gl.uniform1f(P.sky.u.uTime, ENV.time); gl.uniform1f(P.sky.u.uHurt, ENV.hurt);
+  gl.bindVertexArray(P.skyVao); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.depthMask(true); gl.depthFunc(gl.LESS);
   if (FOR.on && FOR.ready) forestDrawWater();
-  if (MKT.on && MKT.ready) { mktDrawGoods(); mktDrawGlass(); }
+  if (MKT.on && MKT.ready) mktDrawGlass();
   // ---- decals ----
   gl.useProgram(P.part.p);
   gl.uniformMatrix4fv(P.part.u.uVP, false, CAM.vp); gl.uniform3fv(P.part.u.uCam, CAM.p); gl.uniform1f(P.part.u.uFogDen, ENV.fogDen); gl.uniform3fv(P.part.u.uFogCol, fogSRGB());
@@ -6455,28 +6522,9 @@ function renderFrame(drawViewmodel) {
   gl.disable(gl.BLEND); gl.depthMask(true); gl.enable(gl.CULL_FACE);
   // ---- viewmodel ----
   if (drawViewmodel) {
-    if (!VM.puLens) gl.clear(gl.DEPTH_BUFFER_BIT);   // (puLensDraw clears it after its copy)
-    const vproj = m4persp(VM.fov, R.w / R.h, 0.01, 10), vvp = m4mul(vproj, CAM.view);
-    if (VM.puLens) puLensDraw(vvp);
-    gl.useProgram(P.lit.p); setLitUniforms(u, vvp);
-    gl.uniform1f(u.uShadowOn, 0); gl.uniform3fv(u.uSunCol, vscale(ENV.sunCol, VM.sunK ?? 1));
-    if (u.uVML) { const kl = vnorm(vadd(vadd(CAM.up, vscale(CAM.fwd, 0.6)), vscale(CAM.right, 0.15))); gl.uniform4f(u.uVML, kl[0], kl[1], kl[2], 1.1 * (0.45 + 0.55 * (VM.sunK ?? 1))); }
-    for (const d of DYN) if (d.vm && !d.ch && !d.mesh.gun) drawLit(u, d.mesh, d.m, d.tint, d.emis ?? 0.14 + (1 - (VM.sunK ?? 1)) * 0.25);
-    if (P.gun && DYN.some(d => d.mesh.gun && d.vm)) {
-      const ug = setGunUniforms(vvp);
-      gl.uniform1f(ug.uShadowOn, 0); gl.uniform3fv(ug.uSunCol, vscale(ENV.sunCol, VM.sunK ?? 1));
-      const kl = vnorm(vadd(vadd(CAM.up, vscale(CAM.fwd, 0.6)), vscale(CAM.right, 0.15))); gl.uniform4f(ug.uVML, kl[0], kl[1], kl[2], 1.1 * (0.45 + 0.55 * (VM.sunK ?? 1)));
-      for (const d of DYN) if (d.mesh.gun && d.vm && !d.blend) drawGun(ug, d, 0.06 + (1 - (VM.sunK ?? 1)) * 0.2);
-      gl.useProgram(P.lit.p); setLitUniforms(u, vvp); gl.uniform1f(u.uShadowOn, 0); gl.uniform3fv(u.uSunCol, vscale(ENV.sunCol, VM.sunK ?? 1));
-    }
-    if (DYN.some(d => d.fp)) { fpDrawAll(vvp); gl.useProgram(P.lit.p); setLitUniforms(u, vvp); gl.uniform1f(u.uShadowOn, 0); gl.uniform3fv(u.uSunCol, vscale(ENV.sunCol, VM.sunK ?? 1)); }
-    if (P.char && DYN.some(d => d.ch && d.vm && !d.fp)) {
-      const uc = setCharUniforms(vvp);
-      gl.uniform1f(uc.uShadowOn, 0); gl.uniform3fv(uc.uSunCol, vscale(ENV.sunCol, VM.sunK ?? 1));
-      const kl = vnorm(vadd(vadd(CAM.up, vscale(CAM.fwd, 0.6)), vscale(CAM.right, 0.15))); gl.uniform4f(uc.uVML, kl[0], kl[1], kl[2], 1.1 * (0.45 + 0.55 * (VM.sunK ?? 1)));
-      for (const d of DYN) if (d.ch && d.vm && !d.fp) drawChar(uc, d);
-      gl.useProgram(P.lit.p); setLitUniforms(u, vvp); gl.uniform1f(u.uShadowOn, 0); gl.uniform3fv(u.uSunCol, vscale(ENV.sunCol, VM.sunK ?? 1));
-    }
+    if (!vmFirst) { if (!VM.puLens) gl.clear(gl.DEPTH_BUFFER_BIT); vmSolid(vvp); }   // (puLensDraw clears it after its copy)
+    else gl.depthRange(0, VM_DEPTH);
+    gl.useProgram(P.lit.p); setLitUniforms(u, vvp); gl.uniform1f(u.uShadowOn, 0); gl.uniform3fv(u.uSunCol, vscale(ENV.sunCol, VM.sunK ?? 1));
     if (P.gun && DYN.some(d => d.blend && d.vm)) {   // the optic's glass over the weapon and the hands
       const ug = setGunUniforms(vvp);
       gl.uniform1f(ug.uShadowOn, 0); gl.uniform3fv(ug.uSunCol, vscale(ENV.sunCol, VM.sunK ?? 1));
@@ -6493,6 +6541,7 @@ function renderFrame(drawViewmodel) {
       qbDraw(VM.flashQB);
       gl.disable(gl.BLEND); gl.depthMask(true); gl.enable(gl.CULL_FACE);
     }
+    gl.depthRange(0, 1);
   }
 }
 function toneMap(c) {
@@ -18682,10 +18731,12 @@ function hudReset() {
 const GREN_ICON = '<svg viewBox="0 0 13 16"><path d="M4.2 2.2h4.2v1.6H4.2z M8.4 1.2l3 1.4-.5 1-3-1.3z"/><ellipse cx="6.3" cy="10" rx="4.6" ry="5.6"/></svg>';
 // the weapon in the bottom-right corner: a flat white side silhouette rendered from the gun's own 3D model (with its optic),
 // muzzle to the right, cropped to its outline; made once per weapon and sight and kept
-const GUNICON = { cache: {}, fb: null };
+const GUNICON = { cache: {}, miss: {}, fb: null };
 function gunIcon(k, ok) {
   const key = k + '|' + ok; if (GUNICON.cache[key]) return GUNICON.cache[key];
   const mdl = MODELS[k]; if (!mdl || !P.depth) return null;
+  if (performance.now() < (GUNICON.miss[key] || 0)) return null;   // it did not come out: not again on every frame (reading pixels back stalls the graphics chip)
+  GUNICON.miss[key] = performance.now() + 3000;
   const W = 1024, H = 384, hw = 0.85, hh = hw * H / W;
   try {
     if (!GUNICON.fb) {
@@ -19520,7 +19571,9 @@ function setDyn(v) {
   R.dyn = v; R.lodK = v < 0.8 ? 0.8 : 1; resize();
 }
 function dynResTick(ms, t) {
-  if (GAME.opts.autoRes === 'off') { if (R.dyn !== 1) setDyn(1); return; }
+  // online the picture always stays at full resolution, as sharp as offline (the person's wish): a hitch while players
+  // join or a map loads used to lower it, and a phone running at 50-57 fps then never got it back
+  if (GAME.opts.autoRes === 'off' || NET.active) { if (R.dyn !== 1) setDyn(1); DYNR.acc = DYNR.n = DYNR.slow = DYNR.good = 0; DYNR.probe = DYNR.cut = null; return; }
   if (GAME.state !== 'play' || !(ms > 0) || ms > 500) { DYNR.acc = DYNR.n = DYNR.slow = 0; return; }
   const k = FCAP.hz ? Math.min(1, FCAP.hz / 60) : 1;
   DYNR.acc += ms; DYNR.n++; if (ms > 28 / k) DYNR.slow++;
