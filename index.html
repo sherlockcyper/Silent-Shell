@@ -128,6 +128,23 @@ body.range #rngUI{display:block}
 #score .mid{display:flex;flex-direction:column;align-items:center;gap:2px}
 #netInfo{position:absolute;top:62px;left:50%;transform:translateX(-50%);font-size:12px;background:#000a;padding:3px 10px;border-radius:2px;color:#e8dfc0;white-space:nowrap}
 #netInfo.bad{color:#ff8a72}
+/* ping: signal bars and milliseconds, coloured by how good the connection is */
+#ping{position:absolute;top:118px;left:13px;display:none;align-items:center;gap:4px;direction:ltr;color:#8ee06a;text-shadow:0 0 2px #000,0 1px 2px #000;pointer-events:none;font:800 13px/1 Cairo,sans-serif}
+body.touch #ping{top:94px;left:9px}
+body.netOn #ping{display:flex}body.netOn #fpsC{left:80px}body.touch.netOn #fpsC{left:76px}#ping[data-q="0"] small{display:none}
+#ping b{font:800 13px/1 Cairo,sans-serif;font-variant-numeric:tabular-nums}#ping small{font:700 8px/1 Cairo,sans-serif;margin-left:-2px;align-self:flex-end;padding-bottom:1px}
+#ping .b{display:flex;align-items:flex-end;gap:1.5px;height:11px}#ping i{width:2.5px;background:currentColor;box-shadow:0 0 1px #000}
+#ping i:nth-child(1){height:3px}#ping i:nth-child(2){height:5.5px}#ping i:nth-child(3){height:8px}#ping i:nth-child(4){height:11px}
+#ping[data-q="3"]{color:#f0d44c}#ping[data-q="2"]{color:#ff9a3c}#ping[data-q="1"],#ping[data-q="0"]{color:#ff4b3a}#ping[data-q="9"]{color:#cfc9b4}
+#ping[data-q="3"] i:nth-child(n+4),#ping[data-q="2"] i:nth-child(n+3),#ping[data-q="1"] i:nth-child(n+2),#ping[data-q="0"] i,#ping[data-q="9"] i{opacity:.28}
+/* cut off in a match: the match stays on screen while the game dials again */
+#nhold{position:absolute;left:50%;top:27%;transform:translateX(-50%);display:none;grid-template-columns:auto auto;align-items:center;column-gap:10px;background:#0b0a07d9;border:1px solid #ff8a7288;padding:10px 18px;color:#f3e8c8;text-align:center;pointer-events:none;white-space:nowrap}
+#nhold.on{display:grid}#nhold b{font:800 16px/1.4 Cairo,sans-serif}#nhold small{grid-column:1/3;font:600 12px/1.5 Cairo,sans-serif;color:var(--dim)}
+#nhold i{width:16px;height:16px;border-radius:50%;border:2.5px solid #ff8a7244;border-top-color:#ff8a72;animation:nhs .9s linear infinite}@keyframes nhs{to{transform:rotate(360deg)}}
+.wp.away{opacity:.5}#board td .pg{opacity:.65;font-size:.8em;margin-inline-start:6px}
+.resB{display:none;align-items:center;gap:10px;border:1px solid #9cae6a;background:#9cae6a22;padding:10px 12px;margin-bottom:12px}
+.resB.on{display:flex}.resB div{flex:1;min-width:0}.resB b{display:block;font:800 15px/1.4 Cairo,sans-serif;color:#f3e8c8}.resB small{display:block;font:600 12px/1.5 Cairo,sans-serif;color:var(--dim)}
+.resB .btn{background:#6f8440;border-color:#9cae6a;color:#fff;width:auto;margin:0;padding:8px 16px;white-space:nowrap}.resB .x{background:none;border:0;color:var(--dim);font-size:18px;padding:4px 6px;cursor:pointer}
 #feed div.note{color:#d8cfae;font-style:italic}
 #board tr.me td{color:#f3e8b8}
 #endSub{white-space:pre-line;line-height:1.6}
@@ -364,6 +381,7 @@ body.touch #ammo .m{font-size:20px}body.touch #ammo .r{font-size:11px}
     <button class="chip" id="musB" type="button" aria-label="موسيقى الصفحة الرئيسية"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.6"/><circle cx="17.5" cy="16" r="2.6"/><path class="x" d="M3 3l18 18"/></svg>الموسيقى</button>
   </div>
   <div class="panel">
+    <div class="resB" id="resM"></div>
     <div class="sec"><h3>الطور</h3><div class="chips" id="modes"></div></div>
     <div class="sec"><h3>الخريطة <small style="font-weight:400;color:var(--dim)">(للمواجهة والكل ضد الكل والاستكشاف الحر)</small></h3><div class="chips" id="mapS"></div></div>
     <div class="sec"><h3>السلاح الأساسي <small style="font-weight:400;color:var(--dim)">+ مسدس وقنبلتان</small></h3><div class="guns" id="guns"></div></div>
@@ -421,7 +439,7 @@ body.touch #ammo .m{font-size:20px}body.touch #ammo .r{font-size:11px}
   <div id="tmr"><span id="timer" class="num">10:00</span></div>
   <div id="expTip"></div>
   <div id="score"><div class="lim" id="lim"></div><div class="t A"><span class="s num" id="sA">0</span><div class="bar"><i id="pA"></i></div><span class="n">الحلفاء</span></div><div class="t B"><span class="s num" id="sB">0</span><div class="bar"><i id="pB"></i></div><span class="n">المحور</span></div></div>
-  <div id="netInfo"></div><div id="tag"></div>
+  <div id="netInfo"></div><div id="ping"><span class="b"><i></i><i></i><i></i><i></i></span><b class="num">--</b><small>ms</small></div><div id="nhold"><i></i><b></b><small></small></div><div id="tag"></div>
   <div id="feed"></div>
   <canvas id="mm" width="300" height="208"></canvas>
   <div id="fpsC"><div class="v"><span id="fpsV">--</span><small>FPS</small></div><div class="d"><span id="fpsMs"></span><span id="fpsLo" dir="rtl" style="unicode-bidi:isolate"></span><span id="fpsRes" dir="rtl" style="unicode-bidi:isolate"></span></div><canvas id="fpsG" width="192" height="28"></canvas></div>
@@ -468,6 +486,7 @@ body.touch #ammo .m{font-size:20px}body.touch #ammo .r{font-size:11px}
 </div>
 <!-- online lobby -->
 <div id="net" class="scr modal"><div class="card wide"><h2>اللعب أونلاين</h2>
+  <div class="resB" id="resN"></div>
   <p id="netSt" class="nst">جارٍ الاتصال…</p>
   <div class="row2">
     <div class="sec"><h3>اسمك وصورتك</h3><div class="avrow"><img id="netAv" class="av" alt="" title="اضغط لاختيار صورتك"><input id="netName" class="inp" maxlength="14" placeholder="اكتب اسمك" autocomplete="off"><button class="chip sm" id="netAvDel">إزالة الصورة</button></div></div>
@@ -17595,7 +17614,9 @@ const NET = {
   out: [], seq: 0, sendT: 0, rd: 1, cfg: null, adopted: false, joinT: 0, uni: 'us', mode: 'ffa',
   hits: new Map(), shotSeq: 0, lastDir: [0, 0, -1], roundEnd: null, conn: true, connT: 0, status: '',
   // waiting room (14d_wait.js): phase, start id, who must be in, the others as last seen
-  ph: 'wait', gid: 0, gidDone: 0, rdy: 0, go: 0, need: null, late: false, inGame: false, team: null, joinPerf: 0, cdEnd: 0, cdN: -1, goSeenT: 0, goEnd: 0, pendStart: null, goT: 0, startT: 0, hostGoneT: 0, wmem: new Map(), wsent: '', wsentT: 0, wkey: ''
+  ph: 'wait', gid: 0, gidDone: 0, rdy: 0, go: 0, need: null, late: false, inGame: false, team: null, joinPerf: 0, cdEnd: 0, cdN: -1, goSeenT: 0, goEnd: 0, pendStart: null, goT: 0, startT: 0, hostGoneT: 0, wmem: new Map(), wsent: '', wsentT: 0, wkey: '',
+  // staying in through a bad connection (14c_back.js): our lasting id, this page's visit, the pause while cut off, what to restore
+  pid: '', key: '', ss: '', hep: 0, hold: false, holdT: 0, back: null, ping: 0, pingT: 0, saveT: 0, advT: 0
 };
 const NET_MAX = { duel: 2, ffa: 8 };
 const NET_DELAY = 110;           // ms of interpolation buffer
@@ -17629,7 +17650,7 @@ async function netConnect() {
       try { api.onConnection((c) => { NET.lobbyConn = c; netRoomsUI(); }, () => { }); } catch (e) { }
       api.onPeers((ch) => {
         NET.lobbyPeers = ch.peers;
-        for (const p of ch.peers) if (p.sameTab) NET.me = p.peer;
+        if (!NET.active) for (const p of ch.peers) if (p.sameTab) NET.me = p.peer;
         netRoomsUI();
       }, (e) => { NET.ok = false; NET.status = 'انقطع الاتصال بخادم اللعب.'; netRoomsUI(); });
       netAdvertise();
@@ -17642,7 +17663,7 @@ async function netConnect() {
 function netAdvertise() {
   if (!NET.api) return;
   const c = NET.cfg || {};
-  NET.api.presence({ v: 1, n: netClean(GAME.opts.netName) || 'جندي', r: NET.active ? NET.code : null, m: NET.active ? c.m || NET.mode : null, mp: NET.active ? c.map || 'village' : null, cp: NET.active ? c.cap || 8 : null, rd: NET.active ? NET.rd : 0 }).catch(() => { });
+  NET.api.presence({ v: 1, n: netClean(GAME.opts.netName) || 'جندي', r: NET.active ? NET.code : null, m: NET.active ? c.m || NET.mode : null, mp: NET.active ? c.map || 'village' : null, cp: NET.active ? c.cap || 8 : null, rd: NET.active ? NET.rd : 0, pid: NET.active ? NET.pid : null }).catch(() => { });
 }
 // open rooms, from the lobby's presence
 function netRooms() {
@@ -17656,60 +17677,74 @@ function netRooms() {
 }
 // ---- joining / leaving a match room ----
 const NET_ERR = { limit_reached: 'لا يمكن فتح غرفة جديدة الآن، حاول بعد قليل.', no_room: 'لا توجد غرفة بهذا الرمز (أو أن صاحبها أغلق اللعبة).', full: 'الغرفة ممتلئة.', taken: 'هذا الرمز مستخدم، جرّب مرة أخرى.', unsupported: 'متصفحك لا يدعم اللعب أونلاين (WebRTC).', upstream_error: 'تعذّر الوصول إلى خادم الاتصال. تحقق من الإنترنت أو جرّب شبكة أخرى (Wi-Fi) ثم أعد المحاولة.' };
-async function netJoin(code, create, quiet) {
+async function netJoin(code, create, quiet, res) {
   if (!(await netConnect())) { netRoomsUI(); return false; }
+  // the same room again (after a cut, a closed page or a wrong tap): our own seat, not a second one
+  res = res || resGet(); if (res && res.code !== code) res = null;
   if (NET.active) netLeave(true);
-  let R;
+  let R; const who = res ? { pid: res.pid, key: res.key } : { pid: netRid(12), key: netRid(20) };
   NET.status = create ? 'جارٍ إنشاء الغرفة…' : 'جارٍ الدخول إلى الغرفة…'; netRoomsUI();
-  try { R = NET.kind === 'claude' ? lobbyRoom(NET.api, code) : await NET.api.join('fl44-' + code, { create }); }
+  try { R = NET.kind === 'claude' ? lobbyRoom(NET.api, code, who.pid) : await NET.api.join('fl44-' + code, { create, who }); }
   catch (e) { NET.status = NET_ERR[e && e.code] || 'تعذّر الدخول إلى الغرفة.'; if (quiet) throw e; netRoomsUI(); return false; }
-  NET.cfg = netCfgMine(); R.cap = NET.cfg.cap; NET.status = '';
-  Object.assign(NET, { room: R, code, active: true, joinT: Date.now(), rd: 1, adopted: !!create, out: [], seq: 0, roundEnd: null, conn: true,
-    ph: 'wait', gid: 0, gidDone: 0, rdy: 0, go: 0, need: null, late: false, inGame: false, cdEnd: 0, goSeenT: 0, goEnd: 0, pendStart: null, goT: 0, hostGoneT: 0, wsent: '', wkey: '', team: null, joinPerf: performance.now() });
+  NET.cfg = res && res.cfg ? netCfgClean(res.cfg) : netCfgMine(); R.cap = NET.cfg.cap; NET.status = '';
+  Object.assign(NET, { room: R, code, active: true, joinT: res ? res.j : Date.now(), pid: who.pid, me: who.pid, key: who.key, ss: netRid(6), hold: false, back: res && res.g ? res : null, ping: 0, saveT: 0, rd: 1, adopted: !!create, out: [], seq: 0, roundEnd: null, conn: true,
+    ph: 'wait', gid: 0, gidDone: 0, rdy: 0, go: 0, need: null, late: false, inGame: false, cdEnd: 0, goSeenT: 0, goEnd: 0, pendStart: null, goT: 0, hostGoneT: 0, wsent: '', wkey: '', team: res && (res.tm === 'A' || res.tm === 'B') ? res.tm : null, joinPerf: performance.now(), connT: performance.now() });
   NET.wmem.clear();
   NET.cfgFrom = NET.joinT;
   NET.peers.clear(); NET.hits.clear(); NET.host = NET.kind === 'claude' ? !!create : !!R.isHost;   // the room's owner starts the match
+  NET.hep = NET.host ? 1 : 0; R.onRole = netRole;
   NET.uni = GAME.opts.netUni === 'de' ? 'de' : 'us';
   R.onPeers(netOnPeers, () => netLost());
-  R.onConnection((c) => { NET.conn = c; NET.connT = performance.now(); });
+  R.onConnection((c) => { if (NET.room !== R) return; if (c && !NET.conn) netAdvertise(); if (c !== NET.conn) { NET.conn = c; NET.connT = performance.now(); } });
   // a joiner takes the room's rules from whoever is already playing; alone after a moment, our own rules stand
   if (!create) setTimeout(() => { if (NET.active && NET.room === R && !NET.adopted) { NET.adopted = true; netApplyCfg(); } }, 1800);
   GAME.mode = 'online';
   openWait();          // the waiting room first; the match begins when the owner presses start
   netWaitPub();
   netAdvertise();
+  // back in a match nobody else is in at the moment: it goes on where it stopped, and waits for them
+  if (NET.back && NET.host) { NET.gid = NET.back.g; NET.late = true; NET.adopted = true; netBeginLoad(); }
   return true;
 }
 // a match room made of the lobby: its members are the lobby peers whose presence names this room's code
-function lobbyRoom(api, code) {
-  const mine = (p) => p.sameTab || !!(p.presence && p.presence.r === code);
-  let members = new Set(), subs = [], over = false;
+// (a player whose connection drops keeps the seat: he is "away" until he comes back, leaves, or the time runs out)
+function lobbyRoom(api, code, pid) {
+  const inRoom = (p) => !!(p.presence && p.presence.r === code), idOf = (p) => p.presence && PEER_PID.test(p.presence.pid || '') ? p.presence.pid : p.peer;
+  const mem = new Map();      // id -> { raw, p, away }
+  let subs = [], over = false, last = null, cb = null, timer = 0;
   const keep = (u) => { subs.push(u); return u; };
+  const list = () => [...mem].map(([id, m]) => ({ peer: id, sameTab: false, presence: m.p, away: !!m.away }));
+  const read = () => {
+    if (over || !last) return;
+    const now = performance.now(), best = new Map(), left = [];
+    for (const p of last) { if (p.sameTab || !inRoom(p)) continue; const id = idOf(p); if (id === pid) continue; const o = best.get(id); if (!o || (+p.updatedAt || 0) >= (+o.updatedAt || 0)) best.set(id, p); }
+    for (const [id, p] of best) mem.set(id, { raw: p.peer, p: p.presence, away: 0 });
+    for (const [id, m] of mem) {
+      if (best.has(id)) continue;
+      if (last.some(p => p.peer === m.raw) || (m.away && now - m.away > (NET.inGame ? PEERK.seat : PEERK.seatWait))) { mem.delete(id); left.push({ peer: id }); }   // still online but not in the room any more = he left
+      else m.away = m.away || now;
+    }
+    if (cb) cb({ peers: [{ peer: pid, sameTab: true, presence: {} }, ...list()], joined: [], left, updated: [] });
+  };
   return {
     name: code,
     presence: (p) => over ? Promise.resolve() : api.presence(p),
-    peers: () => api.peers().filter(mine),
-    onPeers: (f, onErr) => keep(api.onPeers((ch) => {
-      if (over) return;
-      const ps = ch.peers.filter(mine), now = new Set(ps.map(p => p.peer));
-      const joined = ps.filter(p => !members.has(p.peer));
-      const left = [...members].filter(id => !now.has(id)).map(id => ({ peer: id }));
-      members = now;
-      f({ peers: ps, joined, left, updated: ch.updated.filter(mine) });
-    }, onErr)),
+    peers: list,
+    onPeers: (f, onErr) => { cb = f; timer = setInterval(() => { for (const m of mem.values()) if (m.away) { read(); break; } }, 1000); return keep(api.onPeers((ch) => { last = ch.peers; read(); }, onErr)); },
     connected: () => api.connected(),
     onConnection: (f, onErr) => keep(api.onConnection(f, onErr)),
     emit: async () => { }, on: () => () => { },
     leave: async () => {
-      if (over) return; over = true;
+      if (over) return; over = true; clearInterval(timer);
       for (const u of subs) { try { u(); } catch (e) { } } subs = [];
-      await api.presence({ s: null, e: null, md: null, cfg: null, u: null, w: null, o: null, k: null, d: null, j: null, av: null, h: null, ph: null, g: null, rdy: null, go: null }).catch(() => { });
+      await api.presence({ s: null, e: null, md: null, cfg: null, u: null, w: null, o: null, k: null, d: null, j: null, av: null, h: null, ph: null, g: null, rdy: null, go: null, pid: null, ss: null, ek: null, pg: null }).catch(() => { });
     },
   };
 }
 function netLeave(silent) {
   if (!NET.active) return;
-  const R = NET.room; NET.active = false; NET.room = null; NET.roundEnd = null;
+  if (silent) resClear(); else netSave(true);     // left the match: the way back stays open for a while
+  const R = NET.room; NET.active = false; NET.hold = false; netPingUI(); NET.room = null; NET.roundEnd = null;
   NET.ph = 'wait'; NET.inGame = false; NET.wmem.clear(); NET.need = null; { const c = $('ncd'); if (c) { c.style.display = 'none'; c._k = ''; } }
   try { R && R.leave(); } catch (e) { }
   for (const rec of NET.peers.values()) { const i = ENTS.indexOf(rec.ent); if (i >= 0) ENTS.splice(i, 1); }
@@ -17717,7 +17752,7 @@ function netLeave(silent) {
   if (GAME.mode === 'online') GAME.mode = GAME.opts.mode === 'ffa' ? 'ffa' : GAME.opts.mode === 'range' ? 'range' : GAME.opts.mode === 'explore' ? 'explore' : 'pvp';
   netAdvertise();
 }
-function netLost() { if (!NET.active) return; NET.conn = false; NET.connT = performance.now() - 5000; }
+function netLost() { if (!NET.active) return; if (NET.conn) { NET.conn = false; NET.connT = performance.now(); } }
 function netApplyCfg() {
   const c = NET.cfg; GAME.opts.limitNet = c.lim; GAME.tLeft = Math.min(GAME.tLeft, c.t);
   const e = PLY.ent; if (e && e.hpMax !== c.hp) { e.hpMax = c.hp; e.hp = Math.min(e.hp, c.hp); }
@@ -17735,13 +17770,18 @@ function netOnPeers(ch) {
   if (!NET.active) return;
   const now = performance.now();
   for (const p of ch.peers) {
-    if (p.sameTab) { NET.me = p.peer; continue; }
+    if (p.sameTab) continue;
     const q = p.presence; if (!q || q.v !== 1) continue;
-    netWaitRead(p.peer, q);
+    if (p.away) { netAway(p.peer); continue; }
+    netWaitRead(p.peer, q); netEchoIn(q);
     if (!Array.isArray(q.s) || !NET.inGame) continue;   // soldiers appear once we are on the map ourselves
     let rec = NET.peers.get(p.peer);
-    if (!rec) { rec = { peer: p.peer, snaps: [], lastSeq: null, pres: null, off: null, sc: null, rl: false, ent: null }; NET.peers.set(p.peer, rec); }
+    if (!rec) { rec = { peer: p.peer, snaps: [], lastSeq: null, pres: null, off: null, sc: null, rl: false, ent: null, away: false, ss: '' }; NET.peers.set(p.peer, rec); }
     if (rec.pres === q) continue;
+    if (rec.away || rec.ss !== (q.ss || '')) {      // back, or on a reopened page: his clock and counters start again
+      if (rec.away && rec.ent) hudNote((rec.ent.name || 'لاعب') + ' عاد إلى المعركة');
+      Object.assign(rec, { away: false, ss: q.ss || '', snaps: [], lastSeq: null, off: null, sc: null, rl: false, deadSeen: null });
+    }
     rec.pres = q;
     netReadPeer(rec, q, now);
   }
@@ -17766,7 +17806,7 @@ function netReadPeer(rec, q, now) {
   }
   const e = rec.ent;
   e.name = name; e.uni = uni; e.team = netTdm() && (q.tm === 'A' || q.tm === 'B') ? q.tm : 'R:' + rec.peer; e.weapon = wk; e.optic = OPTICS[q.o] && opticOk(wk, q.o) ? q.o : defaultOptic(wk);
-  e.kills = Math.max(0, q.k | 0); e.deaths = Math.max(0, q.d | 0); rec.rd = rd; rec.j = +q.j || 0;
+  e.kills = Math.max(0, q.k | 0); e.deaths = Math.max(0, q.d | 0); e.netPing = clamp(q.pg | 0, 0, 9999); rec.rd = rd; rec.j = +q.j || 0;
   // rules and round: the earliest player in the room sets the rules; everyone follows the newest round
   if (q.cfg && typeof q.cfg === 'object' && (!NET.adopted || rec.j < NET.cfgFrom)) {
     NET.cfg = netCfgClean(q.cfg);
@@ -17778,7 +17818,7 @@ function netReadPeer(rec, q, now) {
   const snap = { ts, p: [+s[1], +s[2], +s[3]], v: [+s[4], +s[5], +s[6]], yaw: +s[7], pitch: +s[8], cr: +s[9], fl: s[10] | 0, hp: +s[11], lr: +s[12], sc: s[13] | 0, dir: [+s[14], +s[15], +s[16]] };
   if (![...snap.p, ...snap.v, snap.yaw, snap.pitch].every(Number.isFinite)) return;
   const o = now - ts; rec.off = rec.off === null ? o : (o < rec.off ? o : rec.off + (o - rec.off) * 0.01);
-  if (!rec.snaps.length || ts > rec.snaps[rec.snaps.length - 1].ts) { rec.snaps.push(snap); if (rec.snaps.length > 30) rec.snaps.shift(); }
+  if (!rec.snaps.length || ts > rec.snaps[rec.snaps.length - 1].ts) { rec.rxT = now; rec.snaps.push(snap); if (rec.snaps.length > 30) rec.snaps.shift(); }
   // shots fired since the last update: replay them as sound, flash, tracer and impact
   if (rec.sc === null) rec.sc = snap.sc;
   else if (snap.sc > rec.sc) { const n = Math.min(4, snap.sc - rec.sc); rec.sc = snap.sc; const d = vlen(snap.dir) > 0.5 ? vnorm(snap.dir) : null; const gap = 60000 / Math.max(60, WEAPONS[e.weapon].rpm); const raw = snap.dir.slice ? snap.dir.slice() : snap.dir; for (let i = 0; i < n; i++) setTimeout(() => { if (e.alive && NET.active) netRemoteShot(e, d, raw); }, i * gap); }
@@ -17822,7 +17862,7 @@ function netUpdate(dt) {
   if (!NET.active) return;
   const now = performance.now();
   for (const rec of NET.peers.values()) {
-    const e = rec.ent, S = rec.snaps; if (!e || !S.length) continue;
+    const e = rec.ent, S = rec.snaps; if (!e || !S.length || rec.away) continue;
     const t = now - rec.off - NET_DELAY;
     let a = S[0], b = S[0], f = 0;
     if (t >= S[S.length - 1].ts) { a = b = S[S.length - 1]; }
@@ -17907,8 +17947,9 @@ function netPublish() {
   const s = [Math.round(now), netNum(b.p[0]), netNum(b.p[1]), netNum(b.p[2]), netNum(b.v[0]), netNum(b.v[1]), netNum(b.v[2]), netNum(PLY.yaw, 1000), netNum(PLY.pitch, 1000), netNum(e.crouchA || 0),
     fl, Math.round(e.hp), netNum(lr), NET.shotSeq, netNum(NET.lastDir[0], 1000), netNum(NET.lastDir[1], 1000), netNum(NET.lastDir[2], 1000)];
   const pres = { v: 1, n: netClean(GAME.opts.netName) || 'جندي', u: NET.uni, w: PLY.cur, o: PLY.optics[PLY.cur] || 'iron', k: e.kills | 0, d: e.deaths | 0, rd: NET.rd, j: NET.joinT, cfg: NET.adopted ? NET.cfg : null, s, e: NET.out.map(x => x.a),
-    h: NET.host ? 1 : 0, ph: NET.ph, g: NET.gid, rdy: NET.rdy, go: NET.go, av: null, tm: NET.team || '',
-    ce: NET.ph === 'cd' ? Math.max(0, Math.round(NET.cdEnd - performance.now())) : 0, tl: Math.round(GAME.tLeft * 10) / 10 };
+    h: NET.host ? NET.hep : 0, ph: NET.ph, g: NET.gid, rdy: NET.rdy, go: NET.go, av: null, tm: NET.team || '',
+    ce: NET.ph === 'cd' ? Math.max(0, Math.round(NET.cdEnd - performance.now())) : 0, tl: Math.round(GAME.tLeft * 10) / 10, pid: NET.pid, ss: NET.ss, pg: Math.round(NET.ping) };
+  if (NET.kind === 'claude') pres.ek = netEchoOut(now);
   if (MKT.on) { const md = mktNetOut(); if (md) pres.md = md; }
   while (JSON.stringify(pres).length > 3600 && pres.e.length) pres.e.shift();
   R.presence(pres).catch(() => { });
@@ -17950,7 +17991,9 @@ function netNewRound(rd) {
 // called every frame, whatever the game state
 function netTick(dt) {
   if (!NET.active) return;
-  if (GAME.state === 'play' || GAME.state === 'pause') netCheckRound();
+  netHoldTick();
+  if (NET.hold) { if (NET.roundEnd) NET.roundEnd.t += dt * 1000; }
+  else if (GAME.state === 'play' || GAME.state === 'pause') netCheckRound();
   if (NET.roundEnd && performance.now() - NET.roundEnd.t > 9000) netNewRound(NET.rd + 1);
   netWaitTick();
   NET.sendT -= dt;
@@ -17960,9 +18003,8 @@ function netTick(dt) {
   }
   const ni = $('netInfo');
   if (ni) {
-    const n = 1 + [...NET.peers.values()].filter(r => r.ent).length, lost = !NET.conn && performance.now() - NET.connT > 2000;
-    const R = NET.room, rt = R && R.rtt ? R.rtt() : 0;
-    const txt = lost ? (NET.kind === 'peer' && !(R && R.reconnecting) ? 'غادر صاحب الغرفة — ارجع للقائمة وأنشئ غرفة جديدة' : 'انقطع الاتصال… جارٍ إعادة الاتصال') : `غرفة ${NET.code.toUpperCase()} · ${n} ${n === 1 ? 'لاعب — بانتظار خصم' : 'لاعبين'}` + (rt && n > 1 ? ` · ${rt}ms` + (R.relay && R.relay() ? ' (عبر مُرحِّل)' : '') : '');
+    const n = 1 + [...NET.peers.values()].filter(r => r.ent && !r.away).length, lost = !NET.conn && performance.now() - NET.connT > 2000, gone = [...NET.wmem.values()].filter(m => m.away).map(m => m.n);
+    const txt = lost && !NET.hold ? 'انقطع الاتصال… جارٍ إعادة الاتصال' : `غرفة ${NET.code.toUpperCase()} · ${n} ${n === 1 ? (gone.length ? 'لاعب' : 'لاعب — بانتظار خصم') : 'لاعبين'}` + (gone.length ? ` · انقطع ${gone.slice(0, 2).join('، ')} — مكانه محفوظ` : '');
     if (ni._t !== txt) { ni._t = txt; ni.textContent = txt; ni.classList.toggle('bad', lost); }
   }
 }
@@ -17975,7 +18017,7 @@ function netRoomsUI() {
   $('netRoomsSec').style.display = NET.kind === 'peer' ? 'none' : '';
   { const sp = $('netSiteP'); if (sp) sp.style.display = NET.kind === 'peer' ? 'none' : ''; }
   if (NET.ok && NET.kind === 'claude' && NET.api && !NET.api.connected() && !NET.status) st.textContent = 'جارٍ الاتصال بخادم اللعب…';
-  if (NET.kind === 'peer') $('netHelp').textContent = 'لكي يلعب معك صديقك: اضغط «إنشاء غرفة جديدة» وأرسل له رمز الغرفة الظاهر أعلى الشاشة، ليكتبه ويضغط «انضمام بالرمز». أو اضغطا معاً «بحث سريع» لتلتقيا في غرفة عامة. ابقَ في اللعبة: إذا أغلق صاحب الغرفة الصفحة تنتهي الغرفة.';
+  if (NET.kind === 'peer') $('netHelp').textContent = 'لكي يلعب معك صديقك: اضغط «إنشاء غرفة جديدة» وأرسل له رمز الغرفة الظاهر أعلى الشاشة، ليكتبه ويضغط «انضمام بالرمز». أو اضغطا معاً «بحث سريع» لتلتقيا في غرفة عامة. ابقَ في اللعبة: وإذا انقطع أحدكم يبقى مكانه محفوظاً ويعود إلى المباراة نفسها.';
   st.classList.toggle('bad', NET.ok === false);
   { const s2 = $('netSt2'); if (s2) { s2.textContent = NET.status || (NET.ok === false ? st.textContent : ''); s2.classList.toggle('bad', NET.ok === false); } }
   for (const id of ['netQuick', 'netNew', 'netJoinCode']) { $(id).disabled = false; $(id).style.opacity = NET.ok ? '' : '0.6'; }
@@ -18049,18 +18091,38 @@ async function netQuickPeer() {
 // The player who opens a room is its host: the room code is the host's PeerJS id. Every client sends its
 // presence to the host, and the host relays it to everyone else (a star), so phones only open one link.
 // The free PeerJS server is only used to introduce the two browsers; game traffic flows between them.
+//
+// Nobody is thrown out by a bad connection:
+//  - every player has an id of their own (pid) that survives a new link, a new page and a new host; a player whose link
+//    drops is "away" and the seat, team and score wait for them (PEERK.seat / seatWait)
+//  - the link is watched by a ping every second (that is also the number on the screen). Silence = dial again, for as long
+//    as the player stays in the match
+//  - if the host is gone, the earliest of the others takes over the room's id. The introduction server gives an id to one
+//    holder only, so there can never be two hosts; the old host comes back as an ordinary player
 const PEERJS_URL = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
-// STUN finds our public address; TURN relays the game traffic when a carrier's NAT blocks a direct link
-// (common on mobile data). The PeerJS relays are free and need no account; PEER_TURN_EXTRA takes more
-// relays (e.g. from a free Metered / Cloudflare account) without touching anything else.
-const PEER_TURN_EXTRA = [];
-const PEER_ICE = {
-  iceServers: [
-    { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:global.stun.twilio.com:3478'] },
-    { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478', 'turn:eu-0.turn.peerjs.com:3478?transport=tcp', 'turn:us-0.turn.peerjs.com:3478?transport=tcp'], username: 'peerjs', credential: 'peerjsp' },
-    ...PEER_TURN_EXTRA
-  ],
-  iceCandidatePoolSize: 2
+const PEERK = { ping: 1000, weak: 2500, dead: 4500, awayMs: 6000, drop: 30000, seat: 180000, seatWait: 45000, dial0: 14000, dial: 9000, claim: 5000, claimStuck: 14000, rank: 5000, buf: 16384 };
+// STUN finds our public address (Cloudflare first: it answers from the nearest city it has, Google behind it); TURN
+// relays the game traffic when a carrier's NAT blocks a direct link (common on mobile data). The European relay is the
+// one used; the American one only joins in after several failed tries, since every packet through it crosses an ocean twice.
+// PEER_TURN_URL: address of a small Cloudflare Worker that hands out short-lived relay logins ({ iceServers: [...] });
+// with it the relay is the player's nearest Cloudflare city. Empty = not set up.
+const PEER_TURN_URL = '';
+const PEER_ICE = { list: [
+  { urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] },
+  { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:eu-0.turn.peerjs.com:3478?transport=tcp'], username: 'peerjs', credential: 'peerjsp' },
+], far: { urls: ['turn:us-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478?transport=tcp'], username: 'peerjs', credential: 'peerjsp' }, extra: [], extraT: 0 };
+async function peerTurn() {   // fresh relay logins (kept for an hour)
+  if (!PEER_TURN_URL || (PEER_ICE.extraT && Date.now() - PEER_ICE.extraT < 3600e3)) return;
+  try {
+    const ac = new AbortController(), t = setTimeout(() => ac.abort(), 3000), r = await window.fetch(PEER_TURN_URL, { signal: ac.signal, cache: 'no-store' }); clearTimeout(t);
+    const j = await r.json(), L = [].concat(j && j.iceServers || []).filter(x => x && x.urls);
+    if (L.length) { PEER_ICE.extra = L; PEER_ICE.extraT = Date.now(); }
+  } catch (e) { }
+}
+const peerOpt = (tries, token) => {
+  const o = { config: { iceServers: [...PEER_ICE.extra, ...PEER_ICE.list, ...(tries >= 3 ? [PEER_ICE.far] : [])], iceCandidatePoolSize: 1 }, debug: 0 };
+  if (token) o.token = token;
+  return Object.assign(o, window.__peerSrv || {});     // (tests bring their own introduction server)
 };
 Object.assign(NET_ERR, { nat: 'تعذّر وصل جهازك بصاحب الغرفة عبر هذه الشبكة. جرّب شبكة Wi‑Fi أو أعد المحاولة بعد قليل.' });
 function loadPeerJS() {
@@ -18078,153 +18140,249 @@ function loadPeerJS() {
     next(0);
   }));
 }
-const peerId = (name) => 'khatt-alnar-44-' + name;   // namespaced so we don't collide with other PeerJS apps
-// one match room over WebRTC; resolves once connected (host: id registered, client: channel open).
-// Mobile networks often block direct links, so ICE falls back to the TURN relays above; a dropped link
-// to the host (network switch, app sent to background) is redialled a few times before giving up.
-function peerRoom(name, asHost) {
-  return new Promise((resolve, reject) => {
-    const P = window.Peer, listeners = [], connL = [];
-    const pres = new Map();                 // peer id -> presence (frozen)
-    let me = null, mine = Object.freeze({}), conns = new Map(), host = null, alive = true, connected = false, done = false;
-    let tries = 0, rtt = 0, relay = false, statT = null;
-    const snap = () => Object.freeze([{ peer: me, by: null, isMe: true, sameTab: true, kind: 'viewer', guest: false, presence: mine, updatedAt: Date.now() },
-      ...[...pres].map(([id, p]) => Object.freeze({ peer: id, by: null, isMe: false, sameTab: false, kind: 'viewer', guest: false, presence: p, updatedAt: Date.now() }))]);
-    let pend = null;
-    const fire = (left) => { if (left && left.length) { const ps = snap(); listeners.forEach(f => f({ peers: ps, joined: [], left, updated: [] })); return; }
-      if (pend) return; pend = requestAnimationFrame(() => { pend = null; const ps = snap(); listeners.forEach(f => f({ peers: ps, joined: [], left: [], updated: [] })); }); };
-    const setConn = (c) => { connected = c; connL.forEach(f => f(c)); };
-    const stop = () => { alive = false; clearInterval(statT); document.removeEventListener('visibilitychange', onVis); };
-    const fail = (code, msg) => { if (!done) { done = true; stop(); try { peer.destroy(); } catch (e) { } reject({ code, message: msg }); } };
-    const send = (c, m) => { try { if (c.open) c.send(m); } catch (e) { } };
-    // ICE state of one data link: 'failed' (no route even through the relay), or 'disconnected' for too long
-    const watchIce = (c, onBad) => {
-      let n = 0; const t = setInterval(() => {
-        const pc = c.peerConnection; if (!pc) { if (++n > 80) clearInterval(t); return; }
-        clearInterval(t); let dt = null;
-        if (pc.iceConnectionState === 'failed') { onBad(); return; }
-        pc.addEventListener('iceconnectionstatechange', () => {
-          const s = pc.iceConnectionState; clearTimeout(dt);
-          if (s === 'failed') onBad();
-          else if (s === 'disconnected') dt = setTimeout(() => { if (/^(disconnected|failed)$/.test(pc.iceConnectionState)) onBad(); }, 6000);
-        });
-      }, 100);
-    };
-    const peer = asHost ? new P(peerId(name), { config: PEER_ICE, debug: 0 }) : new P({ config: PEER_ICE, debug: 0 });
-    if (asHost) setTimeout(() => fail('upstream_error', 'timeout'), 15000);   // the signalling server never answered
-    const api = {
-      name, isHost: asHost, reconnecting: false,
-      presence: async (patch) => {
-        mine = Object.freeze(Object.assign({}, mine, patch));
-        if (asHost) for (const c of conns.values()) send(c, { t: 'p', id: me, p: mine });
-        else if (host) send(host, { t: 'p', p: mine });
-      },
-      onPeers: (f) => { listeners.push(f); setTimeout(() => f({ peers: snap(), joined: snap(), left: [], updated: [] }), 0); return () => { const i = listeners.indexOf(f); if (i >= 0) listeners.splice(i, 1); }; },
-      peers: snap, connected: () => connected,
-      onConnection: (f) => { connL.push(f); setTimeout(() => f(connected), 0); return () => { }; },
-      emit: async () => { }, on: () => () => { },
-      rtt: () => rtt, relay: () => relay,
-      leave: async () => { stop(); try { for (const c of conns.values()) c.close(); host && host.close(); peer.destroy(); } catch (e) { } }
-    };
-    // round-trip time and route of our links, every 2 s (shown next to the room code)
-    statT = setInterval(async () => {
-      const L = asHost ? [...conns.values()] : host && host.open ? [host] : []; let worst = 0, rel = false;
-      for (const c of L) {
-        const pc = c.peerConnection; if (!pc || !pc.getStats) continue;
-        try {
-          const st = await pc.getStats(); let pair = null;
-          st.forEach(r => { if (r.type === 'transport' && r.selectedCandidatePairId) pair = st.get(r.selectedCandidatePairId); });
-          if (!pair) st.forEach(r => { if (r.type === 'candidate-pair' && r.state === 'succeeded' && (r.nominated || r.selected)) pair = r; });
-          if (!pair) continue;
-          if (pair.currentRoundTripTime) worst = Math.max(worst, pair.currentRoundTripTime * 1000);
-          const lc = st.get(pair.localCandidateId), rc = st.get(pair.remoteCandidateId);
-          if ((lc && lc.candidateType === 'relay') || (rc && rc.candidateType === 'relay')) rel = true;
-        } catch (e) { }
-      }
-      rtt = Math.round(worst); relay = rel;
-    }, 2000);
-    // client: open (or reopen) the data link to the host
-    const dial = (first) => {
-      if (!alive || peer.destroyed) return;
-      const c = peer.connect(peerId(name), { serialization: 'json', reliable: false });
-      host = c;
-      const to = setTimeout(() => { if (first) fail('no_room', 'timeout'); else if (host === c && !c.open) { lostHost(c); try { c.close(); } catch (e) { } } }, first ? 15000 : 9000);
-      watchIce(c, () => { if (!done) { clearTimeout(to); fail('nat', 'ice failed'); } else { lostHost(c); try { c.close(); } catch (e) { } } });
-      c.on('open', () => { send(c, { t: 'hi' }); });
+const peerId = (name) => 'khatt-alnar-45-' + name;   // namespaced so we don't collide with other PeerJS apps (45: the seat-keeping protocol)
+const PEER_PID = /^[a-z0-9]{6,20}$/;
+// a data link for a game: newest state wins, so a lost packet is retried for a moment only and never holds up the ones behind it
+function peerLink(peer, id) {
+  const RP = window.RTCPeerConnection && RTCPeerConnection.prototype, o = RP && RP.createDataChannel;
+  if (o) RP.createDataChannel = function (l, c) { return o.call(this, l, Object.assign({}, c, { ordered: false, maxPacketLifeTime: 400 })); };
+  try { return peer.connect(id, { serialization: 'json', reliable: false }); } finally { if (o) RP.createDataChannel = o; }
+}
+// one match room over WebRTC; resolves once connected (host: id registered, client: the host said ok).
+// who = { pid, key }: our lasting id, and a secret that proves the seat (and the room id, if we host) is ours.
+function peerRoom(name, asHost, who) {
+  const P = window.Peer, id0 = peerId(name), me = who.pid, key = who.key, clock = () => performance.now();
+  const listeners = [], connL = [];
+  const pres = new Map(), presN = new Map();   // pid -> presence, and its number (an older one never replaces a newer one)
+  const members = new Map();                   // pid -> 0 (here) or the time since when that player is away. Never ourselves
+  const keys = new Map(), conns = new Map();   // host: pid -> secret; pid -> link { c, rx, rtt }
+  let mine = Object.freeze({}), mineN = Date.now(), alive = true, conn = null, role = '', hostPid = '', hostLeft = false;
+  let link = null, hostPeer = null, rosN = Date.now(), rosSeen = 0, rosT = 0, pingT = 0, rtt = 0, rttL = 0, relay = false, statT = 0;
+  let lostT = 0, busy = false, wake = null, trial = null, sigT = 0, asks = [];
+  const snap = () => Object.freeze([{ peer: me, sameTab: true, presence: mine }, ...[...members].filter(([id]) => pres.has(id)).map(([id, aw]) => Object.freeze({ peer: id, sameTab: false, presence: pres.get(id), away: !!aw }))]);
+  let pend = 0;
+  const tell = (left) => { const ps = snap(); listeners.forEach(f => f({ peers: ps, joined: [], left, updated: [] })); };
+  const fire = (left) => { if (left && left.length) { tell(left); return; } if (pend) return; pend = 1; requestAnimationFrame(() => { pend = 0; if (alive) tell([]); }); };
+  const setConn = (c) => { if (conn === c) return; conn = c; connL.forEach(f => f(c)); };
+  const send = (c, m) => { try { if (c && c.open) c.send(m); } catch (e) { } };
+  const full = (c) => { const d = c && c.dataChannel; return !!d && d.bufferedAmount > PEERK.buf; };   // the network can't keep up: skip a state, the next one is newer anyway
+  const nap = (ms) => new Promise(r => { const t = setTimeout(done, ms); function done() { clearTimeout(t); wake = null; r(); } wake = done; });
+  const kill = (peer) => { try { peer && peer.destroy(); } catch (e) { } };
+  // the link reports that there is no route any more
+  const watchIce = (c, bad) => {
+    let n = 0; const t = setInterval(() => {
+      const pc = c.peerConnection; if (!pc) { if (++n > 80) clearInterval(t); return; }
+      clearInterval(t); if (pc.iceConnectionState === 'failed') bad();
+      pc.addEventListener('iceconnectionstatechange', () => { if (pc.iceConnectionState === 'failed') bad(); });
+    }, 100);
+  };
+  const forget = (id) => { members.delete(id); pres.delete(id); presN.delete(id); keys.delete(id); };
+  const put = (id, n, p) => { if (id === me || !p || typeof p !== 'object') return false; if (n < (presN.get(id) || 0)) return false; presN.set(id, n); pres.set(id, Object.freeze(p)); return true; };
+  const api = {
+    name, isHost: false, reconnecting: false, onRole: null,
+    presence: async (patch) => {
+      if (!alive) return;
+      mine = Object.freeze(Object.assign({}, mine, patch)); mineN++;
+      if (role === 'host') { for (const L of conns.values()) if (!full(L.c)) send(L.c, { t: 'p', id: me, n: mineN, p: mine }); }
+      else if (link && !full(link.c)) send(link.c, { t: 'p', n: mineN, p: mine });
+    },
+    onPeers: (f) => { listeners.push(f); setTimeout(() => f({ peers: snap(), joined: snap(), left: [], updated: [] }), 0); return () => { const i = listeners.indexOf(f); if (i >= 0) listeners.splice(i, 1); }; },
+    peers: snap, connected: () => !!conn,
+    onConnection: (f) => { connL.push(f); setTimeout(() => f(!!conn), 0); return () => { }; },
+    emit: async () => { }, on: () => () => { },
+    // the ping: ours to the host; for the host itself, the average of the players linked to it (0 = nothing to measure yet)
+    rtt: () => {
+      if (role === 'host') { let s = 0, n = 0; for (const L of conns.values()) if (L.rtt) { s += L.rtt; n++; } return n ? s / n : 0; }
+      const old = asks.length ? clock() - asks[0] : 0; return rtt && old > rtt + 400 ? old : rtt;   // an answer is overdue: it shows at once
+    },
+    relay: () => relay,
+    bye: () => { if (role === 'host') { for (const L of conns.values()) send(L.c, { t: 'zz' }); } else if (link) send(link.c, { t: 'zz' }); },   // the page is closing: keep my seat
+    leave: async () => {
+      if (!alive) return; alive = false; clearInterval(tickT);
+      document.removeEventListener('visibilitychange', onVis); window.removeEventListener('online', onNet);
+      if (wake) wake(); if (trial) trial();
+      const L = [...conns.values()].map(x => x.c); if (link) L.push(link.c);
+      const say = () => L.forEach(c => send(c, { t: 'lv' })); say(); setTimeout(say, 90); setTimeout(say, 180);
+      const a = hostPeer, b = link && link.peer; setTimeout(() => { kill(a); kill(b); }, 320);
+    }
+  };
+  const setRole = (r) => { const was = role; role = r; api.isHost = r === 'host'; if (was && r && api.onRole) api.onRole(api.isHost); };
+  // ---- client side ----
+  const roster = (m) => {   // the host's list of who is in the room [[pid, away], …]
+    if (!Array.isArray(m.m) || !(m.n > rosSeen)) return; rosSeen = m.n;
+    const now = new Set(), left = [];
+    for (const [id, aw] of m.m.slice(0, 16)) { if (typeof id !== 'string' || id === me) continue; now.add(id); members.set(id, aw ? members.get(id) || clock() : 0); }
+    for (const id of [...members.keys()]) if (!now.has(id)) { forget(id); left.push({ peer: id }); }
+    fire(left);
+  };
+  const onHost = (L, m) => {   // a message from the host
+    if (!alive || link !== L || hostLeft || !m || typeof m !== 'object') return;
+    L.rx = clock();
+    if (m.t === 'p' && typeof m.id === 'string') { if (put(m.id, +m.n || 0, m.p) && members.has(m.id)) fire(); }
+    else if (m.t === 'ro') roster(m);
+    else if (m.t === 'po') { const i = asks.indexOf(m.a); if (i >= 0) { asks.splice(0, i + 1); const r1 = Math.max(1, clock() - m.a), r = Math.min(r1, rttL || r1); rttL = r1; rtt = rtt ? rtt + (r - rtt) * (r > rtt * 2 ? 0.6 : 0.35) : r; } }
+    else if (m.t === 'lv') { const h = hostPid; hostLeft = true; forget(h); fire([{ peer: h }]); lose(L); }
+    else if (L.dead) return;
+    else if (m.t === 'zz' || m.t === 'mv') { if (m.t === 'zz') { members.set(hostPid, clock()); fire(); } lose(L); }
+  };
+  const lose = (L) => { if (!alive || link !== L) return; L.dead = true; L.rx = -1e9; recover(); };
+  // one try to reach the host, on a fresh connection to the introduction server (the old one may be hanging)
+  const dialOnce = (n) => new Promise((ok, no) => {
+    let st = 0, c = null, hi = 0; const L = { peer: null, c: null, rx: 0, dead: false }, early = [];
+    const end = (code) => { if (st) return; st = 2; clearTimeout(to); clearInterval(hi); trial = null; kill(peer); no({ code }); };
+    const to = setTimeout(() => end('timeout'), n ? PEERK.dial : PEERK.dial0);
+    const peer = L.peer = new P(peerOpt(n)); trial = () => end('stop');
+    peer.on('error', (e) => { const t = e && e.type; end(t === 'peer-unavailable' ? 'no_room' : t === 'browser-incompatible' ? 'unsupported' : 'upstream_error'); });
+    peer.on('open', () => {
+      if (st || c) return;
+      c = L.c = peerLink(peer, id0); if (!c) { end('upstream_error'); return; }
+      const say = () => send(c, { t: 'hi', id: me, k: key });
+      c.on('open', () => { say(); hi = setInterval(say, 1200); });
       c.on('data', (m) => {
-        if (!m || typeof m !== 'object' || host !== c) return;
-        if (m.t === 'full') { clearTimeout(to); if (!done) fail('full', 'room full'); else giveUp(); return; }
-        if (m.t === 'ok') {
-          clearTimeout(to); tries = 0; api.reconnecting = false;
-          if (!done) { done = true; resolve(api); }
-          setConn(true); if (Object.keys(mine).length) send(c, { t: 'p', p: mine }); return;
-        }
-        if (m.t === 'p' && typeof m.id === 'string' && m.p && typeof m.p === 'object' && m.id !== me) { pres.set(m.id, Object.freeze(m.p)); fire(); }
-        else if (m.t === 'bye' && typeof m.id === 'string' && pres.has(m.id)) { pres.delete(m.id); fire([{ peer: m.id }]); }
+        if (st === 1) { onHost(L, m); return; }
+        if (st || !m) return;
+        if (m.t === 'full') end('full');
+        else if (m.t === 'ok') {
+          st = 1; clearTimeout(to); clearInterval(hi); trial = null;
+          if (!alive) { kill(peer); no({ code: 'stop' }); return; }
+          const old = link; link = L; L.rx = clock(); hostPid = String(m.id || ''); hostLeft = false; rosSeen = 0; asks = []; rtt = rttL = 0; busy = false; lostT = 0;
+          if (old) setTimeout(() => kill(old.peer), 200);
+          setRole('client'); api.reconnecting = false; ok(api); setConn(true);
+          if (Object.keys(mine).length) send(c, { t: 'p', n: ++mineN, p: mine });
+          early.forEach(x => onHost(L, x)); pingT = 0;
+        } else early.push(m);
       });
-      c.on('close', () => lostHost(c)); c.on('error', () => lostHost(c));
-    };
-    // the room is over for us: tell the game the host has gone
-    const giveUp = () => {
-      api.reconnecting = false; host = null; setConn(false);
-      const left = [...pres.keys()].map(id => ({ peer: id })); pres.clear(); fire(left); if (NET.active) NET.status = 'host_left';
-    };
-    const lostHost = (c) => {
-      if (!alive || !done || host !== c) return;
-      host = null; setConn(false);
-      if (tries >= 5) { giveUp(); return; }
-      api.reconnecting = true; tries++;
-      setTimeout(() => {
-        if (!alive || host) return;
-        if (peer.disconnected && !peer.destroyed) { try { peer.reconnect(); } catch (e) { } return; }   // dials again on 'open'
-        dial(false);
-      }, 800 + 1200 * tries);
-    };
-    // back from the background on a phone: the signalling socket is often gone
-    const onVis = () => {
-      if (document.visibilityState !== 'visible' || !alive || peer.destroyed) return;
-      if (peer.disconnected) { try { peer.reconnect(); } catch (e) { } }
-      else if (!asHost && done && !host) dial(false);
-    };
-    document.addEventListener('visibilitychange', onVis);
-    peer.on('error', (err) => {
-      const t = err && err.type;
-      if (!done) fail(t === 'unavailable-id' ? 'taken' : t === 'peer-unavailable' ? 'no_room' : t === 'browser-incompatible' ? 'unsupported' : 'upstream_error', String(err && err.message || t));
-      else if (t === 'peer-unavailable' && !asHost) giveUp();          // the host's page is closed
-      else if (t === 'network' || t === 'disconnected' || t === 'server-error' || t === 'socket-error' || t === 'socket-closed') setTimeout(() => { try { if (alive && !peer.destroyed && peer.disconnected) peer.reconnect(); } catch (e) { } }, 1500);
+      const shut = () => { if (st === 1) lose(L); else end('nat'); };
+      c.on('close', shut); c.on('error', shut); watchIce(c, shut);
     });
-    peer.on('disconnected', () => { if (alive) setTimeout(() => { try { if (alive && !peer.destroyed && peer.disconnected) peer.reconnect(); } catch (e) { } }, 1000); });
-    peer.on('open', (id) => {
-      if (me) { if (!asHost && done && alive && !host) dial(false); return; }   // signalling came back after a drop
-      me = id;
-      if (asHost) { done = true; setConn(true); resolve(api); return; }
-      dial(true);
-    });
-    if (asHost) peer.on('connection', (c) => {
-      c.on('data', (m) => {
-        if (!m || typeof m !== 'object') return;
-        if (m.t === 'hi') {
-          const old = conns.get(c.peer);                         // a player redialling after a drop keeps their seat
-          if (old && old !== c) { conns.delete(c.peer); try { old.close(); } catch (e) { } }
-          const cap = api.cap || 8;
-          if (conns.size + 1 >= cap) { send(c, { t: 'full' }); setTimeout(() => c.close(), 300); return; }
-          conns.set(c.peer, c); send(c, { t: 'ok' });
-          send(c, { t: 'p', id: me, p: mine });
-          for (const [id, p] of pres) if (id !== c.peer) send(c, { t: 'p', id, p });
-          return;
-        }
-        if (m.t === 'p' && conns.get(c.peer) === c && m.p && typeof m.p === 'object') {
-          if (JSON.stringify(m.p).length > 6000) return;
-          pres.set(c.peer, Object.freeze(m.p)); fire();
-          for (const [id, o] of conns) if (id !== c.peer) send(o, { t: 'p', id: c.peer, p: m.p });
-        }
-      });
-      const gone = () => { if (conns.get(c.peer) !== c) return; conns.delete(c.peer); const had = pres.delete(c.peer); for (const o of conns.values()) send(o, { t: 'bye', id: c.peer }); if (had) fire([{ peer: c.peer }]); };
-      c.on('close', gone); c.on('error', gone);
-      watchIce(c, () => { gone(); try { c.close(); } catch (e) { } });
-    });
-    setTimeout(() => fail('upstream_error', 'timeout'), 20000);
   });
+  // ---- host side ----
+  const relayP = (id) => { const m = { t: 'p', id, n: presN.get(id), p: pres.get(id) }; for (const [o, L] of conns) if (o !== id && !full(L.c)) send(L.c, m); };
+  const roNow = () => { rosT = clock(); rosN = Math.max(rosN + 1, Date.now()); const m = { t: 'ro', n: rosN, m: [[me, 0], ...[...members].map(([id, aw]) => [id, aw ? 1 : 0])] }; for (const L of conns.values()) send(L.c, m); };
+  const away = (id) => { if (!members.has(id) || members.get(id)) return; members.set(id, clock()); roNow(); fire(); };
+  const accept = (peer) => (c) => {
+    const L = { c, pid: '', rx: clock(), rtt: 0 };
+    c.on('data', (m) => {
+      if (!alive || role !== 'host' || hostPeer !== peer || !m || typeof m !== 'object') return;
+      if (m.t === 'hi') {
+        const id = m.id; if (typeof id !== 'string' || !PEER_PID.test(id) || id === me) return;
+        const old = conns.get(id), seat = members.has(id);
+        if (old !== L) {
+          if (seat ? keys.has(id) && keys.get(id) !== m.k : members.size + 1 >= (api.cap || 8)) { send(c, { t: 'full' }); setTimeout(() => { try { c.close(); } catch (e) { } }, 400); return; }
+          L.pid = id; conns.set(id, L); keys.set(id, m.k); if (old) setTimeout(() => { try { old.c.close(); } catch (e) { } }, 50);   // a player dialling again takes their own seat back
+        }
+        L.rx = clock(); members.set(id, 0); send(c, { t: 'ok', id: me }); roNow();
+        send(c, { t: 'p', id: me, n: mineN, p: mine });
+        for (const [o, p] of pres) if (o !== id) send(c, { t: 'p', id: o, n: presN.get(o), p });
+        setConn(true); fire(); return;
+      }
+      const id = L.pid; if (!id || conns.get(id) !== L) return;
+      if (m.t === 'lv') { conns.delete(id); forget(id); roNow(); fire([{ peer: id }]); setTimeout(() => { try { c.close(); } catch (e) { } }, 300); return; }
+      if (m.t === 'zz') { away(id); return; }
+      L.rx = clock(); if (members.get(id)) { members.set(id, 0); roNow(); fire(); }
+      if (m.t === 'pi') { L.rtt = clamp(+m.r || 0, 0, 9999); send(c, { t: 'po', a: m.a }); }
+      else if (m.t === 'p') { if (JSON.stringify(m.p || 0).length > 6000) return; if (put(id, +m.n || 0, m.p)) { fire(); relayP(id); } }
+    });
+    const gone = () => { if (!alive || !L.pid || conns.get(L.pid) !== L) return; conns.delete(L.pid); away(L.pid); };
+    c.on('close', gone); c.on('error', gone); watchIce(c, () => { gone(); try { c.close(); } catch (e) { } });
+  };
+  // take the room's id. Only one browser can hold it: 'taken' = somebody else is the host
+  const claimOnce = (n) => new Promise((ok, no) => {
+    let st = 0; const peer = new P(id0, peerOpt(n, key));
+    const end = (code) => { if (st) return; st = 2; clearTimeout(to); trial = null; kill(peer); no({ code }); };
+    const to = setTimeout(() => end('upstream_error'), 12000); trial = () => end('stop');
+    peer.on('connection', accept(peer));
+    peer.on('open', () => {
+      if (st === 1) return; if (st || !alive) { end('stop'); return; }
+      st = 1; clearTimeout(to); trial = null;
+      const old = link; link = null; if (old) kill(old.peer);
+      hostPeer = peer; conns.clear(); keys.clear(); hostPid = me; busy = false; lostT = 0; api.reconnecting = false;
+      for (const id of members.keys()) members.set(id, clock());     // the others find their way here by themselves; until then their seats are held
+      setRole('host'); ok(api); setConn(true); fire();
+    });
+    peer.on('error', (e) => {
+      const t = e && e.type;
+      if (!st) { end(t === 'unavailable-id' ? 'taken' : t === 'browser-incompatible' ? 'unsupported' : 'upstream_error'); return; }
+      if (hostPeer !== peer || !alive) return;
+      if (t === 'unavailable-id') demote();           // while we were out of reach another player took the room over
+      else setTimeout(() => signal(peer), 1200);
+    });
+    peer.on('disconnected', () => setTimeout(() => signal(peer), 800));
+  });
+  // the host's line to the introduction server: always kept up, or nobody could come (back) in
+  const signal = (peer) => {
+    if (!alive || hostPeer !== peer || role !== 'host') return;
+    if (peer.destroyed) { demote(); return; }
+    if (peer.disconnected) { try { peer.reconnect(); } catch (e) { } }
+  };
+  const demote = () => {
+    if (role !== 'host') return;
+    const L = [...conns.values()], old = hostPeer; for (const x of L) send(x.c, { t: 'mv' });
+    hostPeer = null; conns.clear(); hostPid = ''; hostLeft = false; setTimeout(() => kill(old), 400);
+    setRole('client'); link = null; recover();
+  };
+  // ---- the way back: reach the host, or become it, for as long as we stay in the room ----
+  const turnAt = (stuck) => {   // when it is our turn to take the room over: by who joined first
+    const j = (p) => +(p && p.j) || 9e15, mj = j(mine), ahead = [...members].filter(([id, aw]) => id !== hostPid && !aw && (j(pres.get(id)) < mj || (j(pres.get(id)) === mj && id < me))).length;
+    return (hostLeft ? 0 : stuck ? PEERK.claimStuck : PEERK.claim) + ahead * PEERK.rank;
+  };
+  const recover = async () => {
+    if (busy || !alive) return; busy = true; const my = {}; recover.my = my; lostT = clock(); setConn(false); api.reconnecting = true;
+    const on = () => alive && busy && recover.my === my, back = () => link && !link.dead && clock() - link.rx < 1500 && !(asks.length && clock() - asks[0] > 1500);
+    for (let n = 1, code = ''; on(); n++) {
+      if (navigator.onLine === false) { await nap(3000); if (on() && back()) break; if (navigator.onLine === false) continue; }
+      if (hostLeft && turnAt() < 1) code = 'no_room';
+      else { await peerTurn(); if (!on()) return; try { await dialOnce(n); return; } catch (e) { code = e.code; } }
+      if (!on()) return; if (back()) break;                  // the old link woke up by itself
+      if (code !== 'full' && code !== 'upstream_error' && clock() - lostT >= turnAt(code !== 'no_room')) { try { await claimOnce(n); return; } catch (e) { if (e.code === 'taken' && n > 2) hostLeft = false; } if (!on()) return; }
+      await nap(Math.min(300 * n, 2500));
+    }
+    if (!on()) return;
+    busy = false; api.reconnecting = false; setConn(true);
+  };
+  // ---- every half second: pings, silence, seats ----
+  const stats = async () => {   // is the traffic going through a relay?
+    const c = role === 'host' ? ([...conns.values()][0] || {}).c : link && link.c, pc = c && c.peerConnection; if (!pc || !pc.getStats) return;
+    try {
+      const st = await pc.getStats(); let pair = null;
+      st.forEach(r => { if (r.type === 'transport' && r.selectedCandidatePairId) pair = st.get(r.selectedCandidatePairId); });
+      if (!pair) st.forEach(r => { if (r.type === 'candidate-pair' && r.state === 'succeeded' && (r.nominated || r.selected)) pair = r; });
+      const lc = pair && st.get(pair.localCandidateId), rc = pair && st.get(pair.remoteCandidateId);
+      relay = !!((lc && lc.candidateType === 'relay') || (rc && rc.candidateType === 'relay'));
+    } catch (e) { }
+  };
+  const tick = () => {
+    if (!alive || !role) return; const t = clock();
+    if (t - statT > 5000) { statT = t; stats(); }
+    if (role === 'client') {
+      if (!link) return; const quiet = Math.max(t - link.rx, asks.length ? t - asks[0] : 0);     // nothing heard, or nothing of ours answered
+      if (t - pingT >= PEERK.ping - 60 && !link.dead) { pingT = t; asks.push(t); if (asks.length > 12) asks.shift(); send(link.c, { t: 'pi', a: t, r: Math.round(rtt) }); }
+      if (busy) { if (trial && !link.dead && quiet < 1200) trial(); }        // the old link woke up while we were dialling: it is good enough
+      else { if (quiet > PEERK.dead) recover(); else setConn(quiet < PEERK.weak); }
+      return;
+    }
+    let live = 0, left = [];
+    for (const [id, L] of conns) { const q = t - L.rx; if (q < PEERK.weak) live++; if (q > PEERK.awayMs) away(id); if (q > PEERK.drop) { conns.delete(id); try { L.c.close(); } catch (e) { } } }
+    const keep = mine.ph && mine.ph !== 'wait' ? PEERK.seat : PEERK.seatWait;
+    for (const [id, aw] of members) if (aw && t - aw > keep) { conns.delete(id); forget(id); left.push({ peer: id }); }
+    if (left.length) fire(left);
+    if (left.length || t - rosT > 1000) roNow();
+    // nobody can be heard: is it them or us? A fresh line to the introduction server tells
+    if (!live && members.size && t - sigT > 12000 && hostPeer && !hostPeer.destroyed && !hostPeer.disconnected && [...members.values()].some(a => a && t - a < 60000)) { sigT = t; try { hostPeer.disconnect(); } catch (e) { } signal(hostPeer); }
+    const line = !!hostPeer && hostPeer.open && !hostPeer.disconnected && navigator.onLine !== false;
+    if (live || line) { tick.off = 0; setConn(true); } else { tick.off = tick.off || t; if (t - tick.off > PEERK.weak) setConn(false); }
+  };
+  const tickT = setInterval(tick, 500);
+  // back from the background, or the network is back: don't wait for the timers
+  const nudge = () => { if (!alive) return; if (role === 'host') { if (hostPeer && hostPeer.disconnected) signal(hostPeer); else if (hostPeer) sigT = 0; } if (wake) wake(); tick(); };
+  const onVis = () => { if (document.visibilityState === 'visible') nudge(); }, onNet = () => nudge();
+  document.addEventListener('visibilitychange', onVis); window.addEventListener('online', onNet);
+  const first = async () => {
+    await peerTurn(); let err;
+    for (let n = 0; n < 2; n++) try { return asHost ? await claimOnce(0) : await dialOnce(n * 3); } catch (e) { err = e; if (asHost || e.code !== 'nat' || !alive) break; }
+    alive = false; clearInterval(tickT); document.removeEventListener('visibilitychange', onVis); window.removeEventListener('online', onNet); throw err;
+  };
+  return first();
 }
 // the stand-alone "room" namespace: no shared lobby (nothing lists rooms), matches by code
 function peerApi() {
@@ -18232,12 +18390,146 @@ function peerApi() {
   return {
     kind: 'peer',
     presence: async () => { }, onPeers: (f) => { setTimeout(() => f({ peers: [{ peer: me, sameTab: true, presence: {} }], joined: [], left: [], updated: [] }), 0); return () => { }; },
-    join: async (name, opt = {}) => {
-      const bare = name.replace(/^fl44-/, '');
-      if (opt.create) return peerRoom(bare, true);
-      return peerRoom(bare, false);
-    }
+    join: async (name, opt = {}) => peerRoom(name.replace(/^fl44-/, ''), !!opt.create, opt.who)
   };
+}
+
+// ---- 14c_back.js ----
+// ===== Staying in the match: away players, reconnecting, coming back after closing the game, and the ping =====
+const netRid = (n) => { const a = crypto.getRandomValues(new Uint8Array(n)); let s = ''; for (const x of a) s += 'abcdefghijklmnopqrstuvwxyz0123456789'[x % 36]; return s; };
+// another player's link dropped: his soldier leaves the field, his score and seat stay
+function netAway(id) {
+  const m = NET.wmem.get(id), rec = NET.peers.get(id);
+  if (m && !m.away) { m.away = true; m.h = false; NET.wkey = ''; }
+  if (!rec || rec.away) return;
+  rec.away = true; const e = rec.ent; if (!e) return;
+  e.alive = false; e.rag = null; e.corpse = null; e.netPing = 0;
+  hudNote((e.name || 'لاعب') + ' انقطع اتصاله — مكانه محفوظ');
+}
+// we became the room's owner (the old one is gone), or are not any more
+function netRole(host) {
+  if (!NET.active || NET.host === host) return;
+  NET.host = host; NET.wsent = ''; NET.wkey = ''; NET.sendT = 0; NET.hostGoneT = 0;
+  if (!host) return;
+  NET.hep = Math.max(NET.hepSeen || 0, NET.hep, 1) + 1; NET.adopted = true;
+  if (NET.cfg) { netOptsFromCfg(NET.cfg); if (NET.room) NET.room.cap = NET.cfg.cap; }
+  if (NET.ph === 'load') { NET.need = new Set([...NET.wmem.values()].filter(m => m.g === NET.gid && !m.away).map(m => m.peer)); NET.startT = performance.now(); }
+  else if (NET.ph !== 'wait') NET.go = NET.gid;
+}
+// cut off: the match stays on the screen, we stand still (nothing we do would reach anybody) until the link is back
+function netHoldTick() {
+  const now = performance.now(), cut = !NET.conn && NET.inGame && now - NET.connT > (NET.kind === 'claude' ? 2000 : 0);
+  if (cut !== NET.hold) {
+    NET.hold = cut;
+    if (cut) { NET.holdT = now; NET.hits.clear(); IN.fire = false; }
+    else { NET.out.length = 0; if (PLY.ent) PLY.ent.spawnT = GAME.now; hudMsg('عاد الاتصال', false); }   // a moment of protection, as after a respawn
+  }
+  const box = $('nhold'), t = cut ? Math.floor((now - NET.holdT) / 1000) : -1;
+  if (box._t !== t) {
+    box._t = t; box.classList.toggle('on', cut);
+    if (cut) { box.querySelector('b').textContent = navigator.onLine === false ? 'لا يوجد إنترنت' : 'انقطع الاتصال — نعيد الاتصال…'; box.querySelector('small').textContent = 'أنت ما زلت في المباراة ونتيجتك محفوظة · ' + t + ' ث'; }
+  }
+  if (now - NET.pingT > 500) { NET.pingT = now; netPingUI(); }
+  if (now - NET.saveT > 2000) { NET.saveT = now; netSave(); }
+  if (NET.kind === 'claude' && now - NET.advT > 3000) { NET.advT = now; netAdvertise(); }   // a reconnected lobby may have forgotten which room we are in
+}
+// ---- ping ----
+// WebRTC rooms measure it with their own pings. In claude.ai rooms every state carries its sender's clock; the owner sends the
+// newest one of each player back with the time he held it, and the players send his: that way crosses the server twice, so half of it is one
+// round trip to the server.
+function netEchoOut(now) {
+  const L = [];
+  for (const rec of NET.peers.values()) { const m = NET.wmem.get(rec.peer), s = rec.snaps[rec.snaps.length - 1]; if (s && rec.rxT && !rec.away && (NET.host || (m && m.h))) L.push([rec.peer, s.ts, Math.round(now - rec.rxT)]); }
+  return L;
+}
+function netEchoIn(q) {
+  if (NET.kind !== 'claude' || !Array.isArray(q.ek) || q.ek === NET.ekL) return; NET.ekL = q.ek;
+  const a = q.ek.find(x => Array.isArray(x) && x[0] === NET.pid); if (!a) return;
+  const r = performance.now() - a[1] - a[2]; if (!(r > 0 && r < 9999)) return;
+  NET.ekP = NET.ekP ? NET.ekP + (r / 2 - NET.ekP) * 0.08 : r / 2; NET.ekT = performance.now();
+}
+const PINGQ = [[80, 4], [150, 3], [260, 2]];     // up to 80 ms green, 150 yellow, 260 orange, then red
+const pingQ = (ms) => { for (const [m, q] of PINGQ) if (ms <= m) return q; return 1; };
+function netPingUI() {
+  const el = $('ping'); document.body.classList.toggle('netOn', NET.active && NET.inGame); if (!NET.active) return;
+  const R = NET.room, ms = NET.kind === 'claude' ? (NET.ekT && performance.now() - NET.ekT < 3000 ? NET.ekP : 0) : R && R.rtt ? R.rtt() : 0;
+  NET.ping = ms; const cut = !NET.conn, q = cut ? 0 : ms ? pingQ(ms) : 9, t = cut ? '✕' : ms ? String(Math.min(999, Math.max(1, Math.round(ms)))) : '--';
+  if (el._k !== q + t) { el._k = q + t; el.dataset.q = q; el.querySelector('b').textContent = t; }
+}
+const netBoardTag = (x) => { const r = NET.peers.get(x.peer); return r && r.away ? '<span class="pg">منقطع</span>' : x.netPing ? `<span class="pg" dir="ltr">${x.netPing} ms</span>` : ''; };
+// ---- the way back after the page was closed (or the match left) ----
+const RESK = { key: 'ss_match', ms: 15 * 60000 };
+function netSave(left) {
+  if (!NET.active || !NET.code) return;
+  if (!NET.inGame) { if (left) { resClear(); return; } if (NET.ph !== 'wait') return; }     // (while the map loads the last record stands)
+  const e = PLY.ent, g = NET.inGame;
+  const r = { v: 1, code: NET.code, kind: NET.kind, pid: NET.pid, key: NET.key, j: NET.joinT, h: NET.host ? 1 : 0, g: g ? NET.gid : 0, rd: NET.rd, tm: NET.team, k: g && e ? e.kills | 0 : 0, d: g && e ? e.deaths | 0 : 0, tl: Math.round(GAME.tLeft), cfg: NET.cfg, n: netClean(GAME.opts.netName), left: left ? 1 : 0, shut: 0, t: Date.now() };
+  if (NET.back && g && !NET.backDone) { r.k = NET.back.k; r.d = NET.back.d; r.rd = NET.back.rd; r.tl = NET.back.tl; }
+  try { localStorage.setItem(RESK.key, JSON.stringify(r)); } catch (e) { }
+}
+function resGet() {
+  try {
+    const r = JSON.parse(localStorage.getItem(RESK.key) || 'null');
+    if (!r || r.v !== 1 || !/^[a-z0-9]{4}$/.test(r.code) || !PEER_PID.test(r.pid) || Date.now() - r.t > RESK.ms || r.t - Date.now() > 60000) return null;
+    if (NET.kind && r.kind !== NET.kind) return null;
+    return r;
+  } catch (e) { return null; }
+}
+function resClear() { try { localStorage.removeItem(RESK.key); } catch (e) { } }
+// joining a match under way: its round number is ours from the start
+function netBackRound() {
+  let rd = 0; for (const m of NET.wmem.values()) if (!m.away && m.g === NET.gid) rd = Math.max(rd, m.rd | 0);
+  const b = NET.back; if (b && b.g !== NET.gid) NET.back = null;
+  NET.backDone = false; NET.rd = rd || (NET.back ? NET.back.rd : 1);
+}
+function netBackScore() {
+  const b = NET.back, e = PLY.ent; NET.back = null; NET.backDone = true; if (!b || !e) return;
+  if (b.rd === NET.rd) { e.kills = b.k | 0; e.deaths = b.d | 0; if (NET.host) GAME.tLeft = clamp(+b.tl || GAME.tLeft, 20, GAME.tLeft); }
+  hudMsg('عدت إلى المباراة', false);
+}
+async function netResume() {
+  const r = resGet(); if (!r || netResume.on) return; netResume.on = true;
+  const say = (t) => { NET.status = t; netRoomsUI(); };
+  try {
+    openNet(); if (!netClean(GAME.opts.netName)) GAME.opts.netName = netClean(r.n) || 'جندي';
+    if (!(await netConnect())) { say('لا يوجد اتصال الآن. تأكد من الإنترنت ثم اضغط «العودة» مرة أخرى.'); return; }
+    if (r.kind !== NET.kind) { resClear(); resUI(); return; }
+    if (NET.kind === 'claude') { await netJoin(r.code, !netRooms().some(x => x.code === r.code), false, r); return; }
+    let own = !!r.h, none = 0;                       // the owner first takes the room back; if somebody else holds it by now, he joins them
+    for (let i = 0; i < 9 && $('net').classList.contains('on') && !NET.active; i++) {
+      try { if (await netJoin(r.code, own, true, r)) return; }
+      catch (e) {
+        const c = e && e.code;
+        if (c === 'full') { say(NET_ERR.full); return; }
+        if (c === 'taken') own = false; else if (c === 'no_room') { if (++none > 1 || r.h) own = true; } else if (c === 'unsupported') { say(NET_ERR[c]); return; }
+        say('جارٍ العودة إلى المباراة… (محاولة ' + (i + 2) + ')'); await new Promise(z => setTimeout(z, 500 + 250 * i));
+      }
+    }
+    if (!NET.active && $('net').classList.contains('on')) say('لم نتمكن من الوصول إلى المباراة. تأكد من الإنترنت ثم اضغط «العودة» مرة أخرى.');
+  } finally { netResume.on = false; resUI(); }
+}
+// the card on the main menu and the online screen
+function resUI() {
+  const r = !NET.active && GAME.state === 'menu' ? resGet() : null, ok = r && (r.shut || r.left || Date.now() - r.t > 5000) && !netResume.on;   // (still being written = that match is open in another tab)
+  for (const id of ['resM', 'resN']) {
+    const el = $(id); if (!el) continue; const c = r && r.cfg, k = ok ? r.code + r.t : ''; if (el._k === k && k) { el.querySelector('small').textContent = resText(r, c); continue; }
+    el._k = k; el.classList.toggle('on', !!ok); el.textContent = ''; if (!ok) continue;
+    const d = document.createElement('div'), b = document.createElement('b'), s = document.createElement('small'), go = document.createElement('button'), x = document.createElement('button');
+    b.textContent = r.g ? 'مباراتك ما زالت بانتظارك' : 'غرفتك ما زالت بانتظارك'; s.textContent = resText(r, c); d.append(b, s);
+    go.className = 'btn pri'; go.type = 'button'; go.textContent = r.g ? 'العودة إلى المباراة' : 'العودة إلى الغرفة'; go.onclick = () => { audioInit(); netResume(); };
+    x.className = 'x'; x.type = 'button'; x.textContent = '✕'; x.setAttribute('aria-label', 'إخفاء'); x.onclick = () => { resClear(); resUI(); };
+    el.append(d, go, x);
+  }
+}
+const resText = (r, c) => { const m = Math.floor((Date.now() - r.t) / 60000); return 'غرفة ' + r.code.toUpperCase() + (c ? ' · ' + NET_MODE_AR[c.m === 'tdm' ? 'tdm' : 'ffa'] + ' · ' + MAPS.names[netMapKey(c.map)] : '') + (r.g ? ` · قتل ${r.k | 0} / موت ${r.d | 0}` : '') + (m < 1 ? ' · قبل لحظات' : m === 1 ? ' · قبل دقيقة' : m === 2 ? ' · قبل دقيقتين' : m <= 10 ? ` · قبل ${m} دقائق` : ` · قبل ${m} دقيقة`); };
+function resInit() {
+  // the page is closing (by mistake or not): note it, and tell the others at once that our seat is only empty for now
+  window.addEventListener('pagehide', () => {
+    if (!NET.active) return; netSave(); try { const r = JSON.parse(localStorage.getItem(RESK.key)); r.shut = 1; localStorage.setItem(RESK.key, JSON.stringify(r)); } catch (e) { }
+    if (NET.room && NET.room.bye) NET.room.bye();
+  });
+  setInterval(() => { if (GAME.state === 'menu' && !document.hidden) resUI(); }, 2000);
+  resUI();
 }
 
 // ---- 14d_wait.js ----
@@ -18294,7 +18586,7 @@ function netTeamAuto() {
   return b < a ? 'B' : 'A';
 }
 function netTeamSet(t) { NET.team = t; NET.wsent = ''; NET.wkey = ''; NET.sendT = 0; }
-const netFrozen = () => NET.active && GAME.mode === 'online' && NET.ph !== 'play';
+const netFrozen = () => NET.active && GAME.mode === 'online' && (NET.ph !== 'play' || NET.hold);
 const avOk = (s) => typeof s === 'string' && s.length <= WAITK.avMax && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(s);
 const avMine = () => avOk(GAME.opts.netAv) ? GAME.opts.netAv : '';
 // a soldier's portrait for players without a photo: their army's helmet on a colour of their own
@@ -18360,7 +18652,10 @@ function netWaitRead(id, q) {
   const m = NET.wmem.get(id) || { peer: id, av: '' };
   m.n = netClean(q.n) || 'جندي'; m.u = q.u === 'de' ? 'de' : 'us';
   if (typeof q.av === 'string') m.av = avOk(q.av) ? q.av : '';     // (null = in the match, the picture stays as we saw it)
-  m.j = +q.j || 0; m.h = q.h === 1;
+  if (m.away) { m.away = false; NET.wkey = ''; }
+  m.j = +q.j || 0; m.h = q.h > 0; m.rd = q.rd | 0;
+  if (m.h && NET.host && NET.kind === 'claude' && (q.h > NET.hep || (q.h === NET.hep && m.j < NET.joinT))) netRole(false);   // two owners after a cut: the newer one stays
+  if (m.h) NET.hepSeen = Math.max(NET.hepSeen || 0, q.h | 0);
   m.ph = ['wait', 'load', 'cd', 'play'].includes(q.ph) ? q.ph : Array.isArray(q.s) ? 'play' : 'wait';
   m.g = +q.g || 0; m.rdy = +q.rdy || 0; m.go = +q.go || 0; m.tm = q.tm === 'A' || q.tm === 'B' ? q.tm : ''; m.seen = performance.now();
   NET.wmem.set(id, m);
@@ -18410,14 +18705,14 @@ function wroomUI() {
   const mem = [...NET.wmem.values()].filter(m => m.ph === 'wait' || m.g === NET.gid);
   const me = { peer: NET.me || 'me', n: netClean(GAME.opts.netName) || 'جندي', u: GAME.opts.netUni === 'de' ? 'de' : 'us', av: avMine(), h: NET.host, j: NET.joinT, me: true };
   const all = [me, ...mem].sort((a, b) => (b.h ? 1 : 0) - (a.h ? 1 : 0) || a.j - b.j);
-  const lost = !NET.conn && performance.now() - NET.connT > 2000, cap = netCap(), tdm = netTdm();
+  const lost = !NET.conn && performance.now() - NET.connT > 2000, cap = netCap(), tdm = netTdm(), here = all.filter(m => !m.away).length;
   me.tm = NET.team || ''; if (tdm && NET.team) me.u = NET.team === 'B' ? 'de' : 'us';
   const c = NET.cfg || {}, host = all.find(m => m.h);
-  const st = lost ? (NET.status === 'host_left' || NET.kind === 'peer' ? 'غادر صاحب الغرفة — ارجع وأنشئ غرفة جديدة.' : 'انقطع الاتصال… جارٍ إعادة الاتصال')
-    : all.length < 2 ? 'بانتظار انضمام لاعب آخر… أرسل رمز الغرفة لصديقك.'
+  const st = lost ? 'انقطع الاتصال… نعيد الاتصال تلقائياً، ابقَ هنا'
+    : here < 2 ? 'بانتظار انضمام لاعب آخر… أرسل رمز الغرفة لصديقك.'
     : NET.host ? 'الكل هنا؟ اضغط «ابدأ المباراة» ليدخل الجميع معاً.'
     : 'بانتظار ' + (host ? host.n : 'صاحب الغرفة') + ' ليبدأ المباراة…';
-  const key = [st, NET.host, c.map, c.m, c.lim, c.t, cap, ...all.map(m => m.peer + m.n + m.u + m.tm + (m.av || '').length + (m.av || '').slice(-12) + m.h)].join('|');
+  const key = [st, NET.host, c.map, c.m, c.lim, c.t, cap, ...all.map(m => m.peer + m.n + m.u + m.tm + (m.av || '').length + (m.av || '').slice(-12) + m.h + (m.away ? 'z' : ''))].join('|');
   if (key === NET.wkey) return; NET.wkey = key;
   $('wrInfo').textContent = NET.cfg ? netCfgText(NET.cfg) : '';
   $('wrCount').textContent = all.length + ' / ' + cap;
@@ -18432,12 +18727,12 @@ function wroomUI() {
     if (tdm) { const h = document.createElement('h4'); h.textContent = tk ? TEAM_AR[tk] + ' (' + list.length + ')' : 'يختار فريقاً…'; g.appendChild(h); }
     box = document.createElement('div'); box.className = 'wlist'; g.appendChild(box); root.appendChild(g);
   for (const m of list) {
-    const el = document.createElement('div'); el.className = 'wp' + (m.h ? ' host' : '') + (m.me ? ' me' : '');
+    const el = document.createElement('div'); el.className = 'wp' + (m.h ? ' host' : '') + (m.me ? ' me' : '') + (m.away ? ' away' : '');
     const im = document.createElement('img'); im.alt = ''; im.src = avOf(m);
     if (m.me) { im.title = 'اضغط لتغيير صورتك'; im.onclick = avPick; im.classList.add('mine'); }
     const tx = document.createElement('div'); tx.className = 'tx';
     const nm = document.createElement('b'); nm.className = 'nm'; nm.textContent = m.n;
-    const sm = document.createElement('small'); sm.textContent = [m.h ? '★ صاحب الغرفة' : '', m.me ? 'أنت' : '', tdm ? '' : m.u === 'de' ? 'المحور' : 'الحلفاء'].filter(Boolean).join(' · ');
+    const sm = document.createElement('small'); sm.textContent = [m.away ? 'انقطع اتصاله…' : '', m.h ? '★ صاحب الغرفة' : '', m.me ? 'أنت' : '', tdm ? '' : m.u === 'de' ? 'المحور' : 'الحلفاء'].filter(Boolean).join(' · ');
     tx.append(nm, sm); el.append(im, tx);
     if (m.me) { const e2 = document.createElement('button'); e2.className = 'avc'; e2.textContent = m.av ? 'تغيير الصورة' : 'أضف صورتك'; e2.onclick = avPick; tx.appendChild(e2); }
     box.appendChild(el);
@@ -18447,8 +18742,8 @@ function wroomUI() {
     const el = document.createElement('div'); el.className = 'wp empty'; el.innerHTML = '<i class="ph"></i><div class="tx"><b class="nm">بانتظار لاعب…</b><small>مكان فارغ</small></div>'; box.appendChild(el);
   }
   const s = $('wrSt'); s.textContent = st; s.classList.toggle('bad', lost);
-  const sb = $('wrStart'); sb.style.display = NET.host && all.length >= 2 && !lost ? '' : 'none';
-  sb.textContent = 'ابدأ المباراة (' + all.length + ' لاعبين)';
+  const sb = $('wrStart'); sb.style.display = NET.host && here >= 2 && !lost ? '' : 'none';
+  sb.textContent = 'ابدأ المباراة (' + here + ' لاعبين)';
 }
 async function netShareCode() {
   const code = NET.code.toUpperCase(), b = $('wrShare');
@@ -18463,15 +18758,16 @@ async function netShareCode() {
 // ---- start, load, countdown ----
 function netHostStart() {
   if (!NET.active || !NET.host || NET.ph !== 'wait') return;
-  const n = [...NET.wmem.values()].filter(m => m.ph === 'wait').length;
+  const n = [...NET.wmem.values()].filter(m => m.ph === 'wait' && !m.away).length;
   if (n < 1) return;
-  NET.gid = Date.now(); NET.need = new Set([...NET.wmem.values()].filter(m => m.ph === 'wait').map(m => m.peer)); NET.late = false;
+  NET.gid = Date.now(); NET.need = new Set([...NET.wmem.values()].filter(m => m.ph === 'wait' && !m.away).map(m => m.peer)); NET.late = false; NET.back = null;
   netBeginLoad();
 }
 function netBeginLoad() {
   if (netTdm()) { if (!NET.team) NET.team = netTeamAuto(); NET.uni = NET.team === 'B' ? 'de' : 'us'; }
   else NET.uni = GAME.opts.netUni === 'de' ? 'de' : 'us';
   NET.ph = 'load'; NET.gidDone = NET.gid; NET.startT = performance.now(); NET.rdy = 0; NET.goEnd = 0; NET.inGame = false;
+  if (NET.late) netBackRound();
   if (NET.host) NET.go = 0;
   NET.wsent = ''; NET.sendT = 0; netWaitPub();
   audioInit();
@@ -18498,7 +18794,7 @@ function netBeep(f, d, v) {
 // what we tell the room while not yet in the match (sent on change, and every 2.5 s)
 function netWaitPub() {
   const R = NET.room; if (!R) return;
-  const pres = { v: 1, n: netClean(GAME.opts.netName) || 'جندي', u: netTdm() && NET.team ? (NET.team === 'B' ? 'de' : 'us') : GAME.opts.netUni === 'de' ? 'de' : 'us', av: avMine(), tm: NET.team || '', j: NET.joinT, h: NET.host ? 1 : 0, ph: NET.ph, g: NET.gid, rdy: NET.rdy, go: NET.go, rd: NET.rd, cfg: NET.host || NET.adopted ? NET.cfg : null };
+  const pres = { v: 1, n: netClean(GAME.opts.netName) || 'جندي', u: netTdm() && NET.team ? (NET.team === 'B' ? 'de' : 'us') : GAME.opts.netUni === 'de' ? 'de' : 'us', av: avMine(), tm: NET.team || '', j: NET.joinT, h: NET.host ? NET.hep : 0, ph: NET.ph, g: NET.gid, rdy: NET.rdy, go: NET.go, rd: NET.rd, pid: NET.pid, ss: NET.ss, cfg: NET.host || NET.adopted ? NET.cfg : null };
   const s = JSON.stringify(pres), now = performance.now();
   if (s === NET.wsent && now - NET.wsentT < 2500) return;
   NET.wsent = s; NET.wsentT = now; R.presence(pres).catch(() => { });
@@ -18506,23 +18802,22 @@ function netWaitPub() {
 // every frame while in a room
 function netWaitTick() {
   const now = performance.now(), mem = [...NET.wmem.values()];
-  // claude.ai rooms: if the owner is gone, the earliest of the rest takes over (a WebRTC room ends with its owner)
+  // claude.ai rooms: if the owner is gone, the earliest of the rest takes over (WebRTC rooms: 14c_peer.js does it)
   if (NET.kind === 'claude' && !NET.host) {
     if (mem.some(m => m.h)) NET.hostGoneT = 0;
     else {
       NET.hostGoneT = NET.hostGoneT || now;
-      if (now - NET.hostGoneT > WAITK.hostGone && mem.every(m => m.j > NET.joinT || (m.j === NET.joinT && m.peer > (NET.me || '')))) {
-        NET.host = true; NET.wsent = ''; NET.wkey = ''; NET.adopted = true; if (NET.cfg) netOptsFromCfg(NET.cfg);
-        if (NET.ph === 'load') { NET.need = new Set(mem.filter(m => m.g === NET.gid).map(m => m.peer)); NET.startT = now; }
+      if (NET.conn && now - NET.hostGoneT > WAITK.hostGone && mem.every(m => m.away || m.j > NET.joinT || (m.j === NET.joinT && m.peer > (NET.me || '')))) {
+        netRole(true);
       }
     }
   }
   if (NET.ph === 'wait' && netTdm() && !NET.team && (NET.host || now - NET.joinPerf > WAITK.teamPick)) netTeamSet(netTeamAuto());
   if (NET.ph === 'load' && NET.rdy !== NET.gid && GAME.state !== 'menu' && !MAPS.busy && MAPS.cur === wantMap()) { NET.rdy = NET.gid; NET.inGame = true; NET.sendT = 0; }
   if (NET.ph === 'load' && NET.rdy === NET.gid) {
-    if (NET.late) netStartPlay(true);
+    if (NET.late) { netStartPlay(true); netBackScore(); }
     else if (NET.host) {
-      const need = [...(NET.need || [])].filter(id => NET.wmem.has(id));
+      const need = [...(NET.need || [])].filter(id => NET.wmem.has(id) && !NET.wmem.get(id).away);
       if (need.every(id => NET.wmem.get(id).rdy === NET.gid) || now - NET.startT > WAITK.loadMax) { NET.go = NET.gid; netStartCd(WAITK.cd); }
     } else if (NET.goEnd) { const left = (NET.goEnd - now) / 1000; if (left > 0.8) netStartCd(left); else netStartPlay(); }
     else if (now - NET.startT > WAITK.loadMax + 15000) netStartPlay();
@@ -18538,7 +18833,7 @@ function netCdUI(now) {
   let big = '', sub = '', cls = '';
   if (GAME.state !== 'menu' && NET.inGame) {
     if (NET.ph === 'load') {
-      const mem = [...NET.wmem.values()].filter(m => m.g === NET.gid || (NET.need && NET.need.has(m.peer)));
+      const mem = [...NET.wmem.values()].filter(m => !m.away && (m.g === NET.gid || (NET.need && NET.need.has(m.peer))));
       const ready = mem.filter(m => m.rdy === NET.gid), wait = mem.filter(m => m.rdy !== NET.gid);
       big = 'بانتظار دخول اللاعبين'; cls = 'w';
       sub = 'جاهز ' + (ready.length + 1) + ' من ' + (mem.length + 1) + (wait.length ? ' · يدخل الآن: ' + wait.slice(0, 3).map(m => m.n).join('، ') : '');
@@ -18572,8 +18867,8 @@ function netDeepLink() {
 const $ = (id) => document.getElementById(id);
 const IS_TOUCH = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0 && matchMedia('(pointer:coarse)').matches);
 let HUDC = {};
-function showScr(id) { for (const s of ['load', 'menu', 'pause', 'end', 'arm', 'net', 'wroom']) $(s).classList.toggle('on', s === id); }
-function loadSettings() { try { const s = JSON.parse(localStorage.getItem('fl44') || '{}'); Object.assign(GAME.opts, s); } catch (e) { } }
+function showScr(id) { for (const s of ['load', 'menu', 'pause', 'end', 'arm', 'net', 'wroom']) $(s).classList.toggle('on', s === id); resUI(); }
+function loadSettings() { try { const s = JSON.parse(localStorage.getItem('fl44') || '{}'); Object.assign(GAME.opts, s); } catch (e) { } capPhone(); }
 function saveSettings() { GAME.opts._ts = Date.now(); try { localStorage.setItem('fl44', JSON.stringify(GAME.opts)); } catch (e) { } cloudSave(); }
 function chips(el, items, key, fmt) {
   el.innerHTML = '';
@@ -18868,7 +19163,7 @@ function hudUpdate(dt) {
   const bo = IN.keys.Tab; $('board').classList.toggle('on', !!bo);
   if (bo) {
     const team = GAME.mode === 'pvp' || netTdm(), esc = (s) => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
-    const rows = ENTS.slice().sort((a, b) => b.kills - a.kills).map(x => `<tr${x.isPlayer ? ' class="me"' : ''}><td>${(x.isPlayer ? 'أنت' : esc(x.name)) + (team ? (x.team === 'B' ? ' (المحور)' : ' (الحلفاء)') : '')}</td><td class="num">${x.kills}</td><td class="num">${x.deaths}</td></tr>`).join('');
+    const rows = ENTS.slice().sort((a, b) => b.kills - a.kills).map(x => `<tr${x.isPlayer ? ' class="me"' : ''}><td>${(x.isPlayer ? 'أنت' : esc(x.name)) + (team ? (x.team === 'B' ? ' (المحور)' : ' (الحلفاء)') : '') + (x.isRemote ? netBoardTag(x) : '')}</td><td class="num">${x.kills}</td><td class="num">${x.deaths}</td></tr>`).join('');
     if (HUDC.board !== rows) { HUDC.board = rows; $('boardB').innerHTML = rows; }
   }
   // sprint toggle state, and the name of the enemy under the crosshair (red, over the head)
@@ -19090,7 +19385,7 @@ function initInput() {
   $('fs').onclick = () => { reqFS(); };
   if (IS_TOUCH) initTouch();
   layInit();
-  document.addEventListener('visibilitychange', () => { if (document.hidden) pausePlay(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { netSave(); pausePlay(); } });
   // unlock audio on the first gesture (iOS)
   const unlock = () => { audioInit(); window.removeEventListener('touchend', unlock); window.removeEventListener('click', unlock); };
   window.addEventListener('touchend', unlock); window.addEventListener('click', unlock);
@@ -19401,7 +19696,7 @@ function cloudMerge(c) {
   if (c.opts && c.ts > lts) {
     const keep = JSON.parse(JSON.stringify(c.opts)); Object.assign(GAME.opts, keep); GAME.opts.optics = GAME.opts.optics || {};
     try { localStorage.setItem('fl44', JSON.stringify(GAME.opts)); } catch (e) { }
-    CLOUD.sent = JSON.stringify(GAME.opts); return true;
+    CLOUD.sent = JSON.stringify(GAME.opts); capPhone(); return true;
   }
   if (lts > c.ts) cloudSave(0);   // this device has newer settings (or the account has none yet)
   return false;
@@ -19479,7 +19774,7 @@ async function boot() {
   requestAnimationFrame(loop);
   SSL.risk();
   CH49 = CH49_SPC = MP40G = PUSCOPE = NYDARG = THOMPSON = null;   // everything in them is on the graphics chip by now
-  netDeepLink();
+  resInit(); netDeepLink();
 }
 const MENU = { t: 0, ents: [] };
 function setupMenuScene() {
@@ -19495,6 +19790,8 @@ let last = performance.now(), fpsAcc = 0, fpsN = 0;
 // refresh nearest to its ideal time, so the average is the chosen rate and no gap is off by more than one refresh.
 const FCAP = { hz: 0, v: 1000 / 60, seen: false, next: 0, prev: 0, buf: new Float32Array(60), n: 0, note: '' };
 const CAP_ITEMS = [['30', '30'], ['60', '60'], ['90', '90'], ['off', 'غير محدود']];
+// phones start at 60: an even picture on 60, 90 and 120 Hz screens and much less heat. Once only, so 'unlimited' chosen later stays
+function capPhone() { const o = GAME.opts; if (!IS_TOUCH || o.capPh) return; o.capPh = 1; if (!(+o.fpsCap > 0)) o.fpsCap = '60'; }
 function capChips() {
   if (!CAP_ITEMS.some(c => c[0] === GAME.opts.fpsCap)) GAME.opts.fpsCap = 'off';
   for (const id of ['capS', 'capS2']) chips($(id), CAP_ITEMS, 'fpsCap');
