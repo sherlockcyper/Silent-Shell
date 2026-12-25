@@ -152,6 +152,7 @@ body.netOn #ping{display:flex}body.netOn #fpsC{left:80px}body.touch.netOn #fpsC{
 .nst{margin:0;color:#cfe0a8;font-size:13px}.nst.bad{color:#ff8a72}
 .nhelp{margin:0;color:var(--dim);font-size:12px;line-height:1.6}
 .inp{width:100%;box-sizing:border-box;background:#0006;border:1px solid #c9b98c66;color:inherit;border-radius:3px;padding:10px;font:600 15px Cairo,sans-serif;min-height:44px}
+.nbox{display:grid;gap:12px;padding:12px;border:1px solid #c9b98c33;border-radius:4px;background:#ffffff06}.nbox.pub{border-color:#e0a63e66;background:#e0a63e0d}.nbh b{display:block;font:400 22px/1.2 Lalezar,Cairo,sans-serif;color:var(--khaki)}.nbh small{color:var(--dim);font-size:12px;line-height:1.6}
 .netb{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .rooms{display:flex;flex-direction:column;gap:6px;max-height:190px;overflow:auto}
 .rooms .empty{color:var(--dim);font-size:13px;padding:6px 0}
@@ -492,12 +493,17 @@ body.touch #ammo .m{font-size:20px}body.touch #ammo .r{font-size:11px}
     <div class="sec"><h3>اسمك وصورتك</h3><div class="avrow"><img id="netAv" class="av" alt="" title="اضغط لاختيار صورتك"><input id="netName" class="inp" maxlength="14" placeholder="اكتب اسمك" autocomplete="off"><button class="chip sm" id="netAvDel">إزالة الصورة</button></div></div>
     <div class="sec"><h3>جيشك</h3><div class="chips" id="netUni"></div></div>
   </div>
+  <div class="nbox pub"><div class="nbh"><b>أونلاين عشوائي</b><small>العب فوراً مع أي لاعبين · المباراة 10 دقائق كحد أقصى · حتى 8 لاعبين · تبدأ تلقائياً</small></div>
+    <div class="ncfg"><div class="sec"><h3>الطور</h3><div class="chips" id="qMode"></div></div><div class="sec"><h3>الخريطة</h3><div class="chips" id="qMap"></div></div></div>
+    <button class="btn pri" id="netQuick">ابحث عن مباراة</button></div>
+  <div class="nbox"><div class="nbh"><b>غرفة مع أصدقائك</b><small>من ينشئ الغرفة يحدد الطور والخريطة ومدة المباراة، ويبدأها متى أراد</small></div>
   <div id="netCfg" class="ncfg"></div>
   <div class="sec" id="netRoomsSec"><h3>الغرف المفتوحة</h3><div id="netRooms" class="rooms"></div></div>
-  <div class="netb"><button class="btn pri" id="netQuick">بحث سريع</button><button class="btn" id="netNew">إنشاء غرفة جديدة</button></div>
+  <button class="btn pri" id="netNew">إنشاء غرفة جديدة</button>
   <div class="netb"><input id="netCode" class="inp num" maxlength="4" placeholder="رمز الغرفة" autocomplete="off" dir="ltr"><button class="btn" id="netJoinCode">انضمام بالرمز</button></div>
+  </div>
   <p id="netSt2" class="nst"></p>
-  <p class="nhelp" id="netHelp">لكي يلعب معك صديقك: شارك اللعبة معه من زر المشاركة في Claude (يجب أن يكون مسجّلاً الدخول)، ثم أنشئ غرفة وأرسل له رمزها، أو ليضغط «بحث سريع». السلاح والمنظار من القائمة الرئيسية؛ الطور والخريطة وعدد اللاعبين والوقت وحد القتل يختارها من ينشئ الغرفة ويتبعها كل من ينضم.</p>
+  <p class="nhelp" id="netHelp">لكي يلعب معك صديقك: شارك اللعبة معه من زر المشاركة في Claude (يجب أن يكون مسجّلاً الدخول)، ثم أنشئ غرفة وأرسل له رمزها، أو ليضغط «ابحث عن مباراة». السلاح والمنظار من القائمة الرئيسية؛ الطور والخريطة وعدد اللاعبين والوقت وحد القتل يختارها من ينشئ الغرفة ويتبعها كل من ينضم.</p>
   <p class="nhelp" id="netSiteP">صديقك لا يستخدم Claude؟ افتحا اللعبة معاً من الموقع: <a id="netSite" href="https://sherlockcyper.github.io/Silent-Shell/" target="_blank" rel="noopener" dir="ltr" style="color:var(--acc,#e8c170)">sherlockcyper.github.io/Silent-Shell</a> ثم «إنشاء غرفة جديدة» وأرسل له الرمز.</p>
   <button class="btn" id="netBack">رجوع</button>
 </div></div>
@@ -17636,7 +17642,7 @@ async function netConnect() {
     try {
       if (!window.claude || typeof window.claude.use !== 'function') {
         // stand-alone web build: WebRTC rooms through PeerJS
-        if (!(await loadPeerJS())) { NET.ok = false; NET.status = 'تعذّر تحميل مكتبة الاتصال — تأكد من اتصالك بالإنترنت ثم أعد فتح الصفحة.'; return false; }
+        if (!srvBase() && !(await loadPeerJS())) { NET.ok = false; NET.status = 'تعذّر تحميل مكتبة الاتصال — تأكد من اتصالك بالإنترنت ثم أعد فتح الصفحة.'; return false; }
         NET.api = peerApi(); NET.kind = 'peer'; NET.ok = true; NET.status = ''; return true;
       }
       let api = null;
@@ -17663,31 +17669,32 @@ async function netConnect() {
 function netAdvertise() {
   if (!NET.api) return;
   const c = NET.cfg || {};
-  NET.api.presence({ v: 1, n: netClean(GAME.opts.netName) || 'جندي', r: NET.active ? NET.code : null, m: NET.active ? c.m || NET.mode : null, mp: NET.active ? c.map || 'village' : null, cp: NET.active ? c.cap || 8 : null, rd: NET.active ? NET.rd : 0, pid: NET.active ? NET.pid : null }).catch(() => { });
+  NET.api.presence({ v: 1, n: netClean(GAME.opts.netName) || 'جندي', r: NET.active ? NET.code : null, m: NET.active ? c.m || NET.mode : null, mp: NET.active ? c.map || 'village' : null, cp: NET.active ? c.cap || 8 : null, rd: NET.active ? NET.rd : 0, pid: NET.active ? NET.pid : null, pb: NET.active && c.pub ? 1 : null }).catch(() => { });
 }
 // open rooms, from the lobby's presence
 function netRooms() {
   const R = new Map();
   for (const p of NET.lobbyPeers) {
     const q = p.presence || {}; if (q.v !== 1 || typeof q.r !== 'string' || !/^[a-z0-9]{4}$/.test(q.r)) continue;
-    const m = q.m === 'tdm' ? 'tdm' : 'ffa', cap = q.m === 'duel' ? 2 : clamp((q.cp | 0) || 8, 2, 8), r = R.get(q.r) || { code: q.r, m, cap, mp: netMapKey(q.mp), n: 0, names: [], mine: false };
+    const m = q.m === 'tdm' ? 'tdm' : 'ffa', cap = q.m === 'duel' ? 2 : clamp((q.cp | 0) || 8, 2, 8), r = R.get(q.r) || { code: q.r, m, cap, mp: netMapKey(q.mp), pub: !!q.pb, n: 0, names: [], mine: false };
     r.n++; r.names.push(netClean(q.n) || 'جندي'); if (p.sameTab) r.mine = true; if (q.ph === 'cd' || q.ph === 'play' || q.ph === 'load') r.live = true; R.set(q.r, r);
   }
   return [...R.values()].sort((a, b) => b.n - a.n);
 }
 // ---- joining / leaving a match room ----
 const NET_ERR = { limit_reached: 'لا يمكن فتح غرفة جديدة الآن، حاول بعد قليل.', no_room: 'لا توجد غرفة بهذا الرمز (أو أن صاحبها أغلق اللعبة).', full: 'الغرفة ممتلئة.', taken: 'هذا الرمز مستخدم، جرّب مرة أخرى.', unsupported: 'متصفحك لا يدعم اللعب أونلاين (WebRTC).', upstream_error: 'تعذّر الوصول إلى خادم الاتصال. تحقق من الإنترنت أو جرّب شبكة أخرى (Wi-Fi) ثم أعد المحاولة.' };
-async function netJoin(code, create, quiet, res) {
+// pub = { cfg, who }: a random match (its rules are fixed; whoever comes first opens it, on the server nobody has to)
+async function netJoin(code, create, quiet, res, pub) {
   if (!(await netConnect())) { netRoomsUI(); return false; }
   // the same room again (after a cut, a closed page or a wrong tap): our own seat, not a second one
   res = res || resGet(); if (res && res.code !== code) res = null;
   if (NET.active) netLeave(true);
-  let R; const who = res ? { pid: res.pid, key: res.key } : { pid: netRid(12), key: netRid(20) };
+  let R; const who = res ? { pid: res.pid, key: res.key } : pub && pub.who || { pid: netRid(12), key: netRid(20) };
   NET.status = create ? 'جارٍ إنشاء الغرفة…' : 'جارٍ الدخول إلى الغرفة…'; netRoomsUI();
-  try { R = NET.kind === 'claude' ? lobbyRoom(NET.api, code, who.pid) : await NET.api.join('fl44-' + code, { create, who }); }
+  try { R = NET.kind === 'claude' ? lobbyRoom(NET.api, code, who.pid) : await NET.api.join('fl44-' + code, { create, who, quick: !!(pub || (res && res.cfg && res.cfg.pub)), back: !!res, spare: !!(pub && pub.spare) }); }
   catch (e) { NET.status = NET_ERR[e && e.code] || 'تعذّر الدخول إلى الغرفة.'; if (quiet) throw e; netRoomsUI(); return false; }
-  NET.cfg = res && res.cfg ? netCfgClean(res.cfg) : netCfgMine(); R.cap = NET.cfg.cap; NET.status = '';
-  Object.assign(NET, { room: R, code, active: true, joinT: res ? res.j : Date.now(), pid: who.pid, me: who.pid, key: who.key, ss: netRid(6), hold: false, back: res && res.g ? res : null, ping: 0, saveT: 0, rd: 1, adopted: !!create, out: [], seq: 0, roundEnd: null, conn: true,
+  NET.cfg = res && res.cfg ? netCfgClean(res.cfg) : pub ? netCfgClean(pub.cfg) : netCfgMine(); R.cap = NET.cfg.cap; NET.status = '';
+  Object.assign(NET, { room: R, code, active: true, joinT: res ? res.j : Date.now(), pid: who.pid, me: who.pid, key: who.key, ss: netRid(6), hold: false, back: res && res.g ? res : null, ping: 0, saveT: 0, rd: 1, adopted: !!create || !!pub, out: [], seq: 0, roundEnd: null, conn: true, autoEnd: 0,
     ph: 'wait', gid: 0, gidDone: 0, rdy: 0, go: 0, need: null, late: false, inGame: false, cdEnd: 0, goSeenT: 0, goEnd: 0, pendStart: null, goT: 0, hostGoneT: 0, wsent: '', wkey: '', team: res && (res.tm === 'A' || res.tm === 'B') ? res.tm : null, joinPerf: performance.now(), connT: performance.now() });
   NET.wmem.clear();
   NET.cfgFrom = NET.joinT;
@@ -17817,7 +17824,7 @@ function netReadPeer(rec, q, now) {
   // snapshot: [ts, x,y,z, vx,vy,vz, yaw, pitch, crouch, flags, hp, lowReady, shots, dx,dy,dz]
   const snap = { ts, p: [+s[1], +s[2], +s[3]], v: [+s[4], +s[5], +s[6]], yaw: +s[7], pitch: +s[8], cr: +s[9], fl: s[10] | 0, hp: +s[11], lr: +s[12], sc: s[13] | 0, dir: [+s[14], +s[15], +s[16]] };
   if (![...snap.p, ...snap.v, snap.yaw, snap.pitch].every(Number.isFinite)) return;
-  const o = now - ts; rec.off = rec.off === null ? o : (o < rec.off ? o : rec.off + (o - rec.off) * 0.01);
+  const o = now - ts; rec.off = rec.off === null ? o : (o < rec.off ? o : rec.off + (o - rec.off) * 0.01); rec.jit = Math.max(o - rec.off, (rec.jit || 0) * 0.985);
   if (!rec.snaps.length || ts > rec.snaps[rec.snaps.length - 1].ts) { rec.rxT = now; rec.snaps.push(snap); if (rec.snaps.length > 30) rec.snaps.shift(); }
   // shots fired since the last update: replay them as sound, flash, tracer and impact
   if (rec.sc === null) rec.sc = snap.sc;
@@ -17863,7 +17870,8 @@ function netUpdate(dt) {
   const now = performance.now();
   for (const rec of NET.peers.values()) {
     const e = rec.ent, S = rec.snaps; if (!e || !S.length || rec.away) continue;
-    const t = now - rec.off - NET_DELAY;
+    rec.dl = NET.room && NET.room.srv ? (rec.dl || NET_DELAY) + (clamp(65 + (rec.jit || 0), 95, 240) - (rec.dl || NET_DELAY)) * Math.min(1, dt * 1.5) : NET_DELAY;
+    const t = now - rec.off - rec.dl;
     let a = S[0], b = S[0], f = 0;
     if (t >= S[S.length - 1].ts) { a = b = S[S.length - 1]; }
     else for (let i = S.length - 1; i > 0; i--) if (S[i - 1].ts <= t) { a = S[i - 1]; b = S[i]; f = clamp((t - a.ts) / Math.max(1, b.ts - a.ts), 0, 1); break; }
@@ -18013,11 +18021,11 @@ function netRoomsUI() {
   const box = $('netRooms'); if (!box || !$('net').classList.contains('on')) return;
   const st = $('netSt');
   st.textContent = NET.ok === false ? (NET.status || 'اللعب أونلاين غير متاح في هذه النافذة. افتح اللعبة من رابطها على claude.ai وأنت مسجّل الدخول.')
-    : NET.ok ? (NET.status || (NET.kind === 'peer' ? 'جاهز للعب أونلاين · أنشئ غرفة وأرسل رمزها، أو اضغط «بحث سريع» لتلتقي بأي لاعب' : `متصل · ${NET.lobbyPeers.length} ${NET.lobbyPeers.length === 1 ? 'شخص (أنت) يفتح' : 'أشخاص يفتحون'} اللعبة الآن`)) : 'جارٍ الاتصال…';
+    : NET.ok ? (NET.status || (NET.kind === 'peer' ? (srvBase() && NET.srvN >= 0 ? 'متصل بخادم اللعبة · ' + (NET.srvN ? 'يلعب الآن: ' + NET.srvN : 'لا أحد يلعب الآن، كن أول من يبدأ') : 'جاهز للعب أونلاين') : `متصل · ${NET.lobbyPeers.length} ${NET.lobbyPeers.length === 1 ? 'شخص (أنت) يفتح' : 'أشخاص يفتحون'} اللعبة الآن`)) : 'جارٍ الاتصال…';
   $('netRoomsSec').style.display = NET.kind === 'peer' ? 'none' : '';
   { const sp = $('netSiteP'); if (sp) sp.style.display = NET.kind === 'peer' ? 'none' : ''; }
   if (NET.ok && NET.kind === 'claude' && NET.api && !NET.api.connected() && !NET.status) st.textContent = 'جارٍ الاتصال بخادم اللعب…';
-  if (NET.kind === 'peer') $('netHelp').textContent = 'لكي يلعب معك صديقك: اضغط «إنشاء غرفة جديدة» وأرسل له رمز الغرفة الظاهر أعلى الشاشة، ليكتبه ويضغط «انضمام بالرمز». أو اضغطا معاً «بحث سريع» لتلتقيا في غرفة عامة. ابقَ في اللعبة: وإذا انقطع أحدكم يبقى مكانه محفوظاً ويعود إلى المباراة نفسها.';
+  if (NET.kind === 'peer') $('netHelp').textContent = 'للعب مع صديقك: اضغط «إنشاء غرفة جديدة» وأرسل له الرمز الظاهر أعلى الشاشة ليكتبه ويضغط «انضمام بالرمز». المباراة لا تتوقف على هاتف أحد: إذا خرج صاحب الغرفة أو انقطع أي لاعب تستمر للباقين، ويبقى مكانه محفوظاً ليعود إليه.';
   st.classList.toggle('bad', NET.ok === false);
   { const s2 = $('netSt2'); if (s2) { s2.textContent = NET.status || (NET.ok === false ? st.textContent : ''); s2.classList.toggle('bad', NET.ok === false); } }
   for (const id of ['netQuick', 'netNew', 'netJoinCode']) { $(id).disabled = false; $(id).style.opacity = NET.ok ? '' : '0.6'; }
@@ -18046,13 +18054,9 @@ function openNet() {
   netCfgBuild($('netCfg'), () => { NET.mode = GAME.opts.netMode; NET.map = GAME.opts.netMap; });
   const need = () => { if (!netClean(GAME.opts.netName)) { GAME.opts.netName = 'جندي ' + Math.floor(Math.random() * 90 + 10); nm.value = GAME.opts.netName; saveSettings(); } };
   $('netNew').onclick = () => { need(); NET.mode = GAME.opts.netMode; NET.map = GAME.opts.netMap; netJoin(netCode(), true); };
-  $('netQuick').onclick = async () => {
-    need(); NET.mode = GAME.opts.netMode; NET.map = GAME.opts.netMap;
-    if (NET.kind === 'peer') { netQuickPeer(); return; }
-    const fit = (x) => x.m === NET.mode && x.mp === NET.map && x.n < x.cap && !x.mine, rs = netRooms();
-    const r = rs.find(x => fit(x) && !x.live) || rs.find(fit);
-    netJoin(r ? r.code : netCode(), !r);
-  };
+  if (!GAME.opts.qMode) GAME.opts.qMode = 'any'; if (!GAME.opts.qMap) GAME.opts.qMap = 'any';
+  chips($('qMode'), [['any', 'أي طور'], ...NETCFG.modes], 'qMode'); chips($('qMap'), [['any', 'أي خريطة'], ...NETCFG.maps], 'qMap');
+  $('netQuick').onclick = async () => { if (netQuick.on) return; netQuick.on = true; need(); try { await netQuick(); } finally { netQuick.on = false; } };
   $('netJoinCode').onclick = () => {
     need(); const c = String($('netCode').value || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 4);
     if (c.length !== 4) { NET.status = 'اكتب رمز الغرفة المكوّن من 4 أحرف.'; netRoomsUI(); return; }
@@ -18064,25 +18068,47 @@ function openNet() {
   };
   $('netBack').onclick = () => showScr('menu');
   netRoomsUI();
-  netConnect().then(() => netRoomsUI());
+  netConnect().then(async () => { netRoomsUI(); if (NET.kind !== 'peer' || !srvBase()) return; const r = await srvAsk('/info'); NET.srvN = r ? r.n | 0 : -1; netRoomsUI(); });
 }
 
-// quick match without a lobby: a few well-known public rooms per mode; join one that has a host, else host it
-async function netQuickPeer() {
+// ---- random online: a match with whoever is looking for one. Its rules are fixed: 10 minutes at most, it starts by itself ----
+const NETPUB = { t: 600, cap: 8, lim: { ffa: 30, tdm: 50 }, auto: 15, autoFull: 3 };     // auto: seconds from the second player to the start (autoFull once the room is full)
+const netPubCfg = (m, map) => ({ m, lim: NETPUB.lim[m], t: NETPUB.t, hp: 150, map, cap: NETPUB.cap, pub: 1 });
+async function netQuick() {
+  const o = GAME.opts, pick = (L) => L[Math.floor(Math.random() * L.length)][0], say = (t) => { NET.status = t; netRoomsUI(); };
+  if (!(await netConnect())) { netRoomsUI(); return; }
+  say('نبحث لك عن مباراة…');
+  if (NET.kind === 'claude') {
+    const fit = (x) => x.pub && (o.qMode === 'any' || x.m === o.qMode) && (o.qMap === 'any' || x.mp === o.qMap) && x.n < x.cap && !x.mine, rs = netRooms(), r = rs.find(x => fit(x) && !x.live) || rs.find(fit);
+    const c = r ? netPubCfg(r.m, r.mp) : netPubCfg(o.qMode === 'any' ? pick(NETCFG.modes) : o.qMode, o.qMap === 'any' ? pick(NETCFG.maps) : o.qMap); NET.mode = c.m; NET.map = c.map;
+    netJoin(r ? r.code : netCode(), !r, false, null, { cfg: c }); return;
+  }
+  for (let i = 0; i < 4 && srvBase(); i++) {
+    const who = { pid: netRid(12), key: netRid(20) }, r = await srvAsk('/quick', { m: o.qMode, map: o.qMap, id: who.pid });
+    if (!r || !/^[a-z0-9]{4}$/.test(r.code)) break;
+    const c = netPubCfg(r.m === 'tdm' ? 'tdm' : 'ffa', netMapKey(r.map)); NET.mode = c.m; NET.map = c.map;
+    try { if (await netJoin(r.code, false, true, null, { cfg: c, who })) return; }
+    catch (e) { if (!e || e.code !== 'full') break; say('نبحث لك عن مباراة…'); }                // the last seat went to somebody else: again
+  }
+  await netQuickPeer(netPubCfg(o.qMode === 'any' ? 'ffa' : o.qMode, o.qMap === 'any' ? 'village' : o.qMap));
+}
+// the spare way, without a server: a few well-known public rooms per mode; join one that has a host, else host it
+async function netQuickPeer(cfg) {
+  NET.mode = cfg.m; NET.map = cfg.map;
   for (let i = 1; i <= 6; i++) {
-    const code = 'q' + (NET.mode === 'tdm' ? 't' : GAME.opts.netCap === 2 ? 'd' : 'f') + String(i + (NET.map === 'market' ? 50 : NET.map === 'hurtgen' ? 25 : 0)).padStart(2, '0');
+    const code = 'z' + (cfg.m === 'tdm' ? 't' : 'f') + String(i + (cfg.map === 'market' ? 50 : cfg.map === 'hurtgen' ? 25 : 0)).padStart(2, '0');
     for (let tries = 0; tries < 2; tries++) {
-      try { if (await netJoin(code, false, true)) return; }
+      try { if (await netJoin(code, false, true, null, { cfg, spare: true })) return; }
       catch (e) {
         if (e && e.code === 'full') break;                       // next public room
         if (e && e.code === 'no_room') {
-          try { if (await netJoin(code, true, true)) return; }
+          try { if (await netJoin(code, true, true, null, { cfg, spare: true })) return; }
           catch (e2) { if (e2 && e2.code === 'taken') continue; NET.status = NET_ERR[e2 && e2.code] || 'تعذّر الاتصال.'; netRoomsUI(); return; }
         } else { NET.status = NET_ERR[e && e.code] || 'تعذّر الاتصال.'; netRoomsUI(); return; }
       }
     }
   }
-  NET.status = 'كل الغرف العامة ممتلئة — أنشئ غرفة جديدة.'; netRoomsUI();
+  NET.status = 'كل المباريات العشوائية ممتلئة الآن. حاول بعد قليل أو أنشئ غرفة.'; netRoomsUI();
 }
 
 // ---- 14c_peer.js ----
@@ -18124,7 +18150,7 @@ const peerOpt = (tries, token) => {
   if (token) o.token = token;
   return Object.assign(o, window.__peerSrv || {});     // (tests bring their own introduction server)
 };
-Object.assign(NET_ERR, { nat: 'تعذّر وصل جهازك بصاحب الغرفة عبر هذه الشبكة. جرّب شبكة Wi‑Fi أو أعد المحاولة بعد قليل.' });
+Object.assign(NET_ERR, { srv: 'تعذّر الوصول إلى خادم اللعبة. تأكد من الإنترنت ثم حاول مرة أخرى.', nat: 'تعذّر وصل جهازك بصاحب الغرفة عبر هذه الشبكة. جرّب شبكة Wi‑Fi أو أعد المحاولة بعد قليل.' });
 function loadPeerJS() {
   if (window.Peer) return Promise.resolve(true);
   if (loadPeerJS.p) return loadPeerJS.p;
@@ -18390,8 +18416,171 @@ function peerApi() {
   return {
     kind: 'peer',
     presence: async () => { }, onPeers: (f) => { setTimeout(() => f({ peers: [{ peer: me, sameTab: true, presence: {} }], joined: [], left: [], updated: [] }), 0); return () => { }; },
-    join: async (name, opt = {}) => peerRoom(name.replace(/^fl44-/, ''), !!opt.create, opt.who)
+    join: async (name, opt = {}) => openRoom(name.replace(/^fl44-/, ''), !!opt.create, opt.who, opt.quick, opt.back, opt.spare)
   };
+}
+
+// ---- 14c_srv.js ----
+// ===== The game's own server: match rooms that depend on no player's phone =====
+// Each room lives on a small server of ours (Cloudflare Durable Object, source: online-server/worker.js in the project files).
+// Every player holds one WebSocket to it and it passes the states on, so whoever drops, closes the game or leaves, the match
+// goes on for the others. srvRoom() offers the same calls as peerRoom() (14c_peer.js), which is only the spare now: it is used
+// when the server can't be reached, or when the free plan's daily limit is used up (even in the middle of a match).
+const SRV_URL = 'https://online.silent-shell.workers.dev';
+const srvBase = () => window.__srv || SRV_URL;      // (tests bring their own)
+const SRVK = { ping: 1000, weak: 2500, dead: 4500, dial: 8000, idle: 200, slow: 1000, buf: 12000, down: 5000 };
+// POST, so the service worker (which keeps copies of what is fetched) leaves these alone
+async function srvAsk(path, body, ms = 6000) {
+  if (!srvBase()) return null;
+  const ac = new AbortController(), t = setTimeout(() => ac.abort(), ms);
+  try { const r = await window.fetch(srvBase() + path, { method: 'POST', body: JSON.stringify(body || {}), signal: ac.signal, cache: 'no-store' }); return r.ok ? await r.json() : null; }
+  catch (e) { return null; } finally { clearTimeout(t); }
+}
+function srvRoom(name, create, who, quick) {
+  const me = who.pid, clock = () => performance.now(), listeners = [], connL = [];
+  const pres = new Map(), members = new Map();            // the others: pid -> state; pid -> away or not
+  let mine = Object.freeze({}), sent = new Map(), sentT = 0, tlT = 0, alive = true, conn = null, link = null, host = '', joined = false, parked = false;
+  let rtt = 0, rttL = 0, askT = 0, srvC = 0, busy = false, wake = null, trial = null, lostT = 0, tickL = clock(), pend = 0;
+  const snap = () => Object.freeze([{ peer: me, sameTab: true, presence: mine }, ...[...members].filter(([id]) => pres.has(id)).map(([id, aw]) => Object.freeze({ peer: id, sameTab: false, presence: pres.get(id), away: aw }))]);
+  const tell = (left) => { const ps = snap(); listeners.forEach(f => f({ peers: ps, joined: [], left, updated: [] })); };
+  const fire = (left) => { if (left && left.length) { tell(left); return; } if (pend) return; pend = 1; requestAnimationFrame(() => { pend = 0; if (alive) tell([]); }); };
+  const setConn = (c) => { if (conn === c) return; conn = c; connL.forEach(f => f(c)); };
+  const nap = (ms) => new Promise(r => { const t = setTimeout(done, ms); function done() { clearTimeout(t); wake = null; r(); } wake = done; });
+  const shut = (L) => { if (!L) return; L.dead = true; try { L.ws.close(); } catch (e) { } };
+  const put = (m) => { const t = clock(); m.a = Math.round(t); m.r = srvC; askT = askT || t; sentT = t; link.ws.send(JSON.stringify(m)); };
+  // our state: only what changed since the last message; standing still, five times a second are enough
+  const push = () => {
+    if (!link || link.dead || link.ws.readyState !== 1 || link.ws.bufferedAmount > SRVK.buf) return;     // (the network can't keep up: the next state is newer anyway)
+    const t = clock(), d = {}, first = !sent.size; let n = 0, calm = true;
+    for (const k in mine) {
+      const s = JSON.stringify(mine[k]); if (s === undefined || sent.get(k) === s) continue;
+      if (k === 'tl' && !first && t - tlT < 1000) continue;
+      if (k === 's') { const o = sent.get(k); if (!o || !s || o.slice(o.indexOf(',')) !== s.slice(s.indexOf(','))) calm = false; } else if (k !== 'tl' && k !== 'pg') calm = false;
+      d[k] = mine[k]; n++;
+    }
+    if (n ? calm && !first && t - sentT < SRVK.idle : t - sentT < SRVK.slow) return;
+    for (const k in d) sent.set(k, JSON.stringify(d[k])); if ('tl' in d) tlT = t;
+    put(first ? { t: 'p', f: 1, d } : { t: 'p', d });
+  };
+  const api = {
+    name, srv: true, isHost: false, reconnecting: false, onRole: null, onDown: null, cap: 8,
+    presence: async (patch) => { if (!alive) return; mine = Object.freeze(Object.assign({}, mine, patch)); push(); },
+    onPeers: (f) => { listeners.push(f); setTimeout(() => f({ peers: snap(), joined: snap(), left: [], updated: [] }), 0); return () => { const i = listeners.indexOf(f); if (i >= 0) listeners.splice(i, 1); }; },
+    peers: snap, connected: () => !!conn,
+    onConnection: (f) => { connL.push(f); setTimeout(() => f(!!conn), 0); return () => { }; },
+    emit: async () => { }, on: () => () => { },
+    rtt: () => { const old = askT ? clock() - askT : 0; return rtt && old > rtt + 1400 ? old : rtt; },
+    relay: () => false,
+    bye: () => { try { link.ws.send('{"t":"zz"}'); } catch (e) { } },          // the page is closing: keep my seat
+    leave: async () => { if (!alive) return; stop(); try { link.ws.send('{"t":"lv"}'); } catch (e) { } const L = link; setTimeout(() => shut(L), 300); },
+    quit: () => { stop(); shut(link); }
+  };
+  const stop = () => { alive = false; clearInterval(tickT); document.removeEventListener('visibilitychange', onVis); window.removeEventListener('online', nudge); if (wake) wake(); if (trial) trial(); };
+  const setHost = (h) => { host = h; const is = h === me; if (api.isHost === is) return; api.isHost = is; if (joined && api.onRole) api.onRole(is); };
+  const roster = (m) => {
+    const now = new Set(), left = [];
+    for (const [id, aw] of m.m) { if (id === me) continue; now.add(id); members.set(id, !!aw); }
+    for (const id of [...members.keys()]) if (!now.has(id)) { members.delete(id); pres.delete(id); left.push({ peer: id }); }
+    setHost(m.host); fire(left);
+  };
+  const onMsg = (L, m) => {
+    if (!alive || link !== L) return; L.rx = clock(); if (m.c > srvC) srvC = m.c;
+    if (m.t === 'ro') roster(m);
+    else if (m.t === 'b') {
+      if (m.a !== undefined) { askT = 0; const r1 = Math.max(1, clock() - m.a - (m.h || 0)), r = Math.min(r1, rttL || r1); rttL = r1; rtt = rtt ? rtt + (r - rtt) * (r > rtt * 2 ? 0.4 : 0.12) : r; }
+      if (m.p) { for (const [id, d] of m.p) { const full = d.$; delete d.$; pres.set(id, Object.freeze(full ? d : Object.assign({}, pres.get(id), d))); } fire(); }
+    }
+  };
+  const dial = () => new Promise((ok, no) => {
+    let st = 0, ws; const L = { ws: null, rx: 0, dead: false };
+    const end = (code) => { if (st) return; st = 2; clearTimeout(to); trial = null; shut(L); no({ code }); };
+    const to = setTimeout(() => end('srv'), SRVK.dial); trial = () => end('stop');
+    try { ws = L.ws = new WebSocket(srvBase().replace(/^http/, 'ws') + '/room/' + name); } catch (e) { end('srv'); return; }
+    ws.onopen = () => ws.send(JSON.stringify({ t: 'hi', id: me, k: who.key, c: create && !joined ? 1 : 0, q: quick ? 1 : 0, re: joined ? 1 : 0 }));
+    ws.onerror = () => end('srv');
+    ws.onclose = (e) => { if (!st) end('srv'); else if (alive && link === L) { if (e.code === 4001) parked = true; L.dead = true; recover(); } };     // 4001: the same seat was opened on another page
+    ws.onmessage = (e) => {
+      let m; try { m = JSON.parse(e.data); } catch (x) { return; }
+      if (st === 1) { onMsg(L, m); return; } if (st) return;
+      if (m.t === 'no') { end(m.code); return; } if (m.t !== 'ok') return;
+      st = 1; clearTimeout(to); trial = null; if (!alive) { shut(L); no({ code: 'stop' }); return; }
+      const old = link; link = L; L.rx = clock(); if (old) shut(old);
+      sent = new Map(); askT = 0; srvC = m.c || 0; rtt = rttL = 0; busy = false; api.reconnecting = false;
+      for (const id in m.p) pres.set(id, Object.freeze(m.p[id]));
+      roster(m); joined = true; ok(api); setConn(true); if (Object.keys(mine).length) push();
+    };
+  });
+  // the way back in, for as long as we stay in the match
+  const recover = async () => {
+    if (busy || !alive) return; busy = true; const my = recover.my = {}; lostT = clock(); setConn(false); api.reconnecting = true;
+    const on = () => alive && busy && recover.my === my, back = () => link && !link.dead && clock() - link.rx < 1200;
+    for (let n = 1; on(); n++) {
+      while (on() && (parked || navigator.onLine === false)) await nap(3000);
+      if (!on()) return;
+      try { await dial(); return; } catch (e) { }
+      if (!on()) return; if (back()) break;                    // the old line woke up by itself
+      if (api.onDown && clock() - lostT > SRVK.down && await srvDown(name)) { if (on()) api.onDown(); return; }
+      if (on()) await nap(Math.min(250 * n, 2500));
+    }
+    if (!on()) return;
+    busy = false; api.reconnecting = false; setConn(true);
+  };
+  const tick = () => {
+    if (!alive || !joined) return; const t = clock(), gap = t - tickL; tickL = t;
+    if (!link) return; if (gap > 2000 && !link.dead) { link.rx = Math.max(link.rx, t - 1000); askT = 0; }      // the phone was busy (loading), not the line
+    if (!link.dead && link.ws.readyState === 1 && t - sentT > SRVK.ping) put({ t: 'pi' });
+    const quiet = t - link.rx;
+    if (busy) { if (trial && !link.dead && quiet < 1200) trial(); }
+    else if (link.dead || quiet > SRVK.dead) recover(); else setConn(quiet < SRVK.weak);
+  };
+  const tickT = setInterval(tick, 500);
+  const nudge = () => { if (!alive) return; parked = false; if (wake) wake(); tick(); }, onVis = () => { if (document.visibilityState === 'visible') nudge(); };
+  document.addEventListener('visibilitychange', onVis); window.addEventListener('online', nudge);
+  return dial().catch((e) => { stop(); throw e; });
+}
+// does the server itself refuse (its daily limit), rather than the internet being gone? Every player gets the same answer
+async function srvDown(name) {
+  const ac = new AbortController(), t = setTimeout(() => ac.abort(), 6000);
+  try { return (await window.fetch(srvBase() + '/up/' + name, { method: 'POST', signal: ac.signal, cache: 'no-store' })).status >= 429; } catch (e) { return false; } finally { clearTimeout(t); }
+}
+// a room of the stand-alone build: on our server, and on a player's phone only when the server is out of reach
+async function openRoom(name, create, who, quick, back, spare) {
+  if (srvBase() && !spare) {
+    try { return roomKeeper(name, who, await srvRoom(name, create, who, quick)); }
+    catch (e) {
+      if (e.code === 'srv' && quick) throw e;
+      if (e.code !== 'srv' && (e.code !== 'no_room' || back)) throw e;
+      if (e.code === 'no_room') { try { if (await loadPeerJS()) return await peerRoom(name, false, who); } catch (x) { } throw e; }     // is a friend hosting it on the spare way?
+    }
+  }
+  if (!(await loadPeerJS())) throw { code: 'upstream_error' };
+  return peerRoom(name, create, who);
+}
+// keeps the match when the server stops serving in the middle of it: everybody moves to the spare way, same seats, same score
+function roomKeeper(name, who, R) {
+  let cur = R, mine = {}, over = false; const ps = [], cs = [];
+  const K = {
+    name, onRole: null, get srv() { return !!cur.srv; }, get isHost() { return cur.isHost; }, get reconnecting() { return cur.reconnecting; }, get cap() { return cur.cap; }, set cap(v) { cur.cap = v; },
+    presence: (p) => { mine = Object.assign({}, mine, p); return cur.presence(p); },
+    onPeers: (f) => { ps.push(f); return cur.onPeers(f); }, onConnection: (f) => { cs.push(f); return cur.onConnection(f); },
+    peers: () => cur.peers(), connected: () => cur.connected(), emit: async () => { }, on: () => () => { },
+    rtt: () => cur.rtt(), relay: () => cur.relay(), bye: () => cur.bye(), leave: async () => { over = true; return cur.leave(); }
+  };
+  const role = (h) => { if (K.onRole) K.onRole(h); };
+  R.onRole = role;
+  R.onDown = async () => {
+    const was = R.isHost, seats = R.peers().filter(p => !p.sameTab), cap = R.cap, ahead = seats.filter(p => !p.away && (+p.presence.j || 0) < (+mine.j || 0)).length; R.quit();
+    ps.forEach(f => f({ peers: [R.peers()[0], ...seats.map(p => ({ ...p, away: true }))], joined: [], left: [], updated: [] }));
+    const T = performance.now();
+    for (let n = 0; !over; n++) {
+      let P = null; if (!(await loadPeerJS())) { await new Promise(r => setTimeout(r, 2000)); continue; }
+      const host = n % 2 ? performance.now() - T > 8000 + 6000 * ahead : was;       // the owner opens it; if he doesn't, the earliest of the others
+      try { P = await peerRoom(name, host, who); } catch (e) { await new Promise(r => setTimeout(r, 700)); continue; }
+      if (over) { P.leave(); return; }
+      cur = P; P.cap = cap; P.onRole = role; P.presence(mine); ps.forEach(f => P.onPeers(f)); cs.forEach(f => P.onConnection(f)); if (P.isHost !== was) role(P.isHost); return;
+    }
+  };
+  return K;
 }
 
 // ---- 14c_back.js ----
@@ -18563,13 +18752,14 @@ function netOptsFix() {
 const netCfgMine = () => { netOptsFix(); const o = GAME.opts; return { m: o.netMode, lim: o.netLim, t: o.netTime, hp: 150, map: o.netMap, cap: o.netCap }; };
 // rules from the network: old builds sent 'duel' (= every man for himself, two players)
 function netCfgClean(c) {
-  return { m: c.m === 'tdm' ? 'tdm' : 'ffa', lim: clamp(c.lim | 0, 1, 100), t: clamp(c.t | 0, 60, 3600), hp: clamp(c.hp | 0, 100, 300), map: netMapKey(c.map), cap: c.m === 'duel' ? 2 : clamp((c.cap | 0) || 8, 2, 8) };
+  return { m: c.m === 'tdm' ? 'tdm' : 'ffa', lim: clamp(c.lim | 0, 1, 100), t: clamp(c.t | 0, 60, 3600), hp: clamp(c.hp | 0, 100, 300), map: netMapKey(c.map), cap: c.m === 'duel' ? 2 : clamp((c.cap | 0) || 8, 2, 8), ...(c.pub ? { pub: 1, t: clamp(c.t | 0, 60, NETPUB.t) } : {}) };
 }
 // the owner who took over a room shows the room's rules on their chips
-function netOptsFromCfg(c) { const o = GAME.opts; o.netMode = c.m; o.netMap = c.map; o.netCap = c.cap; o.netTime = c.t; o.netLim = c.lim; netOptsFix(); }
+function netOptsFromCfg(c) { if (c.pub) return; const o = GAME.opts;      // (a random match leaves our own room's rules alone)
+  o.netMode = c.m; o.netMap = c.map; o.netCap = c.cap; o.netTime = c.t; o.netLim = c.lim; netOptsFix(); }
 const netTdm = () => GAME.mode === 'online' && NET.active && !!NET.cfg && NET.cfg.m === 'tdm';
 const netCap = () => (NET.cfg && NET.cfg.cap) || 8;
-const netCfgText = (c) => NET_MODE_AR[c.m] + ' · ' + MAPS.names[c.map] + ' · ' + c.cap + ' لاعبين · ' + Math.round(c.t / 60) + ' دقيقة · حتى ' + c.lim + ' قتل' + (c.m === 'tdm' ? ' للفريق' : '');
+const netCfgText = (c) => (c.pub ? 'مباراة عشوائية · ' : '') + NET_MODE_AR[c.m] + ' · ' + MAPS.names[c.map] + ' · ' + c.cap + ' لاعبين · ' + Math.round(c.t / 60) + (c.t > 600 ? ' دقيقة · حتى ' : ' دقائق · حتى ') + c.lim + ' قتل' + (c.m === 'tdm' ? ' للفريق' : '');
 // the rows of chips (online screen, and the owner's waiting room)
 function netCfgBuild(root, onChange) {
   netOptsFix(); root.textContent = '';
@@ -18660,6 +18850,7 @@ function netWaitRead(id, q) {
   m.g = +q.g || 0; m.rdy = +q.rdy || 0; m.go = +q.go || 0; m.tm = q.tm === 'A' || q.tm === 'B' ? q.tm : ''; m.seen = performance.now();
   NET.wmem.set(id, m);
   if (!m.h || NET.host) return;
+  { const e = +q.as > 0 ? performance.now() + clamp(+q.as, 0, 60) * 1000 : 0; if (!e || !NET.autoEnd || Math.abs(e - NET.autoEnd) > 1500) NET.autoEnd = e; }      // a random match: when it starts
   // the room's owner: its rules while we wait, its start, its go
   if (NET.ph === 'wait' && q.cfg && typeof q.cfg === 'object') {
     NET.cfg = netCfgClean(q.cfg); NET.mode = NET.cfg.m; NET.map = NET.cfg.map;
@@ -18691,16 +18882,17 @@ function openWait() {
 }
 // the owner changed a rule while waiting: it goes to everyone in the room at once
 function wroomCfgChange() {
-  if (!NET.host || NET.ph !== 'wait') return;
+  if (!NET.host || NET.ph !== 'wait' || (NET.cfg && NET.cfg.pub)) return;
   NET.cfg = netCfgMine(); NET.mode = NET.cfg.m; NET.map = NET.cfg.map; if (NET.room) NET.room.cap = NET.cfg.cap;
   NET.wsent = ''; NET.sendT = 0; NET.wkey = ''; netAdvertise(); wroomUI();
 }
 function wroomUI() {
   if (!$('wroom').classList.contains('on')) return;
-  if (NET.wcfgHost !== NET.host) {   // the owner gets the rule chips, everyone else a line saying what the rules are
-    NET.wcfgHost = NET.host; const box = $('wrCfg');
-    if (NET.host) { if (NET.cfg) netOptsFromCfg(NET.cfg); netCfgBuild(box, wroomCfgChange); } else box.textContent = '';
-    box.style.display = NET.host ? '' : 'none';
+  const pub = !!(NET.cfg && NET.cfg.pub), own = NET.host && !pub;
+  if (NET.wcfgHost !== own) {   // the owner gets the rule chips, everyone else a line saying what the rules are
+    NET.wcfgHost = own; const box = $('wrCfg');
+    if (own) { if (NET.cfg) netOptsFromCfg(NET.cfg); netCfgBuild(box, wroomCfgChange); } else box.textContent = '';
+    box.style.display = own ? '' : 'none';
   }
   const mem = [...NET.wmem.values()].filter(m => m.ph === 'wait' || m.g === NET.gid);
   const me = { peer: NET.me || 'me', n: netClean(GAME.opts.netName) || 'جندي', u: GAME.opts.netUni === 'de' ? 'de' : 'us', av: avMine(), h: NET.host, j: NET.joinT, me: true };
@@ -18709,11 +18901,13 @@ function wroomUI() {
   me.tm = NET.team || ''; if (tdm && NET.team) me.u = NET.team === 'B' ? 'de' : 'us';
   const c = NET.cfg || {}, host = all.find(m => m.h);
   const st = lost ? 'انقطع الاتصال… نعيد الاتصال تلقائياً، ابقَ هنا'
+    : pub ? (here < 2 ? 'نبحث عن لاعبين… تبدأ المباراة تلقائياً بعد دخول لاعب آخر.' : 'وجدنا لاعبين! تبدأ المباراة تلقائياً بعد قليل، وقد ينضم آخرون.')
     : here < 2 ? 'بانتظار انضمام لاعب آخر… أرسل رمز الغرفة لصديقك.'
     : NET.host ? 'الكل هنا؟ اضغط «ابدأ المباراة» ليدخل الجميع معاً.'
     : 'بانتظار ' + (host ? host.n : 'صاحب الغرفة') + ' ليبدأ المباراة…';
   const key = [st, NET.host, c.map, c.m, c.lim, c.t, cap, ...all.map(m => m.peer + m.n + m.u + m.tm + (m.av || '').length + (m.av || '').slice(-12) + m.h + (m.away ? 'z' : ''))].join('|');
-  if (key === NET.wkey) return; NET.wkey = key;
+  if (pub && NET.autoEnd && !lost) { const n = Math.max(0, Math.ceil((NET.autoEnd - performance.now()) / 1000)), w = $('wrSt'); if (key === NET.wkey && w._n !== n) { w._n = n; w.textContent = 'وجدنا لاعبين! تبدأ المباراة خلال ' + n + ' ث'; } }
+  if (key === NET.wkey) return; NET.wkey = key; $('wrSt')._n = -1;
   $('wrInfo').textContent = NET.cfg ? netCfgText(NET.cfg) : '';
   $('wrCount').textContent = all.length + ' / ' + cap;
   const root = $('wrList'); root.textContent = '';
@@ -18727,12 +18921,12 @@ function wroomUI() {
     if (tdm) { const h = document.createElement('h4'); h.textContent = tk ? TEAM_AR[tk] + ' (' + list.length + ')' : 'يختار فريقاً…'; g.appendChild(h); }
     box = document.createElement('div'); box.className = 'wlist'; g.appendChild(box); root.appendChild(g);
   for (const m of list) {
-    const el = document.createElement('div'); el.className = 'wp' + (m.h ? ' host' : '') + (m.me ? ' me' : '') + (m.away ? ' away' : '');
+    const el = document.createElement('div'); el.className = 'wp' + (m.h && !pub ? ' host' : '') + (m.me ? ' me' : '') + (m.away ? ' away' : '');
     const im = document.createElement('img'); im.alt = ''; im.src = avOf(m);
     if (m.me) { im.title = 'اضغط لتغيير صورتك'; im.onclick = avPick; im.classList.add('mine'); }
     const tx = document.createElement('div'); tx.className = 'tx';
     const nm = document.createElement('b'); nm.className = 'nm'; nm.textContent = m.n;
-    const sm = document.createElement('small'); sm.textContent = [m.away ? 'انقطع اتصاله…' : '', m.h ? '★ صاحب الغرفة' : '', m.me ? 'أنت' : '', tdm ? '' : m.u === 'de' ? 'المحور' : 'الحلفاء'].filter(Boolean).join(' · ');
+    const sm = document.createElement('small'); sm.textContent = [m.away ? 'انقطع اتصاله…' : '', m.h && !pub ? '★ صاحب الغرفة' : '', m.me ? 'أنت' : '', tdm ? '' : m.u === 'de' ? 'المحور' : 'الحلفاء'].filter(Boolean).join(' · ');
     tx.append(nm, sm); el.append(im, tx);
     if (m.me) { const e2 = document.createElement('button'); e2.className = 'avc'; e2.textContent = m.av ? 'تغيير الصورة' : 'أضف صورتك'; e2.onclick = avPick; tx.appendChild(e2); }
     box.appendChild(el);
@@ -18742,7 +18936,7 @@ function wroomUI() {
     const el = document.createElement('div'); el.className = 'wp empty'; el.innerHTML = '<i class="ph"></i><div class="tx"><b class="nm">بانتظار لاعب…</b><small>مكان فارغ</small></div>'; box.appendChild(el);
   }
   const s = $('wrSt'); s.textContent = st; s.classList.toggle('bad', lost);
-  const sb = $('wrStart'); sb.style.display = NET.host && here >= 2 && !lost ? '' : 'none';
+  const sb = $('wrStart'); sb.style.display = own && here >= 2 && !lost ? '' : 'none';
   sb.textContent = 'ابدأ المباراة (' + here + ' لاعبين)';
 }
 async function netShareCode() {
@@ -18794,7 +18988,7 @@ function netBeep(f, d, v) {
 // what we tell the room while not yet in the match (sent on change, and every 2.5 s)
 function netWaitPub() {
   const R = NET.room; if (!R) return;
-  const pres = { v: 1, n: netClean(GAME.opts.netName) || 'جندي', u: netTdm() && NET.team ? (NET.team === 'B' ? 'de' : 'us') : GAME.opts.netUni === 'de' ? 'de' : 'us', av: avMine(), tm: NET.team || '', j: NET.joinT, h: NET.host ? NET.hep : 0, ph: NET.ph, g: NET.gid, rdy: NET.rdy, go: NET.go, rd: NET.rd, pid: NET.pid, ss: NET.ss, cfg: NET.host || NET.adopted ? NET.cfg : null };
+  const pres = { v: 1, n: netClean(GAME.opts.netName) || 'جندي', u: netTdm() && NET.team ? (NET.team === 'B' ? 'de' : 'us') : GAME.opts.netUni === 'de' ? 'de' : 'us', av: avMine(), tm: NET.team || '', j: NET.joinT, h: NET.host ? NET.hep : 0, ph: NET.ph, g: NET.gid, rdy: NET.rdy, go: NET.go, rd: NET.rd, pid: NET.pid, ss: NET.ss, cfg: NET.host || NET.adopted ? NET.cfg : null, as: NET.host && NET.autoEnd ? Math.max(1, Math.ceil((NET.autoEnd - performance.now()) / 1000)) : 0 };
   const s = JSON.stringify(pres), now = performance.now();
   if (s === NET.wsent && now - NET.wsentT < 2500) return;
   NET.wsent = s; NET.wsentT = now; R.presence(pres).catch(() => { });
@@ -18811,6 +19005,11 @@ function netWaitTick() {
         netRole(true);
       }
     }
+  }
+  // a random match starts by itself: a little after the second player came in, at once when it is full
+  if (NET.ph === 'wait' && NET.host && NET.cfg && NET.cfg.pub) {
+    const n = 1 + mem.filter(m => m.ph === 'wait' && !m.away).length;
+    if (n < 2 || !NET.conn) NET.autoEnd = 0; else { NET.autoEnd = Math.min(NET.autoEnd || Infinity, now + (n >= netCap() ? NETPUB.autoFull : NETPUB.auto) * 1000); if (now >= NET.autoEnd) { NET.autoEnd = 0; netHostStart(); } }
   }
   if (NET.ph === 'wait' && netTdm() && !NET.team && (NET.host || now - NET.joinPerf > WAITK.teamPick)) netTeamSet(netTeamAuto());
   if (NET.ph === 'load' && NET.rdy !== NET.gid && GAME.state !== 'menu' && !MAPS.busy && MAPS.cur === wantMap()) { NET.rdy = NET.gid; NET.inGame = true; NET.sendT = 0; }
@@ -20039,7 +20238,7 @@ function simulate(sec, renderEvery = 0) {
   return (performance.now() - t0) / frames;
 }
 boot().catch((e) => { if (!gpuWatch.gone) SSL.fail(e); });
-window.__AU = AU; window.__AUX = { mkBuf, mkLoop, gunSynth, GUNSND, hitSynth }; window.__G = { GX, GXV, gxMarkCanvas, gxTexData, gxBoom, gxBlast, updateFX, HITVOL, BLSND, bulletPass, bulletRic, botShoot, fireBullet, netRemoteShot, FG, fgState, m4trs, FPT, FPG, FPH, FPW, fpElbow, fpArm, fpInit, SLIDEMOVE, SLSND, slideSndTick, slideSndStop, FCAP, FPSM, DYNR, dynResTick, MCALL, matchCall, REVG, PUM, PUC, PUK, puFov, MUS, MUSMIX, musTick, SWSND, switchSnd, FIRESYNC, GUNREC, gunshotRec, netTick, lobbyRoom, NET, openNet, netRooms, rayCharacters, PLY_: () => PLY, netHostStart, netWaitTick, netFrozen, avDefault, avMake, mktTick, MKDRY, gunshot, TAILV: () => TAILV, REFL, mktReflPass, moveChar, GLIDE, mktGeometry, mktRng, ML, L, MK, MKGD, ROOMAC, MKAU, mktDoorSnd, mktHumTick, mkgCatalog, mktDrawGoods, mktLightAt, glc: () => gl, AMB: () => AMB, walkable, floorAt, aabbHit, buildNav, MKT, MKTL, DOORK, mktDoorToggle, mktReset, mktNetOut, mktNetIn, mktBreak, mktGlassRay, buildMarket, wantMap, hitMarker, AMBMIX, ambLevel, ambApply, killStreak, killSound, killOnce, KILLSND, surfaceAt, footstep, STEP_CREDITS, VOICES, BWS, audioInit, gunshot, updateAmbience, AMBf: () => AMB, AMBPK, AMB_EV, ambWar, ambShot, ambSfx, ECHO, GUNMIX, HX, HXP, HXW, HXE, HGRIP: () => HGRIP, hgSave, hxInspect, hxeOpen, hxeClose, hxTick, hxDyn, hxContacts, HELM, helmKnock, helmPrep,  gunIcon, hudUpdate, dynResTick, R, DYNR, raycast, LIGHTS, spawnBolt, QB, handPenDetail, handSelfPen, hcDist, hcSDF, handUpdate, m4unit, KPOSE, HANDS, handsInit, handFK, handSolve, handSolve1, handPenetration, karHandCols, renderScene, stepRender: (dt) => { simulate(dt); DYN.length = 0; renderScene(true, 0); }, renderAt: (p, yaw, pitch) => { DYN.length = 0; CAM.p = p; CAM.yaw = yaw; CAM.pitch = pitch; CAM.roll = 0; renderScene(false, 0, true); }, ANIM, VMS, CHR, KARM, KAR, THM, MP4G, UGS, ugsVMState, ugsReloadPlan, ugsKnobHand, karQ, kFrameAt, karDraw, karBoltM, karReloadPlan, karReloadEvents, karVMState, startReload, chNew, chPose, chJoints, chClipAt, chFingers, chArmTo, chPalette, clipAt, animJoints, hitMarker, playerShoot, VMR, handMesh, HAND_POSES, HANDMESH, m4trs, m4mul, m4xf, VM_SKIN, HITSEQ, LAY, throwGrenade, NET, netJoin, netConnect, netLeave, openNet, buildSoldierMeshes, vmProject, camProject, MODELS, FX_FLASH, addWorldFlash, curAds, equipLoadout, openArmory, OPTICS, PLY_OPT: () => PLY.optics, gripHand, GRIP_THUMB, buildHandMesh, UNIF, botGrenade, endMatch, showEnd, simulate, updateBot, botSpawn, makeBot, fireBullet, die, GAME, ENTS, PLY, CAM, W, NAV, RANGE, rangeHud, chTexLoad, useMap, MAPS, FOR, FL, TERR, groundH, moveChar, IN, FX, VM, startMatch, pickSpawn, ffaSpots, FFASP, beginPlay, damageEntity, poseSoldier, R, WEAPONS, CORPSES, GRENS, explode, ARROWS, LB_BODY, LBM, LBC, LBS, LBVM, LBH, LBT, lbK, lbTipAt, lbDZ, TK, tkLine, tkLen, tkLeave, lbLHand, lbRHook, handFrame, HAND_POSES, lbSlowmo, lbPop, lbWarp, IN, VM };
+window.__AU = AU; window.__AUX = { mkBuf, mkLoop, gunSynth, GUNSND, hitSynth }; window.__G = { srvAsk, NETPUB, GX, GXV, gxMarkCanvas, gxTexData, gxBoom, gxBlast, updateFX, HITVOL, BLSND, bulletPass, bulletRic, botShoot, fireBullet, netRemoteShot, FG, fgState, m4trs, FPT, FPG, FPH, FPW, fpElbow, fpArm, fpInit, SLIDEMOVE, SLSND, slideSndTick, slideSndStop, FCAP, FPSM, DYNR, dynResTick, MCALL, matchCall, REVG, PUM, PUC, PUK, puFov, MUS, MUSMIX, musTick, SWSND, switchSnd, FIRESYNC, GUNREC, gunshotRec, netTick, lobbyRoom, NET, openNet, netRooms, rayCharacters, PLY_: () => PLY, netHostStart, netWaitTick, netFrozen, avDefault, avMake, mktTick, MKDRY, gunshot, TAILV: () => TAILV, REFL, mktReflPass, moveChar, GLIDE, mktGeometry, mktRng, ML, L, MK, MKGD, ROOMAC, MKAU, mktDoorSnd, mktHumTick, mkgCatalog, mktDrawGoods, mktLightAt, glc: () => gl, AMB: () => AMB, walkable, floorAt, aabbHit, buildNav, MKT, MKTL, DOORK, mktDoorToggle, mktReset, mktNetOut, mktNetIn, mktBreak, mktGlassRay, buildMarket, wantMap, hitMarker, AMBMIX, ambLevel, ambApply, killStreak, killSound, killOnce, KILLSND, surfaceAt, footstep, STEP_CREDITS, VOICES, BWS, audioInit, gunshot, updateAmbience, AMBf: () => AMB, AMBPK, AMB_EV, ambWar, ambShot, ambSfx, ECHO, GUNMIX, HX, HXP, HXW, HXE, HGRIP: () => HGRIP, hgSave, hxInspect, hxeOpen, hxeClose, hxTick, hxDyn, hxContacts, HELM, helmKnock, helmPrep,  gunIcon, hudUpdate, dynResTick, R, DYNR, raycast, LIGHTS, spawnBolt, QB, handPenDetail, handSelfPen, hcDist, hcSDF, handUpdate, m4unit, KPOSE, HANDS, handsInit, handFK, handSolve, handSolve1, handPenetration, karHandCols, renderScene, stepRender: (dt) => { simulate(dt); DYN.length = 0; renderScene(true, 0); }, renderAt: (p, yaw, pitch) => { DYN.length = 0; CAM.p = p; CAM.yaw = yaw; CAM.pitch = pitch; CAM.roll = 0; renderScene(false, 0, true); }, ANIM, VMS, CHR, KARM, KAR, THM, MP4G, UGS, ugsVMState, ugsReloadPlan, ugsKnobHand, karQ, kFrameAt, karDraw, karBoltM, karReloadPlan, karReloadEvents, karVMState, startReload, chNew, chPose, chJoints, chClipAt, chFingers, chArmTo, chPalette, clipAt, animJoints, hitMarker, playerShoot, VMR, handMesh, HAND_POSES, HANDMESH, m4trs, m4mul, m4xf, VM_SKIN, HITSEQ, LAY, throwGrenade, NET, netJoin, netConnect, netLeave, openNet, buildSoldierMeshes, vmProject, camProject, MODELS, FX_FLASH, addWorldFlash, curAds, equipLoadout, openArmory, OPTICS, PLY_OPT: () => PLY.optics, gripHand, GRIP_THUMB, buildHandMesh, UNIF, botGrenade, endMatch, showEnd, simulate, updateBot, botSpawn, makeBot, fireBullet, die, GAME, ENTS, PLY, CAM, W, NAV, RANGE, rangeHud, chTexLoad, useMap, MAPS, FOR, FL, TERR, groundH, moveChar, IN, FX, VM, startMatch, pickSpawn, ffaSpots, FFASP, beginPlay, damageEntity, poseSoldier, R, WEAPONS, CORPSES, GRENS, explode, ARROWS, LB_BODY, LBM, LBC, LBS, LBVM, LBH, LBT, lbK, lbTipAt, lbDZ, TK, tkLine, tkLen, tkLeave, lbLHand, lbRHook, handFrame, HAND_POSES, lbSlowmo, lbPop, lbWarp, IN, VM };
 
 };</script>
 <script>SSL.start();</script>
