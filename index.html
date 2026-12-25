@@ -18053,7 +18053,7 @@ function openNet() {
   netOptsFix(); NET.mode = GAME.opts.netMode; NET.map = GAME.opts.netMap;
   netCfgBuild($('netCfg'), () => { NET.mode = GAME.opts.netMode; NET.map = GAME.opts.netMap; });
   const need = () => { if (!netClean(GAME.opts.netName)) { GAME.opts.netName = 'جندي ' + Math.floor(Math.random() * 90 + 10); nm.value = GAME.opts.netName; saveSettings(); } };
-  $('netNew').onclick = () => { need(); NET.mode = GAME.opts.netMode; NET.map = GAME.opts.netMap; netJoin(netCode(), true); };
+  $('netNew').onclick = () => { need(); NET.mode = GAME.opts.netMode; NET.map = GAME.opts.netMap; netNewRoom(); };
   if (!GAME.opts.qMode) GAME.opts.qMode = 'any'; if (!GAME.opts.qMap) GAME.opts.qMap = 'any';
   chips($('qMode'), [['any', 'أي طور'], ...NETCFG.modes], 'qMode'); chips($('qMap'), [['any', 'أي خريطة'], ...NETCFG.maps], 'qMap');
   $('netQuick').onclick = async () => { if (netQuick.on) return; netQuick.on = true; need(); try { await netQuick(); } finally { netQuick.on = false; } };
@@ -18071,6 +18071,15 @@ function openNet() {
   netConnect().then(async () => { netRoomsUI(); if (NET.kind !== 'peer' || !srvBase()) return; const r = await srvAsk('/info'); NET.srvN = r ? r.n | 0 : -1; netRoomsUI(); });
 }
 
+// a friends' room: the server gives the code, because it knows which room object runs in the city nearest to the players
+async function netNewRoom() {
+  if (netNewRoom.on) return; netNewRoom.on = true;
+  try {
+    if (!(await netConnect())) { netRoomsUI(); return; }
+    let r = null; if (NET.kind === 'peer' && srvBase()) { NET.status = 'جارٍ إنشاء الغرفة…'; netRoomsUI(); r = await srvAsk('/new', {}, 5000); }
+    await netJoin(r && /^[a-z0-9]{4}$/.test(r.code) ? r.code : netCode(), true);
+  } finally { netNewRoom.on = false; }
+}
 // ---- random online: a match with whoever is looking for one. Its rules are fixed: 10 minutes at most, it starts by itself ----
 const NETPUB = { t: 600, cap: 8, lim: { ffa: 30, tdm: 50 }, auto: 15, autoFull: 3 };     // auto: seconds from the second player to the start (autoFull once the room is full)
 const netPubCfg = (m, map) => ({ m, lim: NETPUB.lim[m], t: NETPUB.t, hp: 150, map, cap: NETPUB.cap, pub: 1 });
