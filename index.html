@@ -13328,7 +13328,7 @@ window.addEventListener('touchstart', (e) => {
 
 // ---- 11j_fphands.js ----
 // ===== First-person arms, modelled in Blender =====
-// One arm (hands3/arm.json, base64: 28-byte vertices as the soldier's, 40 bones) serves both sides, mirrored for the left. Its
+// One arm (hands4/arm.json, base64: 28-byte vertices as the soldier's, 40 bones) serves both sides, mirrored for the left. Its
 // skeleton: upper arm, three forearm bones (so the forearm twists along its length like radius and ulna), the carpus, four
 // moving metacarpals (the palm folds round what it holds), fifteen finger bones, and a half-way bone in every joint that
 // turns half the angle (knuckles keep their volume when bent, the wrist does not wring). Everything is measured from this mesh: the contact solver (11g) gets this hand's
@@ -13336,7 +13336,7 @@ window.addEventListener('touchstart', (e) => {
 // Files missing: the soldier's own arms are used, as before.
 const FPH = { tint: [0.76, 0.70, 0.66], ready: false, off: false, B: 40, tex: 2048, st: { R: {}, L: {} } };
 const fpOn = () => FPH.ready && !FPH.off;
-async function fpInit(dir = 'hands3/') {
+async function fpInit(dir = 'hands4/') {
   if (FPH.ready || !CHR.ready) return;
   try {
     const get = async (f) => { const r = await fetch(dir + f); if (!r.ok) throw new Error(f + ' HTTP ' + r.status); return r; };
