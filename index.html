@@ -7904,7 +7904,6 @@ function gunshotRec(snd, R, o, dry, ind, key) {
 }
 function gunshot(snd, o = {}) {
   if (!AU.ok) return;
-  ambShot(o.pos);
   const dry = !!(MKT.on && AMB && AMB.indoor), ind = dry ? 0 : AMB ? AMB.indoor : 0, key = o.key || 'player', ctx = AU.ctx;
   if (GUNREC[snd] && AU.buf[snd] && AU.lib) return gunshotRec(snd, GUNREC[snd], o, dry, ind, key);
   const bus = AU.gun, rec = snd === 'kar98' || snd === 'luger' || snd === 'webley', pri = o.pos ? 2 : 3;   // these recordings carry some echo of their own
@@ -7995,20 +7994,13 @@ function ambApply() {
 // Every sound is a single take whose background was taken out. Under them lies only a barely audible open air (am_air: a
 // real outdoor recording without rumble or hiss, see ambAir), so that the silence between them does not feel shut in. war.json (shells landing far off, aircraft engines) is shared; a map's own file is fetched when the map
 // is first shown and let go when another one takes its place.
-//   village: a June morning in Normandy: birds in the hedgerows, the farms' cows, sheep, hens and a dog, the church bell,
-//            loose shutters and settling rubble, the front rolling beyond the fields
-//   hurtgen: November in the Hürtgen: crows and rooks, a lone tit, trunks creaking, wood cracking, a shelled tree coming
-//            down, the mill wheel's axle; shelling is closer and more frequent
+//   village: the church bell, settling rubble, the front rolling beyond the fields
+//   hurtgen: trunks creaking, wood cracking, a shelled tree coming down; shelling is closer and more frequent
 //   market:  the store: the desk radio's dance band, the wall clock, a dripping tap in the washrooms, bottles ringing on the
-//            shelves after a far explosion; birds of the yard outside
-// Birds fall silent when a shot goes off near them and take up their song again a little later.
-const AMBPK = { map: { village: 'village', hurtgen: 'forest', market: 'market' }, got: {}, want: [] };
+//            shelves after a far explosion
+// No animals anywhere (birds, farm animals, dogs), and no hinge creaks, which pass for one: the player does not want them.
+const AMBPK = { map: { village: 'village_2', hurtgen: 'forest_2', market: 'market_2' }, got: {}, want: [] };
 const AMB_FAR = { ref: 60, roll: 0.5, occl: false, norand: true };
-const AMB_BIRDS = {   // set, level, the pause between two phrases [s], phrases per perch, height [m]
-  village: { n: 1, rest: [22, 50], r: [20, 36], sets: [['am_song', 0.5, [3.5, 8], [2, 3], 7], ['am_finch', 0.32, [4, 8], [1, 2], 5], ['am_warb', 0.34, [4, 8], [1, 3], 5], ['am_dove', 0.4, [3, 6], [1, 2], 8]] },
-  hurtgen: { n: 1, rest: [60, 120], r: [18, 34], sets: [['am_tit', 0.25, [4, 9], [1, 2], 9]] },
-  market: { n: 1, rest: [30, 70], r: [16, 30], out: true, sets: [['am_yard', 0.28, [4, 8], [1, 2], 6]] }
-};
 // the war beyond the map: a = one shell, b = a barrage, m = a machine gun, r = rifles (shares of 1), gap in seconds
 const AMB_WAR = {
   village: { gap: [9, 21], a: 0.42, b: 0.2, m: 0.22, plane: [160, 300] },
@@ -8029,16 +8021,16 @@ async function ambPack(name) {
 }
 // the packs the shown map needs: load what is missing, let go of the rest
 function ambPacks() {
-  const map = ambMap(), want = ['war', AMBPK.map[map], map === 'hurtgen' ? 'air_forest' : 'air_open'];
+  const map = ambMap(), want = ['war', AMBPK.map[map], 'air_forest'];
   for (const n in AMBPK.got) if (!want.includes(n)) { const P = AMBPK.got[n]; P.off = true; for (const k of P.keys) delete AU.buf[k]; delete AMBPK.got[n]; }
   for (const n of want) ambPack(n);
 }
 function startAmbience() {
   const ctx = AU.ctx;
-  AMB = { map: '', envT: 0, indoor: 0, gust: 0.4, gustT: 0, gustTgt: 0.5, plane: null, planeNext: rand(30, 70), t: {}, birds: [], hush: 0, shotT: -99, clk: 0, tick: 0 };
+  AMB = { map: '', envT: 0, indoor: 0, gust: 0.4, gustT: 0, gustTgt: 0.5, plane: null, planeNext: rand(30, 70), t: {}, clk: 0, tick: 0 };
   AMB.lp = ctx.createBiquadFilter(); AMB.lp.type = 'lowpass'; AMB.lp.frequency.value = 18000; AMB.bus = ctx.createGain(); AMB.bus.gain.value = ambLevel(); AMB.bus.connect(AMB.lp); AMB.lp.connect(AU.master);
 }
-// the open air: one seamless stereo loop per map, about 52 dB under full scale, a little darker indoors
+// the open air: one seamless stereo loop, about 52 dB under full scale, a little darker indoors
 function ambAir(map) {
   const ctx = AU.ctx, now = ctx.currentTime, L = ambLevel() / AMBMIX.k * AMBMIX.air, buf = AU.buf.am_air && AU.buf.am_air[0]; let A = AMB.air;
   if (A && (A.buf !== buf || L <= 0)) { A.g.gain.setTargetAtTime(0, now, 0.25); A.src.stop(now + 1.6); A = AMB.air = null; }
@@ -8055,27 +8047,11 @@ function ambSfx(name, o) {
   o.pri = 0; if (o.inside) o.vol = (o.vol ?? 1) * L; else { o.bus = AMB.bus; if (o.rev) o.rev *= L; }   // the bus holds the level itself
   return sfx(name, o);
 }
-// a shot or a blast: birds within earshot stop singing for a while; now and then the crows of the forest go up
-function ambShot(p, big) {
-  if (!AMB) return; const d = p ? vdist(p, CAM.p) : 0; if (d > (big ? 60 : 14)) return;   // only what is close: a fight across the map does not empty the hedgerows
-  AMB.hush = Math.max(AMB.hush, big ? rand(6, 10) : rand(2.5, 5)); const quiet = AMB.clk - AMB.shotT; AMB.shotT = AMB.clk;
-  if (FOR.on && (big ? Math.random() < 0.25 : quiet > 25 && Math.random() < 0.3)) { const a = rand(0, TAU); ambSfx('am_flock', { pos: [CAM.p[0] + Math.cos(a) * 34, CAM.p[1] + 16, CAM.p[2] + Math.sin(a) * 34], vol: 0.5, ref: 16, rev: 0.4, occl: false, delay: rand(0.5, 0.9) }); }
-}
-// where a bird sits: a tree of the forest, the hedgerows round the village, the yard round the store
+// a spot in the surroundings: a tree of the forest, otherwise anywhere round the listener
 function ambPerch(r0, r1, h) {
   const c = CAM.p;
   if (FOR.on) { const near = (FOR.trees || []).filter(t => { const d = Math.hypot(t.x - c[0], t.z - c[2]); return d > r0 && d < r1; }); if (near.length) { const t = pick(near); return [t.x, groundH(t.x, t.z) + h, t.z]; } }
   const a = rand(0, TAU), r = rand(r0, r1); return [c[0] + Math.cos(a) * r, c[1] + h, c[2] + Math.sin(a) * r];
-}
-function ambBirds(map, dt) {
-  const B = AMB_BIRDS[map]; if (AMB.hush > 0) { AMB.hush -= dt; return; } if (AMB.indoor && B.out) return;
-  while (AMB.birds.length < B.n) AMB.birds.push({ t: rand(0.5, 5), left: 0 });
-  for (const b of AMB.birds) {
-    b.t -= dt; if (b.t > 0) continue;
-    if (b.left <= 0) { const free = B.sets.filter(s => !AMB.birds.some(o => o !== b && o.left > 0 && o.s === s)); b.s = pick(free.length ? free : B.sets); b.left = randi(b.s[3][0], b.s[3][1]); b.p = ambPerch(B.r[0], B.r[1], b.s[4]); b.rate = rand(0.96, 1.04); }
-    const v = ambSfx(b.s[0], { pos: b.p, vol: b.s[1] * rand(0.8, 1), ref: 11, rev: 0.18, occl: false, rate: b.rate, norand: true });
-    b.left--; b.t = (v ? v.buffer.duration : 1) + (b.left > 0 ? rand(b.s[2][0], b.s[2][1]) : rand(B.rest[0], B.rest[1]));
-  }
 }
 // the front, somewhere over the horizon
 function ambWar(map) {
@@ -8090,29 +8066,21 @@ function ambWar(map) {
     for (let j = 0; j < m; j++) { const n = randi(3, 6); for (let i = 0; i < n; i++) { ambSfx(gun + '_far', far({ vol: 0.24, delay: t + rand(0, 0.008) })); t += 60 / rpm; } t += rand(0.5, 1.4); }
   } else { const n = randi(1, 4), g = pick(['kar98_far', 'garand_far']); let t = 0; for (let i = 0; i < n; i++) { ambSfx(g, far({ vol: rand(0.26, 0.4), delay: t })); t += rand(0.5, 1.6); } }
 }
-// what a far explosion stirs up close by: bottles on the store's shelves, a splintered tree giving way, the farm's dog
+// what a far explosion stirs up close by: bottles on the store's shelves, a splintered tree giving way
 function ambAfter(map, k) {
   if (map === 'market' && AMB.indoor) { const n = randi(1, 3); for (let i = 0; i < n; i++) { const a = rand(0, TAU), r = rand(4, 11); ambSfx('am_rattle', { inside: true, pos: [CAM.p[0] + Math.cos(a) * r, CAM.p[1], CAM.p[2] + Math.sin(a) * r], vol: 0.2 * k, ref: 3, rev: 0.2, delay: 0.35 + i * rand(0.15, 0.5) }); } }
   else if (map === 'hurtgen' && Math.random() < 0.22 * k) { const p = ambPerch(30, 60, 4); ambSfx('am_snap', { pos: p, vol: 0.8, ref: 14, rev: 0.6, occl: false, delay: 1.6 }); ambSfx('am_fall', { pos: p, vol: 0.9, ref: 14, rev: 0.6, occl: false, delay: 2.0 }); }
-  else if (map === 'village' && Math.random() < 0.3 * k) AMB.t.dog = Math.min(AMB.t.dog ?? 9, rand(1.5, 3));
 }
 const ambRing = (r0, r1, y) => { const a = rand(0, TAU), r = rand(r0, r1); return [CAM.p[0] + Math.cos(a) * r, CAM.p[1] + y, CAM.p[2] + Math.sin(a) * r]; };
 // the map's single sounds: name: [the wait before the next one [s], what is heard]
 const AMB_EV = {
   village: {
-    cow: [[32, 75], () => { const p = ambRing(45, 80, 0), n = Math.random() < 0.35 ? 2 : 1; for (let i = 0; i < n; i++) ambSfx('am_cow', { pos: i ? ambRing(45, 80, 0) : p, vol: 0.75, ref: 16, rev: 0.4, occl: false, delay: i * rand(2.5, 4) }); }],
-    sheep: [[45, 100], () => { const p = ambRing(40, 65, 0), n = randi(1, 2); for (let i = 0; i < n; i++) ambSfx('am_sheep', { pos: p, vol: 0.5, ref: 14, rev: 0.35, occl: false, rate: rand(0.92, 1.08), delay: i * rand(1.6, 2.6) }); }],
-    hen: [[90, 180], () => ambSfx('am_hen', { pos: ambRing(26, 42, 0), vol: 0.4, ref: 10, rev: 0.25, occl: false })],
-    dog: [[50, 110], () => { const p = ambRing(50, 80, 1), n = randi(2, 5), q = rand(0.9, 1.05); let t = 0; for (let i = 0; i < n; i++) { ambSfx('am_dog', { pos: p, vol: 0.6, ref: 16, rev: 0.45, occl: false, rate: q * rand(0.98, 1.02), norand: true, delay: t }); t += rand(0.55, 1.2); } }],
     bell: [[150, 260], () => { const n = randi(3, 6); for (let i = 0; i < n; i++) ambSfx('am_bell', { pos: [38, 25, -62], vol: 0.9, ref: 26, roll: 0.7, rev: 0.5, occl: false, delay: i * 2.6, norand: true }); }],
-    shut: [[14, 34], () => ambSfx('am_shut', { pos: pick([[-10.9, 4.5, -9.9], [10.9, 4.5, 9.9], [11, 2, -11], [-11, 2, 11]]), vol: 0.4, ref: 3, rev: 0.15, rate: rand(0.8, 1) })],
     rub: [[20, 45], () => ambSfx('am_rub', { pos: pick([[-7.6, 1, -8.6], [7.6, 1, 8.6], [29.5, 0.5, -12.5], [-29.5, 0.5, 12.5], [-23, 0.5, -18.6], [23, 0.5, 18.6]]), vol: 0.5, ref: 3, rev: 0.12 })]
   },
   hurtgen: {
-    crow: [[35, 80], () => { const p = ambPerch(24, 48, 13), own = Math.random() < 0.5, n = own ? randi(2, 4) : randi(1, 3), q = rand(0.88, 1.04); let t = 0; for (let i = 0; i < n; i++) { ambSfx(own ? 'am_crow' : 'am_rook', { pos: p, vol: 0.5 * rand(0.8, 1), ref: 15, rev: 0.5, occl: false, rate: q * rand(0.98, 1.02), norand: true, delay: t }); t += own ? rand(0.62, 0.95) : rand(1.3, 2.4); } }],
     tree: [[12, 30], () => ambSfx('am_tree', { pos: ambPerch(5, 20, 5), vol: 0.45, ref: 5, rev: 0.4, occl: false, rate: rand(0.8, 1) })],
-    snap: [[28, 70], () => { const p = ambPerch(16, 36, 1), n = randi(1, 2); for (let i = 0; i < n; i++) ambSfx('am_snap', { pos: p, vol: 0.45, ref: 8, rev: 0.45, occl: false, delay: i * rand(0.3, 0.9) }); }],
-    wheel: [[2.6, 5.2], () => { if (FOR.wheelP && vdist(CAM.p, FOR.wheelP) < 30) ambSfx('am_wheel', { pos: FOR.wheelP, vol: 0.32, ref: 3, rev: 0.12, occl: false, rate: rand(0.8, 0.95), norand: true }); }]
+    snap: [[28, 70], () => { const p = ambPerch(16, 36, 1), n = randi(1, 2); for (let i = 0; i < n; i++) ambSfx('am_snap', { pos: p, vol: 0.45, ref: 8, rev: 0.45, occl: false, delay: i * rand(0.3, 0.9) }); }]
   },
   market: {
     drip: [[2.2, 6], () => { const p = [19.2, 1.0, -10.9]; if (vdist(CAM.p, p) < 11) ambSfx('am_drip', { inside: true, pos: p, vol: 0.3, ref: 1.6, rev: 0.5 }); }]
@@ -8123,7 +8091,7 @@ function updateAmbience(dt) {
   if (!AU.ok || !AMB) return;
   mktHumTick(dt);
   const ctx = AU.ctx, now = ctx.currentTime, map = ambMap(); AMB.clk += dt;
-  if (AMB.map !== map || (AMBPK.retry > 0 && (AMBPK.retry -= dt) <= 0)) { if (AMB.map !== map) { AMB.map = map; AMB.birds = []; AMB.t = {}; AMB.next = rand(4, 9); AMB.hush = 0; } ambPacks(); }
+  if (AMB.map !== map || (AMBPK.retry > 0 && (AMBPK.retry -= dt) <= 0)) { if (AMB.map !== map) { AMB.map = map; AMB.t = {}; AMB.next = rand(4, 9); } ambPacks(); }
   // --- environment probe: indoor/outdoor reverb and slap-back distances from nearby walls ---
   AMB.envT -= dt;
   if (AMB.envT <= 0) {
@@ -8143,7 +8111,6 @@ function updateAmbience(dt) {
   // --- the front ---
   AMB.next -= dt; if (AMB.next <= 0) { const g = AMB_WAR[map].gap; AMB.next = rand(g[0], g[1]); ambWar(map); }
   // --- the map's own voices ---
-  ambBirds(map, dt);
   for (const k in AMB_EV[map]) { const [g, f] = AMB_EV[map][k]; if (AMB.t[k] == null) AMB.t[k] = rand(g[0] * 0.3, g[1] * 0.6); AMB.t[k] -= dt; if (AMB.t[k] <= 0) { AMB.t[k] = rand(g[0], g[1]); f(); } }
   if (map === 'market' && AU.buf.am_tick) {   // the wall clock: a beat a second on the audio clock, tick and tock
     if (!(AMB.tick > now - 0.5 && AMB.tick < now + 2)) AMB.tick = now + 0.2;
@@ -17981,7 +17948,7 @@ function updateGrenades(dt) {
   }
 }
 function explode(p, owner) {
-  gxBlast(p); ambShot(p, true); gxBoom(p, surfaceAt([p[0], floorAt(p[0], p[2], p[1] + 0.3), p[2]]));
+  gxBlast(p); gxBoom(p, surfaceAt([p[0], floorAt(p[0], p[2], p[1] + 0.3), p[2]]));
   NOISES.push({ p: p.slice(), r: 60, t: 0, ent: owner, shot: true });
   const c = vadd(p, [0, 0.35, 0]);
   for (const e of ENTS) {
@@ -20954,7 +20921,7 @@ function simulate(sec, renderEvery = 0) {
   return (performance.now() - t0) / frames;
 }
 boot().catch((e) => { if (!gpuWatch.gone) SSL.fail(e); });
-window.__AU = AU; window.__AUX = { mkBuf, mkLoop, gunSynth, GUNSND, hitSynth }; window.__G = { GYRO, gyroApply, gyroTake, gyroLook, srvAsk, SRVF, cityAr, NETPUB, GX, GXV, gxMarkCanvas, gxTexData, gxBoom, gxBlast, updateFX, HITVOL, BLSND, bulletPass, bulletRic, botShoot, fireBullet, netRemoteShot, FG, fgState, m4trs, FPT, FPG, FPH, FPW, fpElbow, fpArm, fpInit, SLIDEMOVE, SLSND, slideSndTick, slideSndStop, FCAP, FPSM, DYNR, dynResTick, MCALL, matchCall, REVG, PUM, PUC, PUK, puFov, MUS, MUSMIX, musTick, SWSND, switchSnd, FIRESYNC, GUNREC, gunshotRec, netTick, lobbyRoom, NET, openNet, netRooms, rayCharacters, PLY_: () => PLY, netHostStart, netWaitTick, netFrozen, avDefault, avMake, mktTick, MKDRY, gunshot, TAILV: () => TAILV, REFL, mktReflPass, moveChar, GLIDE, mktGeometry, mktRng, ML, L, MK, MKGD, ROOMAC, MKAU, mktDoorSnd, mktHumTick, mkgCatalog, mktDrawGoods, mktLightAt, glc: () => gl, AMB: () => AMB, walkable, floorAt, aabbHit, buildNav, MKT, MKTL, DOORK, mktDoorToggle, mktReset, mktNetOut, mktNetIn, mktBreak, mktGlassRay, buildMarket, wantMap, hitMarker, AMBMIX, ambLevel, ambApply, killStreak, killSound, killOnce, KILLSND, surfaceAt, footstep, STEP_CREDITS, VOICES, BWS, audioInit, gunshot, updateAmbience, AMBf: () => AMB, AMBPK, AMB_EV, ambWar, ambShot, ambSfx, ECHO, GUNMIX, HX, HXP, HXW, HXE, HGRIP: () => HGRIP, hgSave, hxInspect, hxeOpen, hxeClose, hxTick, hxDyn, hxContacts, HELM, helmKnock, helmPrep,  gunIcon, hudUpdate, dynResTick, R, DYNR, raycast, LIGHTS, spawnBolt, QB, handPenDetail, handSelfPen, hcDist, hcSDF, handUpdate, m4unit, KPOSE, HANDS, handsInit, handFK, handSolve, handSolve1, handPenetration, karHandCols, renderScene, stepRender: (dt) => { simulate(dt); DYN.length = 0; renderScene(true, 0); }, renderAt: (p, yaw, pitch) => { DYN.length = 0; CAM.p = p; CAM.yaw = yaw; CAM.pitch = pitch; CAM.roll = 0; renderScene(false, 0, true); }, ANIM, VMS, CHR, KARM, KAR, THM, MP4G, UGS, ugsVMState, ugsReloadPlan, ugsKnobHand, karQ, kFrameAt, karDraw, karBoltM, karReloadPlan, karReloadEvents, karVMState, startReload, chNew, chPose, chJoints, chClipAt, chFingers, chArmTo, chPalette, clipAt, animJoints, hitMarker, playerShoot, VMR, handMesh, HAND_POSES, HANDMESH, m4trs, m4mul, m4xf, VM_SKIN, HITSEQ, LAY, throwGrenade, NET, netJoin, netConnect, netLeave, openNet, buildSoldierMeshes, vmProject, camProject, MODELS, FX_FLASH, addWorldFlash, curAds, equipLoadout, openArmory, OPTICS, PLY_OPT: () => PLY.optics, gripHand, GRIP_THUMB, buildHandMesh, UNIF, botGrenade, endMatch, showEnd, simulate, updateBot, botSpawn, makeBot, fireBullet, die, GAME, ENTS, PLY, CAM, W, NAV, RANGE, rangeHud, chTexLoad, useMap, MAPS, FOR, FL, TERR, groundH, moveChar, IN, FX, VM, startMatch, pickSpawn, ffaSpots, FFASP, beginPlay, damageEntity, poseSoldier, R, WEAPONS, CORPSES, GRENS, explode, ARROWS, LB_BODY, LBM, LBC, LBS, LBVM, LBH, LBT, lbK, lbTipAt, lbDZ, TK, tkLine, tkLen, tkLeave, lbLHand, lbRHook, handFrame, HAND_POSES, lbSlowmo, lbPop, lbWarp, IN, VM };
+window.__AU = AU; window.__AUX = { mkBuf, mkLoop, gunSynth, GUNSND, hitSynth }; window.__G = { GYRO, gyroApply, gyroTake, gyroLook, srvAsk, SRVF, cityAr, NETPUB, GX, GXV, gxMarkCanvas, gxTexData, gxBoom, gxBlast, updateFX, HITVOL, BLSND, bulletPass, bulletRic, botShoot, fireBullet, netRemoteShot, FG, fgState, m4trs, FPT, FPG, FPH, FPW, fpElbow, fpArm, fpInit, SLIDEMOVE, SLSND, slideSndTick, slideSndStop, FCAP, FPSM, DYNR, dynResTick, MCALL, matchCall, REVG, PUM, PUC, PUK, puFov, MUS, MUSMIX, musTick, SWSND, switchSnd, FIRESYNC, GUNREC, gunshotRec, netTick, lobbyRoom, NET, openNet, netRooms, rayCharacters, PLY_: () => PLY, netHostStart, netWaitTick, netFrozen, avDefault, avMake, mktTick, MKDRY, gunshot, TAILV: () => TAILV, REFL, mktReflPass, moveChar, GLIDE, mktGeometry, mktRng, ML, L, MK, MKGD, ROOMAC, MKAU, mktDoorSnd, mktHumTick, mkgCatalog, mktDrawGoods, mktLightAt, glc: () => gl, AMB: () => AMB, walkable, floorAt, aabbHit, buildNav, MKT, MKTL, DOORK, mktDoorToggle, mktReset, mktNetOut, mktNetIn, mktBreak, mktGlassRay, buildMarket, wantMap, hitMarker, AMBMIX, ambLevel, ambApply, killStreak, killSound, killOnce, KILLSND, surfaceAt, footstep, STEP_CREDITS, VOICES, BWS, audioInit, gunshot, updateAmbience, AMBf: () => AMB, AMBPK, AMB_EV, ambWar, ambSfx, ECHO, GUNMIX, HX, HXP, HXW, HXE, HGRIP: () => HGRIP, hgSave, hxInspect, hxeOpen, hxeClose, hxTick, hxDyn, hxContacts, HELM, helmKnock, helmPrep,  gunIcon, hudUpdate, dynResTick, R, DYNR, raycast, LIGHTS, spawnBolt, QB, handPenDetail, handSelfPen, hcDist, hcSDF, handUpdate, m4unit, KPOSE, HANDS, handsInit, handFK, handSolve, handSolve1, handPenetration, karHandCols, renderScene, stepRender: (dt) => { simulate(dt); DYN.length = 0; renderScene(true, 0); }, renderAt: (p, yaw, pitch) => { DYN.length = 0; CAM.p = p; CAM.yaw = yaw; CAM.pitch = pitch; CAM.roll = 0; renderScene(false, 0, true); }, ANIM, VMS, CHR, KARM, KAR, THM, MP4G, UGS, ugsVMState, ugsReloadPlan, ugsKnobHand, karQ, kFrameAt, karDraw, karBoltM, karReloadPlan, karReloadEvents, karVMState, startReload, chNew, chPose, chJoints, chClipAt, chFingers, chArmTo, chPalette, clipAt, animJoints, hitMarker, playerShoot, VMR, handMesh, HAND_POSES, HANDMESH, m4trs, m4mul, m4xf, VM_SKIN, HITSEQ, LAY, throwGrenade, NET, netJoin, netConnect, netLeave, openNet, buildSoldierMeshes, vmProject, camProject, MODELS, FX_FLASH, addWorldFlash, curAds, equipLoadout, openArmory, OPTICS, PLY_OPT: () => PLY.optics, gripHand, GRIP_THUMB, buildHandMesh, UNIF, botGrenade, endMatch, showEnd, simulate, updateBot, botSpawn, makeBot, fireBullet, die, GAME, ENTS, PLY, CAM, W, NAV, RANGE, rangeHud, chTexLoad, useMap, MAPS, FOR, FL, TERR, groundH, moveChar, IN, FX, VM, startMatch, pickSpawn, ffaSpots, FFASP, beginPlay, damageEntity, poseSoldier, R, WEAPONS, CORPSES, GRENS, explode, ARROWS, LB_BODY, LBM, LBC, LBS, LBVM, LBH, LBT, lbK, lbTipAt, lbDZ, TK, tkLine, tkLen, tkLeave, lbLHand, lbRHook, handFrame, HAND_POSES, lbSlowmo, lbPop, lbWarp, IN, VM };
 
 };</script>
 <script>SSL.start();</script>

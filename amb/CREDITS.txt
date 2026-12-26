@@ -3,19 +3,16 @@ Silent Shell - map ambience. Every sound is a real recording, cut, cleaned of ba
 CC0 (public domain)
   rubberduck (OpenGameArt): 25 CC0 bang / firework SFX (far shells), 75 CC0 breaking / falling / hit sfx (rubble),
     100 CC0 metal and wood SFX (wood cracking), 100 CC0 SFX #1 and #2 (dishes, glass)
-  zeroisnotnull (OpenGameArt): Crow caw. IgnasD (OpenGameArt): Crows singing
-  AntumDeluge / Department64 (OpenGameArt): Tree creaking. HaelDB (OpenGameArt): Dog barking
-  Thimras (OpenGameArt): Park ambience with birds (the faint open air of the village and the store)
-  bart (OpenGameArt): Ticking clock. isaiah658 (OpenGameArt): Ambient bird sounds
+  AntumDeluge / Department64 (OpenGameArt): Tree creaking
+  bart (OpenGameArt): Ticking clock
 CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/)
-  koertes: Birdsong background loop. robertopicone: Birdsong, European goldfinch. cags64: Noisy blue tit birdsong
-  fractilegames: Creaky light wooden door. Blender Foundation: Tree falling (Yo Frankie!). spookymodem: Dripping water
+  Blender Foundation: Tree falling (Yo Frankie!). spookymodem: Dripping water
   AntumDeluge / jakobthiesen: Airplane prop loop
 CC-BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
   tcarisland, "Midnight on Miller Street" (OpenGameArt): the store radio's music
 CC-BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0/) - the edited takes stay under the same licence
-  Wildfire Games (0 A.D., http://www.wildfiregames.com/): cattle, sheep, chickens, temperate birds, thunder
+  Wildfire Games (0 A.D., http://www.wildfiregames.com/): thunder
   Ulrich Metzner / qubodup (OpenGameArt): Church bell
 CC-BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/) - the edited takes stay under the same licence
   Gregor Quendel (OpenGameArt): thunder recordings (the roll of the far shells),
-    Autumn wind with leaves rustling (the faint open air of the forest)
+    Autumn wind with leaves rustling (the faint open air of every map)
