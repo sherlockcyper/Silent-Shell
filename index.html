@@ -210,6 +210,9 @@ body.netOn #ping{display:flex}body.netOn #fpsC{left:80px}body.touch.netOn #fpsC{
 #fpsC .d{display:flex;gap:7px;margin-top:1px;color:#d0c7a8;white-space:nowrap}#fpsC canvas{display:block;width:96px;height:14px;margin-top:2px;opacity:.85}
 #fpsC .d,#fpsC canvas{display:none!important}
 .capN{margin-top:6px;font-size:12px;line-height:1.5;color:var(--dim)}.capN:empty{display:none}
+.gyN.bad{color:#ff8a72}.gyN a{color:#e8c170}.gyMore h4{margin:12px 0 4px;font:600 13px/1.4 Cairo,sans-serif;color:var(--ink)}
+.gyPad{position:relative;width:170px;height:90px;margin-top:8px;border:1px solid #c9b98c55;border-radius:3px;background:linear-gradient(#c9b98c40,#c9b98c40) center/1px 100% no-repeat,linear-gradient(#c9b98c40,#c9b98c40) center/100% 1px no-repeat,#0003;overflow:hidden}
+.gyPad i{position:absolute;left:50%;top:50%;width:12px;height:12px;margin:-6px;border-radius:50%;background:var(--red)}
 body.touch #fpsC{top:94px;left:9px}
 #hp{position:absolute;left:14px;bottom:14px;width:min(240px,calc(34*var(--vw)));text-shadow:0 1px 2px #000}
 #hp .l{display:flex;justify-content:space-between;align-items:baseline;font-size:12px;color:var(--dim)}
@@ -408,6 +411,7 @@ body.touch #ammo .m{font-size:20px}body.touch #ammo .r{font-size:11px}
       <div class="sec"><h3>دقة الجنود</h3><div class="chips" id="chq"></div></div>
     </div>
     <div class="sec"><h3>حساسية التصويب بالمهداف <small style="font-weight:400;color:var(--dim)">(100% = نفس سرعة النظر العادي)</small></h3><div class="rng"><input id="adsSens" type="range" min="0.5" max="1.5" step="0.05" value="1"><span class="num" id="adsSensV">100%</span></div></div>
+    <div class="sec" id="gyS"></div>
     <div class="sec"><h3>موسيقى الصفحة الرئيسية</h3><div class="rng"><input id="mvol" type="range" min="0" max="1.5" step="0.05" value="1"><span class="num" id="mvolV">100</span></div></div>
     <div class="sec"><h3>مساعدة التصويب</h3><div class="chips" id="aaS"></div></div>
     <div class="sec"><h3>تأثير الرصاص</h3><div class="chips" id="trcS"></div></div>
@@ -460,6 +464,7 @@ body.touch #ammo .m{font-size:20px}body.touch #ammo .r{font-size:11px}
   <p id="pauseNote" class="nst" style="display:none">أنت في مباراة أونلاين — المعركة مستمرة والآخرون ما زالوا يرونك.</p>
   <div class="sec"><h3>حساسية التصويب</h3><div class="rng"><input id="sens2" type="range" min="0.3" max="2.5" step="0.05" value="1"><span class="num" id="sens2V">1.00</span></div></div>
   <div class="sec"><h3>حساسية التصويب بالمهداف</h3><div class="rng"><input id="adsSens2" type="range" min="0.5" max="1.5" step="0.05" value="1"><span class="num" id="adsSens2V">100%</span></div></div>
+  <div class="sec" id="gyS2"></div>
   <div class="sec"><h3>حد الفريمات</h3><div class="chips" id="capS2"></div><div class="capN" id="capN2"></div></div>
   <div class="sec"><h3>عداد الفريمات <small style="font-weight:400;color:var(--dim)">(F3)</small></h3><div class="chips" id="fpsS2"></div></div>
   <div class="sec"><h3>مستوى الصوت</h3><div class="rng"><input id="vol" type="range" min="0" max="1" step="0.05" value="0.9"><span class="num" id="volV">90</span></div></div>
@@ -14936,7 +14941,8 @@ function updatePlayer(dt, now) {
   Q[0] += IN.mx * sensK; Q[1] += IN.my * sensK;
   let lx = Q[0] * lf, ly = Q[1] * lf; Q[0] -= lx; Q[1] -= ly;
   if (Math.abs(Q[0]) + Math.abs(Q[1]) < 2e-6) { lx += Q[0]; ly += Q[1]; Q[0] = Q[1] = 0; }
-  const looked = Math.hypot(lx, ly) > 1e-5;
+  const looked = Math.hypot(lx, ly) > 1e-5 || gyroTurning();
+  { const pn = performance.now(), g = gyroLook(dt, Math.abs((R.frameT ?? pn) - pn) < 100 ? R.frameT : pn); lx += g[0]; ly += g[1]; }
   PLY.yaw -= lx; PLY.pitch -= ly;
   aimAssistPost(dt, aa, looked);
   // weapon sway follows the turn rate (per 60 Hz frame), so it is the same at 30 and 144 fps
@@ -17251,7 +17257,7 @@ function botShoot(e, tgt, now) {
 
 // ---- 14_game.js ----
 // ===== Game logic: match, damage, death, grenades, spawns =====
-const GAME = { state: 'loading', mode: 'pvp', now: 0, opts: { enemies: 1, diff: 'regular', limit: 20, time: 600, primary: 'thompson', sens: 1, adsSens: 1, aimAssist: 'light', tracers: 'bf', smoke: 'on', quality: 'med', chq: 'hd', map: 'village', vol: 0.9, gunVol: 1, ambVol: 1, musVol: 1, hpP: 200, hpE: 150, optics: {} }, scoreA: 0, scoreB: 0, tLeft: 600, deathT: 0, killer: null, over: false };
+const GAME = { state: 'loading', mode: 'pvp', now: 0, opts: { enemies: 1, diff: 'regular', limit: 20, time: 600, primary: 'thompson', sens: 1, adsSens: 1, gyro: 'off', gyroSens: 1, gyroAds: 1, gyroInv: 'n', aimAssist: 'light', tracers: 'bf', smoke: 'on', quality: 'med', chq: 'hd', map: 'village', vol: 0.9, gunVol: 1, ambVol: 1, musVol: 1, hpP: 200, hpE: 150, optics: {} }, scoreA: 0, scoreB: 0, tLeft: 600, deathT: 0, killer: null, over: false };
 const CORPSES = [], GRENS = [];
 function pickSpawn(team, self) {
   // against the AI in two sides: the opening is at the sides' own ends, and everyone who falls after that, the player
@@ -19160,7 +19166,7 @@ function chips(el, items, key, fmt) {
   el.innerHTML = '';
   for (const [v, label] of items) {
     const b = document.createElement('button'); b.className = 'chip' + (GAME.opts[key] === v ? ' on' : ''); b.textContent = label;
-    b.onclick = () => { GAME.opts[key] = v; saveSettings(); [...el.children].forEach(c => c.classList.remove('on')); b.classList.add('on'); if (key === 'quality') applyQuality(); if (key === 'chq') chTexLoad(v); if (key === 'map') mapMenuText(); if (key === 'fps') fpsApply(); if (key === 'fpsCap') capApply(); if (key === 'bowSnd') bwsApply(); };
+    b.onclick = () => { GAME.opts[key] = v; saveSettings(); [...el.children].forEach(c => c.classList.remove('on')); b.classList.add('on'); if (key === 'quality') applyQuality(); if (key === 'chq') chTexLoad(v); if (key === 'map') mapMenuText(); if (key === 'fps') fpsApply(); if (key === 'fpsCap') capApply(); if (key === 'bowSnd') bwsApply(); if (key === 'gyro') { gyroUI(); gyroApply(true); } if (key === 'gyroInv') gyroUI(); };
     el.appendChild(b);
   }
 }
@@ -19246,7 +19252,7 @@ function buildMenu() {
   chips($('trcS'), [['bf', 'طلقات مضيئة'], ['classic', 'كلاسيكي'], ['off', 'إيقاف']], 'tracers');
   if (!GAME.opts.smoke) GAME.opts.smoke = 'on';
   chips($('smkS'), [['on', 'كامل'], ['soft', 'خفيف'], ['off', 'إيقاف']], 'smoke');
-  fpsChips($('fpsS')); capChips();
+  fpsChips($('fpsS')); capChips(); gyroUI();
   if (!GAME.opts.corpseT) GAME.opts.corpseT = '4';
   chips($('corS'), [['2', 'ثانيتان'], ['4', '4 ثوانٍ'], ['8', '8 ثوانٍ']], 'corpseT');
   if (!GAME.opts.bowSlow) GAME.opts.bowSlow = 'on';
@@ -19806,9 +19812,177 @@ function beginPlay(fresh) {
   if (IS_TOUCH) { $('touch').classList.add('on'); reqFS(); } else lockPointer();
   IN.fire = false; IN.adsHeld = false; IN.lx = IN.ly = 0; tlsReset(); $('bAds') && $('bAds').classList.remove('act');
 }
-function pausePlay() { if (GAME.state !== 'play') return; GAME.state = 'pause'; if (PLY.lookQ) PLY.lookQ[0] = PLY.lookQ[1] = 0; tlsReset(); fpsChips($('fpsS2')); capChips(); $('restart').style.display = NET.active ? 'none' : ''; $('pauseNote').style.display = NET.active ? '' : 'none'; IN.fire = false; IN.keys = {}; IN.sprint = false; showScr('pause'); $('sens2').value = GAME.opts.sens; $('sens2V').textContent = (+GAME.opts.sens).toFixed(2); $('adsSens2').value = GAME.opts.adsSens ?? 1; $('adsSens2V').textContent = Math.round((GAME.opts.adsSens ?? 1) * 100) + '%'; $('vol').value = GAME.opts.vol; $('volV').textContent = Math.round(GAME.opts.vol * 100); $('gvol').value = GAME.opts.gunVol || 1; $('gvolV').textContent = Math.round((GAME.opts.gunVol || 1) * 100); $('avol').value = GAME.opts.ambVol ?? 1; $('avolV').textContent = Math.round((GAME.opts.ambVol ?? 1) * 100); if (document.pointerLockElement) document.exitPointerLock(); }
+function pausePlay() { if (GAME.state !== 'play') return; GAME.state = 'pause'; if (PLY.lookQ) PLY.lookQ[0] = PLY.lookQ[1] = 0; tlsReset(); fpsChips($('fpsS2')); capChips(); gyroUI(); $('restart').style.display = NET.active ? 'none' : ''; $('pauseNote').style.display = NET.active ? '' : 'none'; IN.fire = false; IN.keys = {}; IN.sprint = false; showScr('pause'); $('sens2').value = GAME.opts.sens; $('sens2V').textContent = (+GAME.opts.sens).toFixed(2); $('adsSens2').value = GAME.opts.adsSens ?? 1; $('adsSens2V').textContent = Math.round((GAME.opts.adsSens ?? 1) * 100) + '%'; $('vol').value = GAME.opts.vol; $('volV').textContent = Math.round(GAME.opts.vol * 100); $('gvol').value = GAME.opts.gunVol || 1; $('gvolV').textContent = Math.round((GAME.opts.gunVol || 1) * 100); $('avol').value = GAME.opts.ambVol ?? 1; $('avolV').textContent = Math.round((GAME.opts.ambVol ?? 1) * 100); if (document.pointerLockElement) document.exitPointerLock(); }
 function resumePlay() { GAME.state = 'play'; showScr(null); if (IS_TOUCH) reqFS(); else lockPointer(); }
 function toMenu() { if (NET.active) netLeave(); GAME.state = 'menu'; matchCallStop(0.12); setupMenuScene(); CORPSES.length = 0; HELM.list.length = 0; GRENS.length = 0; $('hud').classList.remove('on'); $('touch').classList.remove('on'); document.body.classList.remove('playing'); showScr('menu'); setMuffle(20000, 0.2); }
+
+// ---- 15a_gyro.js ----
+// ===== gyroscope aiming (phones): turning the phone turns the view, added on top of the finger =====
+// Off until the player switches it on (GAME.opts.gyro: 'off' | 'on' | 'ads' = only while aiming down the sights).
+// Source: the browser's devicemotion event. Axes are the phone's own (x right, y top, z out of the screen) in every browser;
+// the measured gravity points up on Android and down on iOS.
+// gain: the view turns this many times the phone's own turn at 100%. still: a hand slower than this (deg/s) is faded out, so
+// the view does not creep. slow..fast (deg/s): below slow the turn is smoothed over tau s (hand tremor), above fast not at all.
+const GYRO = {
+  gain: 2, still: 0.8, slow: 3, fast: 10, tau: 0.05, lean: 60 * PI / 180, relax: 1.41,
+  st: 'off', on: false, t: 0, X: 0, Y: 0, dX: 0, dY: 0, rx: 0, ry: 0, sx: 0, sy: 0, tk: 0, up: null, bias: [0, 0, 0],
+  win: { t: 0, n: 0, lo: [0, 0, 0], hi: [0, 0, 0], sum: [0, 0, 0] }, nul: false, wait: 0, armed: false, tries: 0, ui: [], pad: [0, 0],
+};
+const GYRO_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+const gyroWanted = () => IS_TOUCH && (GAME.opts.gyro === 'on' || GAME.opts.gyro === 'ads');
+// how far the picture is turned from the phone's natural upright position (the turned page of PROT counts as a quarter turn)
+function gyroAngle() {
+  const o = screen.orientation, a = o && Number.isFinite(o.angle) ? o.angle : +window.orientation || 0;
+  return (a + (window.PROT && PROT.on ? 90 : 0)) * PI / 180;
+}
+function gyroEvent(ev) {
+  const G = GYRO, r = ev.rotationRate, a = ev.accelerationIncludingGravity;
+  if (!r || !Number.isFinite(r.alpha) || !Number.isFinite(r.beta) || !Number.isFinite(r.gamma)) { G.nul = true; return; }
+  const t = ev.timeStamp || performance.now(); let dt = (t - G.t) / 1000;
+  if (dt < 0.001 && dt >= 0) return;
+  if (!(dt < 0.12) || dt < 0) { dt = 1 / 60; G.sx = G.sy = 0; G.up = null; G.win.n = 0; }   // the first reading, or the first after a break
+  G.t = t;
+  if (G.st !== 'ok') { G.st = 'ok'; clearTimeout(G.wait); gyroNote(); }
+  const raw = [r.alpha, r.beta, r.gamma];
+  gyroBias(raw, t);
+  const w = raw.map((v, i) => (v - G.bias[i]) * PI / 180);
+  // which way is up, seen from the phone: carried along by the gyroscope, pulled slowly to the accelerometer
+  if (a && Number.isFinite(a.x) && Number.isFinite(a.y) && Number.isFinite(a.z)) {
+    const s = GYRO_IOS ? -1 : 1, l = Math.hypot(a.x, a.y, a.z), m = [a.x * s / (l || 1), a.y * s / (l || 1), a.z * s / (l || 1)];
+    if (!G.up) { if (l > 1) G.up = m; }
+    else {
+      const u = G.up, c = vcross(u, w), k = Math.abs(l / 9.81 - 1) < 0.25 ? 1 - Math.exp(-dt / 0.6) : 0;
+      for (let i = 0; i < 3; i++) u[i] += c[i] * dt + (m[i] - u[i]) * k;
+      const n = Math.hypot(u[0], u[1], u[2]) || 1; for (let i = 0; i < 3; i++) u[i] /= n;
+    }
+  }
+  // from the phone's axes to the picture's
+  const A = gyroAngle(), c = Math.cos(A), s = Math.sin(A), wx = w[0] * c - w[1] * s, wy = w[0] * s + w[1] * c, wz = w[2];
+  let th = 0;
+  if (G.up) {
+    // a phone leaning back is turned around the vertical, which is partly its own z axis: the turn axis leans with it, up to
+    // G.lean. Lying on the side or on the back (screen facing down) it stays the picture's own upright axis.
+    const ux = G.up[0] * c - G.up[1] * s, uy = G.up[0] * s + G.up[1] * c, uz = G.up[2];
+    th = Math.min(G.lean, Math.atan2(Math.max(uz, 0), Math.max(uy, 0))) * (1 - smooth(clamp((Math.abs(ux) - 0.6) / 0.25, 0, 1)));
+  }
+  const turn = wy * Math.cos(th) + wz * Math.sin(th), yaw = Math.sign(turn) * Math.min(Math.abs(turn) * G.relax, Math.hypot(wy, wz));
+  let x = -yaw, y = -wx;   // right and down positive, as the finger's
+  const v = Math.hypot(x, y) * 180 / PI;
+  if (v < G.still) { const k = v / G.still; x *= k; y *= k; }
+  const f = clamp((v - G.slow) / (G.fast - G.slow), 0, 1), k = 1 - Math.exp(-dt / G.tau);
+  G.sx += (x * (1 - f) - G.sx) * k; G.sy += (y * (1 - f) - G.sy) * k;
+  G.rx = x * f + G.sx; G.ry = y * f + G.sy;
+  G.X += G.rx * dt; G.Y += G.ry * dt;
+  if (GAME.state !== 'play') gyroPad(dt);
+}
+// a phone lying still still reports a small constant turn: learn it while nothing moves (a hand is never this quiet)
+function gyroBias(r, t) {
+  const W = GYRO.win;
+  if (!W.n) { W.t = t; for (let i = 0; i < 3; i++) { W.lo[i] = W.hi[i] = r[i]; W.sum[i] = 0; } }
+  W.n++; let q = true;
+  for (let i = 0; i < 3; i++) { W.lo[i] = Math.min(W.lo[i], r[i]); W.hi[i] = Math.max(W.hi[i], r[i]); W.sum[i] += r[i]; if (W.hi[i] - W.lo[i] > 0.5 || Math.abs(r[i]) > 3) q = false; }
+  if (!q) { W.n = 0; return; }
+  if (t - W.t < 1000 || W.n < 20) return;
+  for (let i = 0; i < 3; i++) GYRO.bias[i] += (W.sum[i] / W.n - GYRO.bias[i]) * 0.6;
+  W.n = 0;
+}
+// the phone's turn since the last drawn frame [right, down] in radians. The readings come at their own pace (about 60 a second) and
+// the frames at theirs: the turn runs on at the last measured rate and is drawn to the measured total, so it is even and nothing is lost
+function gyroTake(dt, now) {
+  const G = GYRO;
+  if (!G.on || !G.t || now - G.t > 150 || now - G.tk > 150) { G.dX = G.X; G.dY = G.Y; G.tk = now; return [0, 0]; }
+  G.tk = now;
+  const age = clamp(now - G.t, -25, 25) / 1000, k = 1 - Math.exp(-dt / 0.03), bx = G.rx * dt, by = G.ry * dt;
+  const x = bx + (G.X + G.rx * age - G.dX - bx) * k, y = by + (G.Y + G.ry * age - G.dY - by) * k;
+  G.dX += x; G.dY += y;
+  return [x, y];
+}
+// the same in view angles: the player's sensitivity, the zoom of the sights and the chosen directions
+function gyroLook(dt, now) {
+  const g = gyroTake(dt, now); if (!g[0] && !g[1]) return g;
+  const o = GAME.opts, a = smooth(PLY.ads), z = (curAds().look ?? curAds().fov) * (o.gyroAds ?? 1);
+  const k = GYRO.gain * (o.gyroSens ?? 1) * (o.gyro === 'ads' ? a * z : lerp(1, z, a)), inv = o.gyroInv || 'n';
+  return [g[0] * k * (inv.includes('h') ? -1 : 1), g[1] * k * (inv.includes('v') ? -1 : 1)];
+}
+const gyroTurning = () => GYRO.on && GYRO.t > 0 && performance.now() - GYRO.t < 150 && Math.hypot(GYRO.rx, GYRO.ry) > 0.035;
+
+// ---- switching it on ----
+// Browsers with requestPermission (iOS, newer Chrome) may have to ask the player, and only from a tap; the others give the
+// readings at once. With the setting saved as on, the page tries when it opens and, if it needs a tap, asks at the first one. A page inside a frame that forbids the sensor (claude.ai) gets no readings, only silence.
+function gyroListen(on) {
+  if (on === GYRO.on) return;
+  GYRO.on = on; GYRO.t = 0; GYRO.nul = false; clearTimeout(GYRO.wait);
+  if (!on) { window.removeEventListener('devicemotion', gyroEvent); return; }
+  window.addEventListener('devicemotion', gyroEvent);
+  GYRO.st = 'wait';
+  const check = () => { if (GYRO.st !== 'wait') return; if (document.hidden) { GYRO.wait = setTimeout(check, 1500); return; } GYRO.st = GYRO.nul ? 'none' : 'blocked'; gyroNote(); };
+  GYRO.wait = setTimeout(check, 1500);
+}
+function gyroTap() { gyroArm(false); gyroApply(true); }
+function gyroArm(on) {
+  if (on === GYRO.armed) return; GYRO.armed = on;
+  for (const e of ['touchend', 'click']) window[on ? 'addEventListener' : 'removeEventListener'](e, gyroTap, true);
+}
+function gyroApply(tap) {
+  const D = window.DeviceMotionEvent;
+  if (!gyroWanted()) { gyroListen(false); gyroArm(false); GYRO.st = 'off'; gyroNote(); return; }
+  if (GYRO.on) { gyroNote(); return; }
+  if (!D) GYRO.st = 'none';
+  else if (typeof D.requestPermission !== 'function') gyroListen(true);
+  else if (GYRO.st !== 'ask') {
+    GYRO.st = 'ask'; let p; try { p = Promise.resolve(D.requestPermission()); } catch (e) { p = Promise.reject(e); }
+    p.then((v) => { GYRO.st = 'tap'; if (v !== 'granted') { GYRO.st = 'denied'; return; } if (gyroWanted()) gyroListen(true); else GYRO.st = 'off'; },
+      () => { if ((tap ? ++GYRO.tries : 0) < 3) { GYRO.st = 'tap'; if (gyroWanted()) gyroArm(true); } else GYRO.st = 'blocked'; }).then(gyroNote);
+  }
+  gyroNote();
+}
+
+// ---- its settings, the same in the menu and in the pause screen ----
+const GYRO_SITE = 'https://sherlockcyper.github.io/Silent-Shell/';
+function gyroNote() {
+  let framed = true; try { framed = window.top !== window.self; } catch (e) { }
+  const s = GYRO.st === 'denied' && framed ? 'blocked' : GYRO.st, T = {
+    off: '', ask: 'وافق على طلب الوصول إلى الحركة…', wait: 'بانتظار المستشعر…', tap: 'المس الشاشة مرة واحدة ليطلب الهاتف الإذن.',
+    ok: 'يعمل. حرّك الهاتف وراقب النقطة. إن كانت تتحرك وهو ساكن فضعه على طاولة ثانيتين.',
+    denied: GYRO_IOS ? 'رُفض الإذن. أغلق اللعبة وافتحها من جديد ثم اختر «السماح».' : 'الإذن مرفوض. اسمح بـ«أجهزة استشعار الحركة» لهذا الموقع من إعدادات المتصفح ثم أعد فتح اللعبة.',
+    none: 'هذا الهاتف لا يحتوي على مستشعر جيروسكوب.',
+    blocked: framed ? 'صفحة Claude لا تسمح للعبة بقراءة المستشعر. الجيروسكوب يعمل من موقع اللعبة أو تطبيقها: ' : 'المتصفح لا يرسل قراءات المستشعر. اسمح بـ«أجهزة استشعار الحركة» لهذا الموقع من إعدادات المتصفح ثم أعد فتح اللعبة.',
+  };
+  for (const U of GYRO.ui) {
+    U.note.textContent = T[s] || ''; U.note.classList.toggle('bad', s === 'denied' || s === 'none' || s === 'blocked');
+    if (s === 'blocked' && framed) { const l = document.createElement('a'); l.href = GYRO_SITE; l.target = '_blank'; l.rel = 'noopener'; l.dir = 'ltr'; l.textContent = 'sherlockcyper.github.io/Silent-Shell'; U.note.append(l); }
+    U.pad.style.display = s === 'ok' ? '' : 'none'; U.more.style.display = gyroWanted() ? '' : 'none';
+  }
+}
+function gyroUI() {
+  const o = GAME.opts; if (!['on', 'ads'].includes(o.gyro)) o.gyro = 'off'; if (!['v', 'h', 'vh'].includes(o.gyroInv)) o.gyroInv = 'n';
+  const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt) e.textContent = txt; return e; };
+  if (!GYRO.ui.length) for (const id of ['gyS', 'gyS2']) {
+    const box = $(id); if (!IS_TOUCH) { box.style.display = 'none'; continue; }
+    const U = { mode: el('div', 'chips'), note: el('div', 'capN gyN'), pad: el('div', 'gyPad'), more: el('div', 'gyMore'), inv: el('div', 'chips'), rng: [] };
+    U.dot = el('i'); U.pad.append(U.dot);
+    const slider = (name, key, min, max) => {
+      const row = el('div', 'rng'), i = el('input'), v = el('span', 'num'); Object.assign(i, { type: 'range', min, max, step: 0.05 }); i.setAttribute('aria-label', name);
+      i.oninput = () => { o[key] = +i.value; saveSettings(); gyroVals(); };
+      row.append(i, v); U.rng.push({ i, v, key }); U.more.append(el('h4', '', name), row);
+    };
+    slider('حساسية الجيروسكوب', 'gyroSens', 0.2, 4); slider('حساسية الجيروسكوب أثناء التصويب بالمهداف', 'gyroAds', 0.2, 3);
+    U.more.append(el('h4', '', 'اتجاه الحركة'), U.inv);
+    box.append(el('h3', '', 'التصويب بالجيروسكوب'), U.mode, U.note, U.pad, U.more); GYRO.ui.push(U);
+  }
+  for (const U of GYRO.ui) {
+    chips(U.mode, [['off', 'إيقاف'], ['on', 'دائماً'], ['ads', 'عند التصويب فقط']], 'gyro');
+    chips(U.inv, [['n', 'عادي'], ['v', 'عكس الأعلى والأسفل'], ['h', 'عكس اليمين واليسار'], ['vh', 'عكس الاثنين']], 'gyroInv');
+  }
+  gyroVals(); gyroNote();
+}
+function gyroVals() { for (const U of GYRO.ui) for (const r of U.rng) { const x = GAME.opts[r.key] ?? 1; r.i.value = x; r.v.textContent = Math.round(x * 100) + '%'; } }
+// the test square: the dot goes where the view would, and drifts back to the middle
+function gyroPad(dt) {
+  const o = GAME.opts, P = GYRO.pad, k = GYRO.gain * (o.gyroSens ?? 1) * 110, inv = o.gyroInv || 'n', b = Math.exp(-dt / 1.5);
+  P[0] = clamp((P[0] + GYRO.rx * dt * k * (inv.includes('h') ? -1 : 1)) * b, -74, 74); P[1] = clamp((P[1] + GYRO.ry * dt * k * (inv.includes('v') ? -1 : 1)) * b, -34, 34);
+  for (const U of GYRO.ui) if (U.pad.offsetParent !== null) U.dot.style.transform = `translate(${P[0].toFixed(1)}px,${P[1].toFixed(1)}px)`;
+}
 
 // ---- 15b_layout.js ----
 // ===== Touch controls layout editor =====
@@ -20051,7 +20225,7 @@ async function boot() {
   await step(() => { prog(0.96, 'تسجيل أصوات الأسلحة…'); });
   await step(() => { const ta = performance.now(); audioInit(); window.__audMs = performance.now() - ta; });
   await step(() => { prog(1, 'جاهز'); });
-  await cloudWait(); await fsGate(); IN.sens = GAME.opts.sens; AU.vol = GAME.opts.vol; audioVol(); applyQuality();
+  await cloudWait(); gyroApply(); await fsGate(); IN.sens = GAME.opts.sens; AU.vol = GAME.opts.vol; audioVol(); applyQuality();
   buildMenu(); initInput();
   window.addEventListener('resize', resize);
   GAME.state = 'menu'; showScr('menu');
@@ -20325,7 +20499,7 @@ function simulate(sec, renderEvery = 0) {
   return (performance.now() - t0) / frames;
 }
 boot().catch((e) => { if (!gpuWatch.gone) SSL.fail(e); });
-window.__AU = AU; window.__AUX = { mkBuf, mkLoop, gunSynth, GUNSND, hitSynth }; window.__G = { srvAsk, SRVF, cityAr, NETPUB, GX, GXV, gxMarkCanvas, gxTexData, gxBoom, gxBlast, updateFX, HITVOL, BLSND, bulletPass, bulletRic, botShoot, fireBullet, netRemoteShot, FG, fgState, m4trs, FPT, FPG, FPH, FPW, fpElbow, fpArm, fpInit, SLIDEMOVE, SLSND, slideSndTick, slideSndStop, FCAP, FPSM, DYNR, dynResTick, MCALL, matchCall, REVG, PUM, PUC, PUK, puFov, MUS, MUSMIX, musTick, SWSND, switchSnd, FIRESYNC, GUNREC, gunshotRec, netTick, lobbyRoom, NET, openNet, netRooms, rayCharacters, PLY_: () => PLY, netHostStart, netWaitTick, netFrozen, avDefault, avMake, mktTick, MKDRY, gunshot, TAILV: () => TAILV, REFL, mktReflPass, moveChar, GLIDE, mktGeometry, mktRng, ML, L, MK, MKGD, ROOMAC, MKAU, mktDoorSnd, mktHumTick, mkgCatalog, mktDrawGoods, mktLightAt, glc: () => gl, AMB: () => AMB, walkable, floorAt, aabbHit, buildNav, MKT, MKTL, DOORK, mktDoorToggle, mktReset, mktNetOut, mktNetIn, mktBreak, mktGlassRay, buildMarket, wantMap, hitMarker, AMBMIX, ambLevel, ambApply, killStreak, killSound, killOnce, KILLSND, surfaceAt, footstep, STEP_CREDITS, VOICES, BWS, audioInit, gunshot, updateAmbience, AMBf: () => AMB, AMBPK, AMB_EV, ambWar, ambShot, ambSfx, ECHO, GUNMIX, HX, HXP, HXW, HXE, HGRIP: () => HGRIP, hgSave, hxInspect, hxeOpen, hxeClose, hxTick, hxDyn, hxContacts, HELM, helmKnock, helmPrep,  gunIcon, hudUpdate, dynResTick, R, DYNR, raycast, LIGHTS, spawnBolt, QB, handPenDetail, handSelfPen, hcDist, hcSDF, handUpdate, m4unit, KPOSE, HANDS, handsInit, handFK, handSolve, handSolve1, handPenetration, karHandCols, renderScene, stepRender: (dt) => { simulate(dt); DYN.length = 0; renderScene(true, 0); }, renderAt: (p, yaw, pitch) => { DYN.length = 0; CAM.p = p; CAM.yaw = yaw; CAM.pitch = pitch; CAM.roll = 0; renderScene(false, 0, true); }, ANIM, VMS, CHR, KARM, KAR, THM, MP4G, UGS, ugsVMState, ugsReloadPlan, ugsKnobHand, karQ, kFrameAt, karDraw, karBoltM, karReloadPlan, karReloadEvents, karVMState, startReload, chNew, chPose, chJoints, chClipAt, chFingers, chArmTo, chPalette, clipAt, animJoints, hitMarker, playerShoot, VMR, handMesh, HAND_POSES, HANDMESH, m4trs, m4mul, m4xf, VM_SKIN, HITSEQ, LAY, throwGrenade, NET, netJoin, netConnect, netLeave, openNet, buildSoldierMeshes, vmProject, camProject, MODELS, FX_FLASH, addWorldFlash, curAds, equipLoadout, openArmory, OPTICS, PLY_OPT: () => PLY.optics, gripHand, GRIP_THUMB, buildHandMesh, UNIF, botGrenade, endMatch, showEnd, simulate, updateBot, botSpawn, makeBot, fireBullet, die, GAME, ENTS, PLY, CAM, W, NAV, RANGE, rangeHud, chTexLoad, useMap, MAPS, FOR, FL, TERR, groundH, moveChar, IN, FX, VM, startMatch, pickSpawn, ffaSpots, FFASP, beginPlay, damageEntity, poseSoldier, R, WEAPONS, CORPSES, GRENS, explode, ARROWS, LB_BODY, LBM, LBC, LBS, LBVM, LBH, LBT, lbK, lbTipAt, lbDZ, TK, tkLine, tkLen, tkLeave, lbLHand, lbRHook, handFrame, HAND_POSES, lbSlowmo, lbPop, lbWarp, IN, VM };
+window.__AU = AU; window.__AUX = { mkBuf, mkLoop, gunSynth, GUNSND, hitSynth }; window.__G = { GYRO, gyroApply, gyroTake, gyroLook, srvAsk, SRVF, cityAr, NETPUB, GX, GXV, gxMarkCanvas, gxTexData, gxBoom, gxBlast, updateFX, HITVOL, BLSND, bulletPass, bulletRic, botShoot, fireBullet, netRemoteShot, FG, fgState, m4trs, FPT, FPG, FPH, FPW, fpElbow, fpArm, fpInit, SLIDEMOVE, SLSND, slideSndTick, slideSndStop, FCAP, FPSM, DYNR, dynResTick, MCALL, matchCall, REVG, PUM, PUC, PUK, puFov, MUS, MUSMIX, musTick, SWSND, switchSnd, FIRESYNC, GUNREC, gunshotRec, netTick, lobbyRoom, NET, openNet, netRooms, rayCharacters, PLY_: () => PLY, netHostStart, netWaitTick, netFrozen, avDefault, avMake, mktTick, MKDRY, gunshot, TAILV: () => TAILV, REFL, mktReflPass, moveChar, GLIDE, mktGeometry, mktRng, ML, L, MK, MKGD, ROOMAC, MKAU, mktDoorSnd, mktHumTick, mkgCatalog, mktDrawGoods, mktLightAt, glc: () => gl, AMB: () => AMB, walkable, floorAt, aabbHit, buildNav, MKT, MKTL, DOORK, mktDoorToggle, mktReset, mktNetOut, mktNetIn, mktBreak, mktGlassRay, buildMarket, wantMap, hitMarker, AMBMIX, ambLevel, ambApply, killStreak, killSound, killOnce, KILLSND, surfaceAt, footstep, STEP_CREDITS, VOICES, BWS, audioInit, gunshot, updateAmbience, AMBf: () => AMB, AMBPK, AMB_EV, ambWar, ambShot, ambSfx, ECHO, GUNMIX, HX, HXP, HXW, HXE, HGRIP: () => HGRIP, hgSave, hxInspect, hxeOpen, hxeClose, hxTick, hxDyn, hxContacts, HELM, helmKnock, helmPrep,  gunIcon, hudUpdate, dynResTick, R, DYNR, raycast, LIGHTS, spawnBolt, QB, handPenDetail, handSelfPen, hcDist, hcSDF, handUpdate, m4unit, KPOSE, HANDS, handsInit, handFK, handSolve, handSolve1, handPenetration, karHandCols, renderScene, stepRender: (dt) => { simulate(dt); DYN.length = 0; renderScene(true, 0); }, renderAt: (p, yaw, pitch) => { DYN.length = 0; CAM.p = p; CAM.yaw = yaw; CAM.pitch = pitch; CAM.roll = 0; renderScene(false, 0, true); }, ANIM, VMS, CHR, KARM, KAR, THM, MP4G, UGS, ugsVMState, ugsReloadPlan, ugsKnobHand, karQ, kFrameAt, karDraw, karBoltM, karReloadPlan, karReloadEvents, karVMState, startReload, chNew, chPose, chJoints, chClipAt, chFingers, chArmTo, chPalette, clipAt, animJoints, hitMarker, playerShoot, VMR, handMesh, HAND_POSES, HANDMESH, m4trs, m4mul, m4xf, VM_SKIN, HITSEQ, LAY, throwGrenade, NET, netJoin, netConnect, netLeave, openNet, buildSoldierMeshes, vmProject, camProject, MODELS, FX_FLASH, addWorldFlash, curAds, equipLoadout, openArmory, OPTICS, PLY_OPT: () => PLY.optics, gripHand, GRIP_THUMB, buildHandMesh, UNIF, botGrenade, endMatch, showEnd, simulate, updateBot, botSpawn, makeBot, fireBullet, die, GAME, ENTS, PLY, CAM, W, NAV, RANGE, rangeHud, chTexLoad, useMap, MAPS, FOR, FL, TERR, groundH, moveChar, IN, FX, VM, startMatch, pickSpawn, ffaSpots, FFASP, beginPlay, damageEntity, poseSoldier, R, WEAPONS, CORPSES, GRENS, explode, ARROWS, LB_BODY, LBM, LBC, LBS, LBVM, LBH, LBT, lbK, lbTipAt, lbDZ, TK, tkLine, tkLen, tkLeave, lbLHand, lbRHook, handFrame, HAND_POSES, lbSlowmo, lbPop, lbWarp, IN, VM };
 
 };</script>
 <script>SSL.start();</script>
