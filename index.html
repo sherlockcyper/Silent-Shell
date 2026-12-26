@@ -95,6 +95,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 #xh i{position:absolute;background:#f3ecd9;box-shadow:0 0 2px #000;opacity:.9}
 #xh .a{width:2px;height:9px;left:-1px}#xh .b{width:2px;height:9px;left:-1px}#xh .c{height:2px;width:9px;top:-1px}#xh .d{height:2px;width:9px;top:-1px}
 #xh .dot{width:2px;height:2px;left:-1px;top:-1px;border-radius:50%}
+#xh.run{transition:opacity .09s}
+#xd{position:absolute;left:50%;top:50%;width:max(2.5px,calc(.38*var(--vh)));height:max(2.5px,calc(.38*var(--vh)));transform:translate(-50%,-50%);border-radius:50%;background:#fff;box-shadow:0 0 1.5px rgba(0,0,0,.85);opacity:0;transition:opacity .09s}#xd.on{opacity:.96}
 #lbx{position:absolute;left:50%;top:50%;width:0;height:0;opacity:0;transition:opacity .12s;pointer-events:none}#lbx svg{position:absolute;left:-40px;top:-40px;width:80px;height:80px;overflow:visible}#lbx path{fill:none;stroke:#f3ecd9;stroke-width:1.8;stroke-linecap:round;filter:drop-shadow(0 0 1.2px #000);transition:stroke .1s}#lbx circle{fill:#f3ecd9;filter:drop-shadow(0 0 1px #000)}#lbx .t{opacity:0}#lbx.perf path{stroke:#ffd36e;stroke-width:2.2;filter:drop-shadow(0 0 4px #ffae36) drop-shadow(0 0 1px #000)}#lbx.perf circle{fill:#ffe39a}#lbx.late path{opacity:.6}#lbx.shake path{stroke:#ffb28a}#lbPop{position:absolute;left:50%;top:57%;transform:translateX(-50%);font:400 22px Lalezar,Cairo;color:#f3ecd9;text-shadow:0 2px 5px #000,0 0 2px #000;white-space:nowrap;opacity:0;pointer-events:none}#lbPop.on{animation:lbpop var(--d,1.2s) ease-out forwards}#lbPop.perf{color:#ffd36e;font-size:18px}#lbPop.big{color:#ffc94a;font-size:30px}#lbPop.kill{color:#fff}@keyframes lbpop{0%{opacity:0;transform:translateX(-50%) scale(1.6)}10%{opacity:1;transform:translateX(-50%) scale(1)}72%{opacity:1;transform:translateX(-50%) scale(1)}100%{opacity:0;transform:translateX(-50%) translateY(-12px) scale(.96)}}#lbFx{position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 36%,rgba(48,30,10,.34) 66%,rgba(12,7,2,.86) 100%)}
 #ammo.inf .r{display:none}
 #hm{position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;opacity:0}
@@ -441,7 +443,7 @@ body.touch #ammo .m{font-size:20px}body.touch #ammo .r{font-size:11px}
   <div id="hco"><i></i></div>
   <div id="nyd"><div class="gl"></div><svg class="gw" viewBox="-50 -50 100 100"><circle r="18" fill="none" stroke="#ffa06a" stroke-width="2.1"/><circle r="2.9" fill="#ffb58a"/></svg></div>
   <div id="lns"><svg viewBox="-100 -100 200 200"><path d="M-3 100L3 100L3 6L0 0L-3 6Z" fill="#0b0b0b"/><path d="M-100 0H-14M14 0H100" stroke="#0b0b0b" stroke-width="1.6"/><circle r="1.6" fill="#ffae4a"/></svg></div>
-  <div id="xh"><i class="a"></i><i class="b"></i><i class="c"></i><i class="d"></i><i class="dot"></i></div>
+  <div id="xh"><i class="a"></i><i class="b"></i><i class="c"></i><i class="d"></i><i class="dot"></i></div><div id="xd"></div>
   <div id="hm"><i style="transform:rotate(45deg)"></i><i style="transform:rotate(135deg)"></i><i style="transform:rotate(225deg)"></i><i style="transform:rotate(315deg)"></i></div>
   <div id="dmg"></div>
   <div id="rngUI"></div>
@@ -19805,7 +19807,13 @@ function hudUpdate(dt) {
   const sp = curSpread(), gap = 4 + Math.tan(sp * PI / 180) * (R.cssH || CANVAS.clientHeight) / 2 / Math.tan(CAM.fovY / 2);
   const isBow = w.fire === 'draw';
   // the longbow has no sights: its own mark (two arcs closing on a dot as the string comes back, gold for the perfect loose)
-  const g = Math.min(80, gap), xh = $('xh'), show = e.alive && (PLY.ads < 0.5 || isBow) && (PLY.carry || 0) < 0.5 && PLY.ws.s !== 'switch';
+  const g = Math.min(80, gap), xh = $('xh'), onG = e.body.onGround, airT = (HUDC.airT || 0) + (onG ? 0 : dt), drop = airT > 0 && airT < 0.3 && e.body.v[1] < 4 && !IN.fire && !IN.adsHeld;   // drop: the frame of landing counts too
+  HUDC.airT = onG ? 0 : airT;
+  const run = e.alive && ((PLY.carry || 0) > (HUDC.run ? 0.4 : 0.5) || (!!HUDC.run && (drop || !!PLY.sprT))), show = e.alive && (PLY.ads < 0.5 || isBow) && !run && PLY.ws.s !== 'switch';
+  // running (the weapon down in its carry): the cross gives way to a single small dot, whatever the weapon; it is back as
+  // soon as he walks, stops, slides, jumps or fires. Two thresholds, and a short drop (a bank, a step down) is still running,
+  // so it does not blink on rough ground
+  if (HUDC.run !== run) { HUDC.run = run; xh.classList.toggle('run', run); $('xd').classList.toggle('on', run); }
   xh.style.opacity = show && !isBow ? 1 : 0; lbHud(show && isBow);
   if (show) { const c = xh.children; c[0].style.top = (-g - 9) + 'px'; c[1].style.top = g + 'px'; c[2].style.left = (-g - 9) + 'px'; c[3].style.left = g + 'px'; c[4].style.opacity = PLY.ads > 0.2 ? 0 : 0.8; }
   // optics overlays
