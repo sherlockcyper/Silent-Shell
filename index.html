@@ -417,7 +417,7 @@ body.touch #ammo .m{font-size:20px}body.touch #ammo .r{font-size:11px}
     <div class="sec"><h3>حساسية التصويب بالمهداف <small style="font-weight:400;color:var(--dim)">(100% = نفس سرعة النظر العادي)</small></h3><div class="rng"><input id="adsSens" type="range" min="0.5" max="1.5" step="0.05" value="1"><span class="num" id="adsSensV">100%</span></div></div>
     <div class="sec" id="gyS"></div>
     <div class="sec"><h3>موسيقى الصفحة الرئيسية</h3><div class="rng"><input id="mvol" type="range" min="0" max="1.5" step="0.05" value="1"><span class="num" id="mvolV">100</span></div></div>
-    <div class="sec"><h3>مساعدة التصويب</h3><div class="chips" id="aaS"></div></div>
+    <div class="sec"><h3>مساعدة التصويب <small style="font-weight:400;color:var(--dim)">(تعمل أثناء التصويب فقط)</small></h3><div class="chips" id="aaS"></div></div>
     <div class="sec"><h3>تأثير الرصاص</h3><div class="chips" id="trcS"></div></div>
     <div class="sec"><h3>دخان الرصاصة</h3><div class="chips" id="smkS"></div></div>
     <div class="sec"><h3>بقاء الجثث</h3><div class="chips" id="corS"></div></div>
@@ -15152,9 +15152,11 @@ const curAds = () => { const k = PLY.cur + ':' + curOptic(); if (PLY.apK !== k) 
 // pull: a gentle drift toward the enemy's chest, only while aiming down sights and actively looking or moving;
 // snap: pressing aim with an enemy just off the crosshair turns part of the way onto him (0.16 s).
 // Only enemies in plain sight and range; levels: off / light (default) / medium (GAME.opts.aimAssist).
+// Only while aiming: firing from the hip gets no help at all (the person's decision, 2026-12-26). Slow and stick come in
+// with the sights (PLY.ads) and reach their full value once aimed.
 const AIM_ASSIST = {
-  light: { slowHip: 0.12, slowAds: 0.2, stick: 0.3, stickAds: 0.4, pull: 0.9, snap: 0.4, snapDeg: 5 },
-  med: { slowHip: 0.25, slowAds: 0.32, stick: 0.45, stickAds: 0.6, pull: 1.6, snap: 0.6, snapDeg: 7 },
+  light: { slow: 0.2, stick: 0.4, pull: 0.9, snap: 0.4, snapDeg: 5 },
+  med: { slow: 0.32, stick: 0.6, pull: 1.6, snap: 0.6, snapDeg: 7 },
 };
 const aaEnemy = (o) => o !== PLY.ent && o.alive && ((GAME.mode !== 'pvp' && !netTdm()) || o.team !== PLY.ent.team);
 function aaPoint(o, dt) {
@@ -15165,7 +15167,7 @@ function aaPoint(o, dt) {
 function aimAssistPre(dt) {
   const L = AIM_ASSIST[GAME.opts.aimAssist ?? 'light'], A = PLY.aa || (PLY.aa = { prev: null, snap: null, ads0: false });
   const out = { slow: 1, L, tgt: null };
-  if (!L || !PLY.ent.alive || PLY.ws.s === 'grenade' || (PLY.spr || 0) > 0.5) { A.prev = null; return out; }
+  if (!L || !PLY.ent.alive || PLY.ws.s === 'grenade' || (PLY.spr || 0) > 0.5 || (PLY.ads <= 0 && !IN.adsHeld)) { A.prev = null; return out; }
   const eye = CAM.p, ads = smooth(PLY.ads), range = lerp(40, 75, ads);
   let best = null;
   for (const o of ENTS) {
@@ -15186,7 +15188,7 @@ function aimAssistPre(dt) {
   // the slow-down is for thumbs only: a mouse is precise enough on its own, and a mouse that drags over an enemy feels heavy
   if (best && best.err < best.cone && IS_TOUCH) {
     const w = 1 - best.err / best.cone;   // 1 on his centre, 0 at the edge of the zone
-    out.slow = 1 - lerp(L.slowHip, L.slowAds, ads) * smooth(Math.min(1, w * 1.4));
+    out.slow = 1 - L.slow * ads * smooth(Math.min(1, w * 1.4));
   }
   return out;
 }
@@ -15210,7 +15212,7 @@ function aimAssistPost(dt, aa, looked) {
     const w = 1 - T.err / T.cone;
     // stick: follow part of his motion across the view since last frame (his strafing, or the player's own)
     if (A.prev && A.prev.o === T.o && active) {
-      const k = lerp(L.stick, L.stickAds, ads) * smooth(Math.min(1, w * 1.5));
+      const k = L.stick * ads * smooth(Math.min(1, w * 1.5));
       PLY.yaw += clamp(angWrap(T.yaw - A.prev.yaw), -0.02, 0.02) * k; PLY.pitch += clamp(T.pitch - A.prev.pitch, -0.02, 0.02) * k;
     }
     // pull: gentle, aimed only, and only while the player is doing something
