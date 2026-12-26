@@ -7870,9 +7870,10 @@ const MKDRY = { hold: 0.3, fade: 0.09 };
 const GUNREC = {
   thompson: { vol: 0.85, cut: 0.02, rev: 0, echo: 0, revBot: 0, revIn: 0.1, tails: true, tailVol: 1, tailBot: 0.85, tailTc: 0.11, tailTcBot: 0.06, tailAt: { village: 0.015, forest: 0.014, room: 0.005, store: 0.008 } },
   mp40: { vol: 0.85, cut: 0.006, rev: 0.12, echo: 0, revBot: 0.14, revIn: 0.3, inCut: 0.16, inFade: 0.05, dryCut: 0.11, dryFade: 0.035 },
-  // the Hawk .50 (2026-12-26, second sound): a hard short edge with a deep push behind it, layered from real close
-  // recordings only; what follows is the shot itself coming back from walls, trunks or the room (no noise, no reverb)
-  hawk: { vol: 1.25, cut: 0.03, rev: 0, echo: 0, revBot: 0, revIn: 0.05, tails: true, tailVol: 1, tailBot: 0.85, tailTc: 0.12, tailTcBot: 0.07, tailAt: { village: 0, forest: 0, room: 0, store: 0 } },
+  // the Hawk .50 (2026-12-26, third sound; the second was muffled): a crack that keeps its top for a tenth of a second over a
+  // short push, from real close recordings. Outdoors its echo is a real one, from the same library's recordings at a
+  // distance (the land's answer alone); indoors the report coming back from close walls
+  hawk: { vol: 1.4, cut: 0.03, rev: 0, echo: 0, revBot: 0, revIn: 0.05, tails: true, tailVol: 1, tailBot: 0.85, tailTc: 0.12, tailTcBot: 0.07, tailAt: { village: 0, forest: 0, room: 0, store: 0 } },
 };
 const RECLAST = {};
 // never the same round twice in a row (a repeated sample is what makes a burst sound machine-made)
@@ -9532,7 +9533,7 @@ function wbModel() {
 // of the wrist to the left throws the spent cylinder out of the open window, the off hand brings a full one, pushes it in
 // and runs the arbor home with its fingers, then leaves it spinning.
 // Files beside the page (hawk/): gun.json (gzip in base64, parts as the Webley's, with the hands' holds), JPEG maps, and
-// hawk_snd2.json. Model, textures and sounds were made for this game. Sources: Library, hawk-50/README.md.
+// hawk_snd3.json. Model, textures and sounds were made for this game. Sources: Library, hawk-50/README.md.
 const HWK = {
   ready: false,
   v: 457, g: 9.8, zero: 50, max: 260,         // bullet speed [m/s], gravity, the distance at which it crosses the line of sight, reach [m]
@@ -9591,9 +9592,9 @@ HWK.lookKeys = [
   [2.65, [-0.005, -0.026, -0.395], [0.58, 0.36, -0.73], [-0.46, 0.84, 0.28]],
   [3.15, null], [3.2, null],
 ];
-// ---- its sounds (hawk/hawk_snd2.json, base64): five takes of the report, its echo for each place (two each), two distant
+// ---- its sounds (hawk/hawk_snd3.json, base64): five takes of the report, its echo for each place (two each), two distant
 // versions, and every moment of the reload. Until they are decoded, or if they cannot be, the Webley's voice stands in.
-const HSN = { url: 'hawk/hawk_snd2.json', data: null, ctx: null, busy: false };
+const HSN = { url: 'hawk/hawk_snd3.json', data: null, ctx: null, busy: false };
 async function hawkSndInit() {
   for (let n = 0; n < 3 && !HSN.data; n++) {
     try { const r = await fetch(HSN.url); if (!r.ok) throw new Error('HTTP ' + r.status); HSN.data = await r.json(); if (HSN.ctx) hawkSndDecode(HSN.ctx); }
@@ -9612,7 +9613,8 @@ function hawkSndDecode(ctx) {
     let ab;
     try { const s = atob(HSN.data[n]), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); ab = u.buffer; } catch (e) { fin(); continue; }
     let once = false;
-    const ok = (b) => { if (once) return; once = true; b._off = leadTrim(b); const m = rx.exec(n); if (m) (got[m[1]] || (got[m[1]] = []))[+m[2]] = b; else got[n] = b; fin(); };
+    const ok = (b) => { if (once) return; once = true; b._off = n.startsWith('hawk_') ? 0 : leadTrim(b);   // an echo keeps the silence before its first answer
+      const m = rx.exec(n); if (m) (got[m[1]] || (got[m[1]] = []))[+m[2]] = b; else got[n] = b; fin(); };
     const bad = () => { if (once) return; once = true; fin(); };
     try { const pr = ctx.decodeAudioData(ab, ok, bad); if (pr && pr.then) pr.then(ok, bad); } catch (e) { bad(); }
   }
@@ -9890,14 +9892,14 @@ function hawkHands() {
 // ===== HCOG Classic: the open holographic sight, built for this game from the person's own pictures of it =====
 // Two slim arms hooked inward at the tips, a red lamp inside each; a pale light line lying in the dip between them; a small red
 // dot at the aim point; behind them a six-sided housing with a ribbed wheel, two boxes on the left, a small wheel on the right,
-// louvres, and a clamp over the gun's top strap. Files beside the page (hcog/): sight.json (as gun.json) and JPEG maps.
+// louvres, and a clamp over the gun's top strap. Files beside the page (hcog2/): sight.json (as gun.json) and JPEG maps.
 // Sources: Library, hawk-50/hcog/.
 //   at: the mount point in weapon space (under the arms) · eye: from the arms to the eye when aiming
 const HCO = { ready: false, parts: null, wave: 1.25, lamp: 3.2 };
 const HC_MOUNT = { hawk: { at: [0, 0.0208, -0.048], eye: 0.491 } };
 async function hcogInit() {
   if (typeof DecompressionStream !== 'undefined' && typeof createImageBitmap !== 'undefined' && typeof fetch !== 'undefined')
-    for (let n = 0; n < 3 && !HCO.ready; n++) { try { await hcogLoad('hcog/'); HCO.ready = true; } catch (err) { console.warn('HCOG unavailable:', err && err.message); await new Promise(r => setTimeout(r, 400)); } }
+    for (let n = 0; n < 3 && !HCO.ready; n++) { try { await hcogLoad('hcog2/'); HCO.ready = true; } catch (err) { console.warn('HCOG unavailable:', err && err.message); await new Promise(r => setTimeout(r, 400)); } }
   if (!HCO.ready) for (const k in WEAPON_OPTICS) { const i = WEAPON_OPTICS[k].indexOf('hcog'); if (i >= 0) WEAPON_OPTICS[k].splice(i, 1); }
 }
 async function hcogLoad(dir) {
