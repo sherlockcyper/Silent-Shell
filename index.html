@@ -6637,6 +6637,7 @@ const SMOKETRAIL = {
     kar98:    { life: 2.6, w: 0.75, haze: 0.88, core: 1.0, amp: 0.15 },
     garand:   { life: 2.1, w: 0.62, haze: 0.78, core: 0.95, amp: 0.14 },
     colt:     { life: 1.1, w: 0.36, haze: 0.48, core: 0.72, amp: 0.08 },
+    hawk:     { life: 2.0, w: 0.6, haze: 0.74, core: 0.92, amp: 0.13 },
     thompson: { life: 1.35, w: 0.42, haze: 0.48, core: 0.78, amp: 0.1 },
     mp40:     { life: 1.35, w: 0.42, haze: 0.48, core: 0.78, amp: 0.1 },
   },
@@ -6798,17 +6799,20 @@ const BOLT = {
   speed: 200,
   R: 0.055,                                  // the radius of its glow (m); the white core is about a fifth of it
   minH: 0.0036, maxH: 0.0088,                // that radius held between these fractions of the screen height: still a clear streak far off, slim up close
-  len: { thompson: 2.5, mp40: 2.5, colt: 1.9, garand: 3.1, kar98: 3.6 },   // long streaks you can follow through the air (Battlefield style)
+  len: { thompson: 2.5, mp40: 2.5, colt: 1.9, garand: 3.1, kar98: 3.6, hawk: 4.2 },   // long streaks you can follow through the air (Battlefield style)
   glow: 1.3,                                 // overall brightness of the streak in the air
   surf: 0.3,                                 // how much light it throws on the surfaces it passes and strikes (low: no glare on walls and ground)
-  thick: { kar98: 1.15, garand: 1.08 },
+  thick: { kar98: 1.15, garand: 1.08, hawk: 1.12 },
+  v: { hawk: 457 },                          // rounds that fly at their own speed: the streak keeps time with them
   own: { len: 1.35, k: 0.85 },
   col: [1.0, 0.52, 0.14],
 };
 // the strike of a round (its dust, sparks, blood and their sound) waits for the bolt to reach it; the hit itself, the
 // damage and the hit marker, stays instant
 const FXQ = [];
-function fxLater(dist, fn) { const dl = boltStyle() === 'bf' ? dist / BOLT.speed : 0; if (dl < 0.01) fn(); else FXQ.push({ t: dl, fn }); }
+const boltK = (wk) => BOLT.v[wk] ? BOLT.speed / BOLT.v[wk] : 1;   // how much sooner than the others' its effects come
+function fxLater(dist, fn) { fxLaterG(dist, fn); }
+function fxLaterG(dist, fn) { const dl = boltStyle() === 'bf' ? dist / BOLT.speed : 0; if (dl < 0.01) fn(); else FXQ.push({ t: dl, fn }); }
 const boltStyle = () => (typeof GAME !== 'undefined' && GAME.opts.tracers) || 'bf';
 function boltSide(shooter) {
   if (!shooter || shooter.isPlayer || (typeof PLY !== 'undefined' && shooter === PLY.ent)) return 'ally';
@@ -6823,7 +6827,7 @@ function spawnBolt(a, b, shooter, wkey, impact) {
   if (st === 'classic') { spawnTracer(a, b, [1, 0.72, 0.4], shooter && shooter.isPlayer ? 420 : 330, shooter && shooter.isPlayer ? 0.018 : 0.022); return; }
   const L = vdist(a, b); if (L < 0.5) return;
   const side = boltSide(shooter), col = BOLT.col, own = !!(shooter && shooter.isPlayer), len = (BOLT.len[wkey] || 1.8) * (own ? BOLT.own.len : 1);
-  const t = { a: a.slice(), b: b.slice(), d: vscale(vsub(b, a), 1 / L), L, t: 0, speed: BOLT.speed * rand(0.96, 1.04), col, len, k: (BOLT.thick[wkey] || 1) * (own ? BOLT.own.k : 1), impact: !!impact, bolt: true, side, ph: rand(0, TAU) };
+  const t = { a: a.slice(), b: b.slice(), d: vscale(vsub(b, a), 1 / L), L, t: 0, speed: BOLT.v[wkey] || BOLT.speed * rand(0.96, 1.04), col, len, k: (BOLT.thick[wkey] || 1) * (own ? BOLT.own.k : 1), impact: !!impact, bolt: true, side, ph: rand(0, TAU) };
   // the bolt carries a small travelling light while it is near the camera
   if (Math.min(vdist(a, CAM.p), vdist(b, CAM.p)) < 25 || L < 25) { t.light = { p: a.slice(), c: col, i: 5 * BOLT.surf, t: 0, life: L / t.speed + 0.05 }; LIGHTS.push(t.light); }
   FX.tracers.push(t);
@@ -6925,6 +6929,7 @@ function updateFX(dt) {
       }
     }
   }
+  hawkTick(dt);
   for (let i = FXQ.length - 1; i >= 0; i--) { const q = FXQ[i]; q.t -= dt; if (q.t <= 0) { FXQ.splice(i, 1); q.fn(); } }
   for (let i = FX.tracers.length - 1; i >= 0; i--) {
     const t = FX.tracers[i]; t.t += dt;
@@ -7139,6 +7144,7 @@ const FLASH_PROF = {
   garand: { len: 0.3, wid: 0.095, star: 0.13, n: 3, glow: 0.42, cell: 2 },
   kar98: { len: 0.34, wid: 0.105, star: 0.145, n: 3, glow: 0.48, cell: 2 },
   colt: { len: 0.085, wid: 0.05, star: 0.07, n: 2, glow: 0.22, cell: 1 },
+  hawk: { len: 0.27, wid: 0.1, star: 0.14, n: 3, glow: 0.46, cell: 2 },
 };
 // volumetric flash: crossed flame planes around the bore axis (thin when seen from behind, full from the
 // side), a camera-facing star and a glow. o: { k, rot, var[], starK, sideK, glowK, lenK, up }
@@ -7797,7 +7803,7 @@ function lugerVoice(ctx) {
   else B.luger_far = [mkBuf(ctx, GUNSND.luger.len + 0.7, gunSynth(GUNSND.luger, true))];
 }
 function webleyVoice(ctx) {
-  lugerVoice(ctx); wgsDecode(ctx);
+  lugerVoice(ctx); wgsDecode(ctx); hawkSndDecode(ctx);
   const B = AU.buf, arr = (x) => Array.isArray(x) ? x : x ? [x] : [];
   const src = arr(B.pistol); if (!src.length || B.webley) return;
   // resample to rate r (< 1: deeper and longer), add layers per channel, then bring the peak back to the source's
@@ -7837,6 +7843,7 @@ function webleyVoice(ctx) {
 function gunFallback(ctx) {
   try { webleyVoice(ctx); } catch (e) { console.warn(e); }   // first: the Webley is made from the library's pistol when it is there
   for (const k in GUNSND) if (!AU.buf[k]) { const o = GUNSND[k]; AU.buf[k] = [0, 1].map(() => mkBuf(ctx, o.len, gunSynth(o))); if (!AU.buf[k + '_far']) AU.buf[k + '_far'] = [mkBuf(ctx, o.len + 0.7, gunSynth(o, true))]; }
+  if (!AU.buf.hawk) { AU.buf.hawk = AU.buf.webley; AU.buf.hawk_far = AU.buf.webley_far; }   // until its own sounds are decoded
 }
 // a gunshot = the close shot (stereo, transient-rich) + its own reverberant tail. Each shooter owns one
 // tail voice: every new shot fades the previous tail, so automatic fire rolls out as one continuous
@@ -7860,6 +7867,8 @@ const MKDRY = { hold: 0.3, fade: 0.09 };
 const GUNREC = {
   thompson: { vol: 0.85, cut: 0.02, rev: 0, echo: 0, revBot: 0, revIn: 0.1, tails: true, tailVol: 1, tailBot: 0.85, tailTc: 0.11, tailTcBot: 0.06, tailAt: { village: 0.015, forest: 0.014, room: 0.005, store: 0.008 } },
   mp40: { vol: 0.85, cut: 0.006, rev: 0.12, echo: 0, revBot: 0.14, revIn: 0.3, inCut: 0.16, inFade: 0.05, dryCut: 0.11, dryFade: 0.035 },
+  // the Hawk .50: slow heavy single shots, each with room to roll away; the shot before goes on fading under the next one
+  hawk: { vol: 1, cut: 0.05, rev: 0, echo: 0, revBot: 0, revIn: 0.08, tails: true, tailVol: 1.35, tailBot: 1, tailTc: 0.32, tailTcBot: 0.12, tailAt: { village: 0.012, forest: 0.012, room: 0.004, store: 0.006 } },
 };
 const RECLAST = {};
 // never the same round twice in a row (a repeated sample is what makes a burst sound machine-made)
@@ -8176,7 +8185,7 @@ const sfxCasing = (p, big) => sfx('casing', { pos: p, vol: big ? 0.25 : 0.18, ra
 const BLSND = {
   near: 0.75, whiz: 2.2, by: 6, crack: 14,                       // miss distances [m]
   vol: { near: 1.0, whiz: 0.78, by: 0.6, crack: 0.8, ric: 0.8 },
-  v0: { garand: 853, kar98: 760, mp40: 400, colt: 350, thompson: 280, webley: 190 }, drag: { garand: 0.0009, kar98: 0.0009 }, dragP: 0.0028,
+  v0: { garand: 853, kar98: 760, mp40: 400, colt: 350, thompson: 280, webley: 190, hawk: 457 }, drag: { garand: 0.0009, kar98: 0.0009 }, dragP: 0.0028,
   pass: 60,                                                      // how fast the sound crosses the stereo field [m/s]
   gap: 0.05, t: -9,                                              // the least time between two passes in a burst [s]
   ric: { metal: [0.3, 0.45], stone: [0.1, 0.6], brick: [0.08, 0.5], cobble: [0.1, 0.6], concrete: [0.1, 0.6], dirt: [0, 0.35], sand: [0, 0.15], wood: [0, 0.08] },   // chance: square on, and what a grazing hit adds
@@ -8201,7 +8210,8 @@ function bulletPass(eye, d, end, wk) {
   const B = BLSND, ph = eyeOf(me), t = vdot(vsub(ph, eye), d); if (t <= 2 || t >= vdist(eye, end) + 1) return;
   const cp = vmad(eye, d, t), md = vdist(cp, ph); if (md > B.crack) return;
   const M = blFast(wk, t), sup = M > 1, kind = md < B.near ? 'near' : md < B.whiz ? 'whiz' : md < B.by ? 'by' : '';
-  if (md < 1.6) fxLater(t, () => { if (!me.alive) return; CAM.shake = Math.max(CAM.shake, 0.12); suppress(0.25); });
+  const bk = boltK(wk), bv = BOLT.speed / bk;
+  if (md < 1.6) fxLater(t * bk, () => { if (!me.alive) return; CAM.shake = Math.max(CAM.shake, 0.12); suppress(0.25); });
   if (!AU.ok || !kind && !sup) return;
   // behind a wall a round is not heard whizzing; its crack comes through muffled
   const open = md < 1 || losClear(ph, cp), now = AU.ctx.currentTime; if (!open && !sup) return;
@@ -8209,14 +8219,14 @@ function bulletPass(eye, d, end, wk) {
   if (kind && open) {
     const b = stepPick('bl_' + kind), pk = b ? blPeak(b) : 0, far = kind === 'by' ? 1 - 0.6 * (md - B.whiz) / (B.by - B.whiz) : 1;
     // fired from close by: the approach is cut short, so the peak still falls as the round goes by
-    const skip = Math.max(0, pk - t / BOLT.speed), p0 = vmad(cp, d, -B.pass * (pk - skip));
-    if (b) fxLater(Math.max(0, t - pk * BOLT.speed), () => {
+    const skip = Math.max(0, pk - t / bv), p0 = vmad(cp, d, -B.pass * (pk - skip));
+    if (b) fxLater(Math.max(0, (t - pk * bv) * bk), () => {
       if (!me.alive) return;
       blMove(sfx('bl_' + kind, { buf: b, off: skip, pos: p0, vol: B.vol[kind] * far, ref: 300, occl: false, norand: true, rate: rand(0.94, 1.07), pri: kind === 'near' ? 2 : 1.5 }), p0, d, B.pass);
     });
   }
   // the shock wave reaches the ear from the point of the path where the round was a moment before
-  if (sup) fxLater(t, () => {
+  if (sup) fxLater(t * bk, () => {
     if (!me.alive) return; const back = Math.min(t - 0.5, md / Math.sqrt(Math.max(0.05, M * M - 1))), k = kind === 'near' ? 0.9 : kind === 'whiz' ? 0.85 : 0.85 * B.whiz / Math.max(B.whiz, md) + 0.12;
     sfx('bl_crack', { buf: stepPick('bl_crack'), pos: vmad(cp, d, -back), vol: B.vol.crack * k * (M > 1.5 ? 1 : 0.75), ref: 300, occl: !open, norand: true, rate: rand(0.94, 1.08) * (M > 1.5 ? 0.95 : 1.1), lp: md > 3 ? 14000 * Math.exp(-(md - 3) / 9) : 0, rev: AMB && AMB.indoor ? 0.12 : 0.05, echo: AMB && AMB.indoor ? 0 : 0.12, pri: 2 });
   });
@@ -8520,11 +8530,13 @@ const WEAPONS = {
   colt: { ar: 'لوغر P08', en: 'LUGER P08', cls: 'مسدس', fire: 'semi', rpm: 450, dmg: [34, 22], range: [10, 26], head: 1.8, limb: 0.8, mag: 8, res: 96, reload: 1.9, reloadEmpty: 2.4, adsT: 0.14, spread: [2.2, 0.75], recoil: [1.3, 0.5], move: 1.05, snd: 'luger', pen: 0, fovADS: 0.92, tracer: 0, impulse: 2.0, casing: 0 },
   // .455 top-break revolver: two body hits put a man down, a head shot kills outright up close; a long, heavy double-action pull
   webley: { ar: 'ويبلي Mk VI', en: 'WEBLEY MK VI', cls: 'مسدس', fire: 'semi', rpm: 150, dmg: [72, 48], range: [10, 28], head: 2.2, limb: 0.8, mag: 6, res: 100, reload: 2.9, reloadEmpty: 2.9, adsT: 0.17, spread: [2.6, 0.75], recoil: [4.4, 1.1], move: 1.0, snd: 'webley', pen: 1, fovADS: 0.9, tracer: 0, impulse: 4.0, casing: 0, shake: 0.16, punchRoll: 2.5 },
+  // the Hawk .50, a primary (10g_hawk.js): slow heavy shots, 45 to the body at any distance, 1.5 times that to the head; its bullets fly (v0)
+  hawk: { ar: 'الصقر ‎.50', en: 'HAWK .50', cls: 'مسدس ثقيل', fire: 'semi', rpm: 168, dmg: [45, 45], range: [80, 90], head: 1.5, limb: 0.9, mag: 5, res: 120, reload: 2.1, reloadEmpty: 2.1, adsT: 0.2, spread: [2.5, 0], recoil: [3.4, 0], move: 1.05, snd: 'hawk', pen: 1, fovADS: 0.82, tracer: 0, impulse: 4.6, casing: 0, v0: 457, ownKick: true },
   // the wooden takedown bow (قوس خشبي, the user's own; the yew longbow without its files): hold fire to draw (0.8 s to full), let go to loose; a perfect loose just
   // after full draw. dmg = full draw for the menu's bar (the real figures are in LBC), no fall-off, arrows without end
   bow: { ar: 'قوس خشبي', en: 'TAKEDOWN BOW', cls: 'قوس', fire: 'draw', rpm: 60, dmg: [100, 100], range: [80, 90], head: 2.0, limb: 0.75, mag: 1, res: 0, inf: true, reload: 0.95, reloadEmpty: 0.95, adsT: 0.22, spread: [0, 0], recoil: [0.2, 0.1], move: 0.97, snd: 'bow', pen: 0, fovADS: 0.8, tracer: 0, impulse: 5, casing: 0 },
 };
-const PRIMARIES = ['thompson', 'garand', 'kar98', 'mp40', 'bow'];
+const PRIMARIES = ['thompson', 'garand', 'kar98', 'mp40', 'hawk', 'bow'];
 const MODELS = {}; // built meshes per weapon
 const BR = hexLin(0xd8a850), CU = hexLin(0xc87a48);
 const YZ = (x, y, z) => m4trs([x, y, z], 0, -PI / 2, 0); // cylinder along -Z starting at point
@@ -8532,8 +8544,10 @@ const XY = (x, y, z) => m4trs([x, y, z], 0, 0, -PI / 2);  // cylinder along +X s
 
 // ---------- ballistics ----------
 // shooter: entity (player or bot). returns hit info
-function fireBullet(shooter, o, d, w, isPlayer) {
-  let dmgMul = 1, origin = o.slice(), maxT = 200, pens = w.pen, travelled = 0;
+// B: a bullet in flight (hawkFlyOne): this step's stretch only, its effects at once. Gives on: true while nothing stopped it
+function fireBullet(shooter, o, d, w, isPlayer, B, L) {
+  let dmgMul = B ? B.mul ?? 1 : 1, origin = o.slice(), maxT = B ? L : 200, pens = B ? B.pens ?? w.pen : w.pen, travelled = B ? B.dist : 0;
+  const fxLater = B ? (t, fn) => fn() : fxLaterG;
   let firstHit = null;
   for (let iter = 0; iter < 3; iter++) {
     const wh = raycast(origin, d, maxT, { bullet: true });
@@ -8555,6 +8569,7 @@ function fireBullet(shooter, o, d, w, isPlayer) {
       if (isPlayer) hitMarker(killOnce(ch.ent, hp0), head, limb);
       return { p: ch.p, ent: ch.ent };
     }
+    if (B && !wh) { B.pens = pens; B.mul = dmgMul; return { p: vmad(origin, d, Math.max(0, maxT)), on: true }; }
     if (!wh) { return { p: vmad(origin, d, 120) }; }
     // world impact
     { const wp = wh.p.slice(), wn = wh.n.slice(), wm = wh.mat; fxLater(travelled + wh.t, () => { impactFX(wp, wn, wm, d, 1); sfx(impSnd(wm), { pos: wp, vol: 0.55, ref: 2.5, roll: 1.4, sos: true }); }); }
@@ -8596,6 +8611,7 @@ const WEAPON_OPTICS = {
   kar98: ['scope4', 'iron', 'reflex', 'nydar', 'lens'],
   colt: ['iron', 'nydar'],
   webley: ['iron'],
+  hawk: ['iron'],
 };
 // per-weapon mount height overrides (the Garand scope rides on high rings to clear the rear aperture)
 const OPTIC_AX = { garand: { scope4: 0.054 } };
@@ -9421,6 +9437,7 @@ function buildWeaponModels() {
     delete NY_MOUNT.colt; { const wo = WEAPON_OPTICS.colt || []; for (let i = wo.length - 1; i >= 0; i--) if (wo[i] !== 'iron') wo.splice(i, 1); }
   }
   if (WBM.ready) wbModel();   // the user's Webley in place of the procedural one
+  hawkModel();
   lbBuild();
 }
 
@@ -9525,6 +9542,346 @@ function wbModel() {
   // the grip on this frame: upright, square-butted, the trigger lower under the bore than on the procedural one
   W_.hands = { R: H([0.0175, -0.096, 0.037], [0, -0.3, -0.954], [-1, 0, 0.08], 'trigger'), L: H([-0.012, -0.135, 0.045], [0.35, -0.3, -0.89], [0.7, 0.7, 0], 'cup'), M: H([-0.012, -0.143, 0.052], [0, -0.1, -0.995], [1, 0, 0], 'hold') };
   W_.ugDraw = (push, wm) => push(PT.body, wm);
+}
+// ---- 10g_hawk.js ----
+// ===== Hawk .50: a heavy five-shot revolver of the game's own design, carried as a primary =====
+// Fired one-handed with slow, hard, very accurate shots: 45 to the body, 1.5 times that to the head, no fall-off with
+// distance, 168 rounds a minute, and real bullets that take time to arrive (457 m/s, a slight drop). The recoil throws the
+// barrel up and to the right about the wrist and the hand brings it all the way back before the next shot can go.
+// The gun cocks itself: each shot drives the hammer back and turns the cylinder, and a counter drum in a window under the
+// rear sight shows what is left. It is loaded by the whole cylinder: thumb the catch and the arbor springs forward, a flick
+// of the wrist to the left throws the spent cylinder out of the open window, the off hand brings a full one, pushes it in
+// and runs the arbor home with its fingers, then leaves it spinning.
+// Files beside the page (hawk/): gun.json (gzip in base64, parts as the Webley's, with the hands' holds), JPEG maps, and
+// hawk_snd.json. Model, textures and sounds were made for this game. Sources: Library, hawk-50/README.md.
+const HWK = {
+  ready: false,
+  v: 457, g: 9.8, zero: 50, max: 260,         // bullet speed [m/s], gravity, the distance at which it crosses the line of sight, reach [m]
+  lens: 0.6, lensA: 0.63,                     // the view-model's own lens at the hip and aimed (vertical, radians)
+  hip: { n: [0.0695, -0.017, -0.49], f: [-0.075, 0.035, -1], u: [0.03, 1, 0] },   // the rear notch in the picture, where the barrel points, which way is up
+  eye: 0.4,                                   // eye to rear sight, aimed
+  // recoil, read off the reference frame by frame: share of the full throw against seconds after the shot
+  kick: [[0, 0], [0.018, 0.76], [0.036, 1], [0.066, 0.64], [0.11, 0.53], [0.2, 0.335], [0.25, 0.11], [0.283, 0], [0.315, -0.13], [0.36, 0]],
+  throwA: { p: [0.018, -0.03, 0.045], r: [-0.085, 0.35, -0.235] },   // the full throw: the notch's shift [m] and yaw, pitch, roll about it
+  cam: { up: 0.0192, side: 0.0045, rise: 0.05, back: 0.3, keep: 0.06 },   // the view's own kick [rad], [s]
+  // the reload, seconds: cocked up to the side, the catch, the flick, the new cylinder, home, the spin, back
+  T: { latch: 0.17, open: 0.3, out: 0.535, hand: 0.8, at: 1.0, push: 1.13, seat: 1.23, lock: 1.31, spin: 1.37, gone: 1.5 },
+  hammer: 26 * PI / 180, trig: 0.21, slide: 0.057,
+  fly: [], drop: null,
+};
+// the gun's way through the reload: t, where the notch stands [m, camera], where the barrel points, which way is up
+HWK.keys = [
+  [0.00, null],
+  [0.13, [0.115, -0.045, -0.46], [-0.42, 0.40, -0.80], [0.42, 0.88, 0.2]],
+  [0.22, [0.128, -0.052, -0.46], [-0.50, 0.42, -0.75], [0.46, 0.86, 0.2]],
+  [0.30, [0.128, -0.054, -0.46], [-0.50, 0.41, -0.75], [0.46, 0.86, 0.2]],
+  [0.35, [0.123, -0.040, -0.45], [-0.20, 0.58, -0.79], [0.18, 0.78, 0.60]],
+  [0.40, [0.106, -0.034, -0.45], [0.05, 0.64, -0.77], [-0.08, 0.77, 0.63]],
+  [0.45, [0.006, -0.050, -0.45], [0.36, 0.56, -0.74], [-0.44, 0.74, 0.50]],
+  [0.50, [-0.034, -0.080, -0.455], [-0.12, 0.34, -0.93], [-0.12, 0.92, 0.36]],
+  [0.55, [-0.022, -0.090, -0.46], [-0.52, 0.12, -0.84], [0.02, 0.98, 0.16]],
+  [0.63, [-0.002, -0.092, -0.46], [-0.64, 0.09, -0.76], [0.05, 0.98, 0.08]],
+  [0.74, [0.045, -0.060, -0.46], [-0.72, 0.20, -0.66], [0.18, 0.96, 0.10]],
+  [0.84, [0.115, -0.028, -0.46], [-0.66, 0.42, -0.62], [0.42, 0.88, 0.16]],
+  [0.93, [0.134, -0.050, -0.46], [-0.55, 0.44, -0.71], [0.48, 0.85, 0.16]],
+  [1.02, [0.136, -0.060, -0.46], [-0.53, 0.42, -0.73], [0.48, 0.85, 0.16]],
+  [1.17, [0.137, -0.058, -0.46], [-0.53, 0.42, -0.73], [0.48, 0.85, 0.16]],
+  [1.24, [0.142, -0.050, -0.462], [-0.55, 0.44, -0.71], [0.48, 0.85, 0.16]],
+  [1.40, [0.130, -0.054, -0.46], [-0.51, 0.41, -0.75], [0.47, 0.86, 0.18]],
+  [1.60, [0.126, -0.052, -0.46], [-0.48, 0.38, -0.78], [0.44, 0.88, 0.2]],
+  [1.74, [0.075, -0.070, -0.47], [-0.20, 0.06, -0.97], [0.12, 0.99, 0.05]],
+  [1.88, [0.060, -0.045, -0.48], [-0.06, 0.06, -1], [0.0, 1, 0.05]],
+  [2.02, null], [2.1, null],
+];
+// looking the gun over (I, or a tap on its icon): its left side with the engraving, the cylinder set spinning, then its right
+HWK.lookKeys = [
+  [0.00, null],
+  [0.50, [0.105, -0.022, -0.40], [-0.80, 0.20, -0.56], [0.22, 0.97, 0.06]],
+  [0.95, [0.112, -0.016, -0.385], [-0.86, 0.16, -0.48], [0.16, 0.98, 0.02]],
+  [1.65, [0.108, -0.020, -0.39], [-0.80, 0.24, -0.55], [0.26, 0.96, 0.08]],
+  [2.20, [0.005, -0.030, -0.40], [0.50, 0.34, -0.80], [-0.42, 0.86, 0.26]],
+  [2.65, [-0.005, -0.026, -0.395], [0.58, 0.36, -0.73], [-0.46, 0.84, 0.28]],
+  [3.15, null], [3.2, null],
+];
+// ---- its sounds (hawk/hawk_snd.json, base64): five takes of the report, its echo for each place (two each), two distant
+// versions, and every moment of the reload. Until they are decoded, or if they cannot be, the Webley's voice stands in.
+const HSN = { url: 'hawk/hawk_snd.json', data: null, ctx: null, busy: false };
+async function hawkSndInit() {
+  for (let n = 0; n < 3 && !HSN.data; n++) {
+    try { const r = await fetch(HSN.url); if (!r.ok) throw new Error('HTTP ' + r.status); HSN.data = await r.json(); if (HSN.ctx) hawkSndDecode(HSN.ctx); }
+    catch (err) { console.warn('Hawk sounds unavailable:', err && err.message); await new Promise(r => setTimeout(r, 500)); }
+  }
+}
+function hawkSndDecode(ctx) {
+  HSN.ctx = ctx; if (!HSN.data || HSN.busy) return; HSN.busy = true;
+  const names = Object.keys(HSN.data), got = {}, rx = /^(.*)_(\d+)$/; let left = names.length;
+  const fin = () => {
+    if (--left > 0) return; const B = AU.buf; HSN.data = {};
+    for (const k in got) { const v = Array.isArray(got[k]) ? got[k].filter(Boolean) : got[k]; if (Array.isArray(v) ? v.length : v) B[k] = v; }
+    if (B.hwk_shot) { B.hawk = B.hwk_shot; if (B.hwk_far) B.hawk_far = B.hwk_far; }
+  };
+  for (const n of names) {
+    let ab;
+    try { const s = atob(HSN.data[n]), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); ab = u.buffer; } catch (e) { fin(); continue; }
+    let once = false;
+    const ok = (b) => { if (once) return; once = true; b._off = leadTrim(b); const m = rx.exec(n); if (m) (got[m[1]] || (got[m[1]] = []))[+m[2]] = b; else got[n] = b; fin(); };
+    const bad = () => { if (once) return; once = true; fin(); };
+    try { const pr = ctx.decodeAudioData(ab, ok, bad); if (pr && pr.then) pr.then(ok, bad); } catch (e) { bad(); }
+  }
+}
+hawkSndInit();
+async function hawkInit() {
+  if (typeof DecompressionStream === 'undefined' || typeof createImageBitmap === 'undefined' || typeof fetch === 'undefined') return;
+  for (let n = 0; n < 3 && !HWK.ready; n++) {
+    try { await hawkLoad('hawk/'); HWK.ready = true; } catch (err) { console.warn('Hawk model unavailable:', err && err.message); await new Promise(r => setTimeout(r, 400)); }
+  }
+}
+async function hawkLoad(dir) {
+  const get = async (f) => { const r = await fetch(dir + f); if (!r.ok) throw new Error(f + ' HTTP ' + r.status); return r; };
+  const jpg = {}, want = ['metal', 'soft'].flatMap(a => ['col', 'nrm', 'orm'].map(k => a + '_' + k)).concat('far_col', 'far_orm');
+  const [j] = await Promise.all([get('gun.json').then(r => r.json()), ...want.map(async f => { jpg[f] = await (await get(f + '.jpg')).blob(); })]);
+  const s = atob(j.gz), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
+  const ab = await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(), S = gunParts(ab), H = S.H;
+  const img = (f) => async () => createImageBitmap(jpg[f], { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+  // material table as the Kar98k's: base colour, colour layer | metal, rough, data layer, - | normal scale | -, occlusion, -, 1 + lacquer
+  const table = (ms) => { const T = { mb: new Float32Array(48), mp: new Float32Array(48), mns: new Float32Array(12), mx: new Float32Array(48) }; ms.forEach((m, i) => { T.mb.set([...m.base, 0], i * 4); T.mp.set([m.metal, 1, m.nl ?? 0, m.orm ?? -1], i * 4); T.mns[i] = 1; T.mx.set([0, 1, 0, m.coat ?? 0], i * 4); }); return T; };
+  const pages = async (n, ms) => Object.assign(table(ms), { ct: await chTexArray([img(n + '_col')], gl.SRGB8_ALPHA8), dt: await k98Pack([[img(n + '_nrm'), img(n + '_orm')]]) });
+  const gun = await pages('metal', [{ base: HWT.steel, metal: 0.97, coat: 1 }]);
+  const soft = await pages('soft', [{ base: HWT.wood, metal: 0, coat: 1 + HWT.lacquer }, { base: [1, 1, 1], metal: 0.95, coat: 1 }, { base: [1, 1, 1], metal: 0, coat: 1.25 }]);
+  const far = Object.assign(table([{ base: [1, 1, 1], metal: 1, nl: -1, orm: 0 }]), { ct: await chTexArray([img('far_col')], gl.SRGB8_ALPHA8), dt: await chTexArray([img('far_orm')], gl.RGBA8) });
+  const sets = { gun, soft, far }; for (const k in S.parts) S.parts[k].set = sets[H.parts[k].set];
+  const f32 = ([o, n]) => new Float32Array(ab.slice(S.B0 + o, S.B0 + o + n * 4));
+  Object.assign(HWK, { parts: S.parts, A: H.anchors, col: f32(H.col), cylCol: f32(H.cylCol), holds: H.hands || null });
+  if (!P.gun) P.gun = program(GUN_VS, GUN_FS);
+}
+const HWT = { wood: [1, 0.94, 0.9], steel: [0.9, 0.92, 0.97], lacquer: 0.55 };   // tints, and how strongly the lacquer on the walnut shines
+function hawkModel() {
+  if (!HWK.ready) { if (MODELS.webley) MODELS.hawk = MODELS.webley; return; }   // its files did not come: the other revolver stands in, nothing breaks
+  const A = HWK.A, PT = HWK.parts, H = (K, pa, pn, pose) => ({ K, pa, pn, pose });
+  const hip = hawkPose(HWK.hip.n, HWK.hip.f, HWK.hip.u), [yaw, pitch, roll] = hawkEuler(hip);
+  MODELS.hawk = {
+    hawk: true, ug: true, pistol: true, oneHand: true, revolver: true, ugDraw: hawkDraw, vmState: hawkVMState, vmLocal: hawkLocal, vmFlash: hawkGapFlash, ammoShown: hawkAmmo,
+    handCols: () => [HWK.cgrid || (HWK.cgrid = hcMesh(hcTris(HWK.col)))], parts: PT,
+    body: PT.far, bodyTP: PT.far, mag: PT.farCyl, clipOnlyReload: true, col: HWK.col, muzzle: A.Muzzle, eject: [-0.03, A.Cyl[1], -0.04],
+    sightY: A.Notch[1], adsPitch: 0, adsZ: -HWK.eye - A.Notch[2], hip: [hip[12], hip[13], hip[14]], vmRot: [yaw, pitch, roll], vmFov: HWK.lens, vmFovA: HWK.lensA,
+    vmArmR: { S: [0.2, -0.42, 0.05], pole: [0.75, -1, 0.35] },
+    hands: { R: H([0.0165, -0.078, 0.046], [0, -0.3, -0.954], [-1, 0, 0.05], 'trigger'), L: H([-0.012, -0.112, 0.056], [0.35, -0.3, -0.89], [0.7, 0.7, 0], 'cup'), M: H([-0.026, -0.02, -0.037], [0, 0.6, -0.8], [1, 0, 0], 'hold') },
+  };
+  hawkReset();
+}
+// a frame from the notch's place, the barrel's direction and an up hint
+function hawkPose(n, f, u) {
+  const Z = vscale(vnorm(f), -1), X = vnorm(vcross(u, Z)), Y = vcross(Z, X), N = HWK.A.Notch;
+  return m4basis(X, Y, Z, [0, 1, 2].map(i => n[i] - X[i] * N[0] - Y[i] * N[1] - Z[i] * N[2]));
+}
+// yaw, pitch, roll of a frame, as rotBasis takes them (Ry Rx Rz)
+function hawkEuler(M) { const p = Math.asin(clamp(-M[9], -1, 1)); return [Math.atan2(M[8], M[10]), p, Math.atan2(M[1], M[5])]; }
+// ---- the parts' own movements ----
+// chambers: 0 a live round, 1 a fired case, 2 empty. n: shots since the cylinder went in (which chamber is on top)
+function hawkReset() { HWK.st = { shot: VM.cycT0, n: 0, ch: [0, 0, 0, 0, 0], ang: 0, dr: { x: 5, v: 0, to: 5, d: 5 }, spun: -9, ws: null }; }
+function hawkFill(st, m) { st.n = 0; for (let k = 0; k < 5; k++) st.ch[k] = k < m ? 0 : 2; }
+const hawkLoaded = (ws) => Math.min(5, (ws.kept || 0) + (ws.resv ?? 99));
+// what the counters show: the rounds leave with the old cylinder and are there again when the new one is home
+function hawkAmmo(A, ws) {
+  if (ws.s !== 'reload' || ws.kept === undefined) return [A.mag, A.res];
+  if (ws.t < HWK.T.out) return [A.mag, A.res];
+  return ws.t < HWK.T.seat ? [0, A.res] : [hawkLoaded(ws), A.res - (hawkLoaded(ws) - ws.kept)];
+}
+function hawkCurve(K, t) {   // monotone cubic through the keys (no overshoot between them)
+  if (t <= K[0][0]) return K[0][1]; const n = K.length; if (t >= K[n - 1][0]) return K[n - 1][1];
+  let i = 0; while (t > K[i + 1][0]) i++;
+  const sl = (a) => (K[a + 1][1] - K[a][1]) / (K[a + 1][0] - K[a][0]), h = K[i + 1][0] - K[i][0], d = sl(i);
+  const tan = (a) => { if (a === 0 || a === n - 1) return a ? 0 : sl(0); const p = sl(a - 1), q = sl(a); return p * q <= 0 ? 0 : 2 * p * q / (p + q); };
+  const m0 = tan(i), m1 = tan(i + 1), u = (t - K[i][0]) / h, u2 = u * u, u3 = u2 * u;
+  return (2 * u3 - 3 * u2 + 1) * K[i][1] + (u3 - 2 * u2 + u) * h * m0 + (3 * u2 - 2 * u3) * K[i + 1][1] + (u3 - u2) * h * m1;
+}
+// one frame of the first-person state: counter, cylinder, hammer, trigger, catch, arbor, and what the off hand does
+function hawkVMState(ws, now, hs) {
+  const st = HWK.st || (hawkReset(), HWK.st), A = PLY.ammo && PLY.ammo[PLY.cur] || { mag: 5, res: 0 }, T = HWK.T, HF = MODELS.hawk.hands;
+  const rel = ws.s === 'reload', t = rel ? ws.t : 0, [shown] = hawkAmmo(A, ws), dt = clamp(now - (st.now ?? now), 0, 0.05); st.now = now;
+  if (rel && ws.kept === undefined) { ws.kept = A.mag; ws.resv = A.res; }
+  // a shot: this chamber's round is spent, the next one is brought up
+  if (VM.cycT0 !== st.shot) { st.shot = VM.cycT0; if (now - st.shot < 0.5) { st.ch[((st.n % 5) + 5) % 5] = 1; st.n++; } }
+  const ts = now - st.shot;
+  // the reload's two moments: out with the old cylinder, home with the new
+  if (rel && ws !== st.ws) { st.ws = ws; st.outed = st.seated = false; }
+  if (rel && t >= T.out && !st.outed) { st.outed = true; hawkThrow(st.ch.slice(), st.ang); }
+  if (rel && t >= T.seat && !st.seated) { st.seated = true; hawkFill(st, hawkLoaded(ws)); }
+  if (!(rel && t < T.seat && t >= T.out) && !(rel && t < T.out)) { let live = 0; for (const c of st.ch) live += c === 0 ? 1 : 0; if (live !== shown) hawkFill(st, shown); }
+  // cylinder: a fifth of a turn a shot; spun by the hand as it leaves, dying away on a chamber
+  const sp = rel && t > T.spin ? t - T.spin : 9, sw = ws.s === 'switch' && ws.swapped ? ws.t - ws.d * 0.45 : 9, lk = HX.ins ? HX.ins.t - 0.7 : 9;
+  const run = (x, d, turns) => x >= 0 && x < d ? -turns * TAU * Math.pow(1 - x / d, 2.4) : 0;
+  st.ang = -(st.n - 1 + (ts < 0 ? 1 : smooth(clamp((ts - 0.03) / 0.075, 0, 1)))) * TAU / 5 + (st.n === 0 ? -TAU / 5 : 0) + run(sp, 0.72, 4) + run(sw, 0.55, 2) + run(lk, 0.95, 5);
+  if (HX.ins && lk >= 0 && !HX.ins.spun) { HX.ins.spun = true; sfx('hwk_spin', { vol: 0.5, rev: 0 }); }
+  // the counter's drum: a stiff little spring that clicks over the next figure and settles
+  { const D = st.dr; if (shown !== D.d) { D.to += ((shown - D.d + 9) % 6) - 3; D.d = shown; D.at = now + (ts < 0.1 ? 0.03 - ts : 0); }
+    if (now >= (D.at || 0)) for (let n = Math.max(1, Math.ceil(dt * 480)), h = dt / n, i = 0; i < n; i++) { D.v += (5200 * (D.to - D.x) - 62 * D.v) * h; D.x += D.v * h; } }
+  // the hammer falls, and the recoil cocks it again for the next round; after the last one it stays down
+  const armed = rel ? (t < T.lock ? ws.kept > 0 && t < T.open ? 1 : t < T.open + 0.06 && ws.kept > 0 ? 1 - smooth((t - T.open) / 0.06) : 0 : smooth(clamp((t - T.lock) / 0.05, 0, 1))) : A.mag > 0 ? 1 : 0;
+  const ham = HWK.hammer * (ts < 0.36 && !rel ? (ts < 0.009 ? 1 - ts / 0.009 : ts < 0.03 ? 0 : armed * smooth(clamp((ts - 0.03) / 0.05, 0, 1))) : armed);
+  const trg = HWK.trig * (ts < 0 ? 0 : ts < 0.03 ? 1 : ts < 0.13 ? 1 - smooth((ts - 0.03) / 0.1) : 0);
+  // the catch is thumbed, the arbor springs clear of the cylinder; the off hand's fingers run it back in
+  const lat = rel ? smooth(clamp((t - T.latch) / 0.06, 0, 1)) * (1 - smooth(clamp((t - T.lock + 0.03) / 0.04, 0, 1))) : 0;
+  const o = rel ? clamp((t - T.open) / 0.055, 0, 1) : 0, arb = !rel ? 0 : t < T.seat + 0.02 ? (o < 1 ? o * o : 1 - 0.09 * Math.exp(-(t - T.open - 0.055) * 26) * Math.abs(Math.sin((t - T.open - 0.055) * 60))) : 1 - smooth(clamp((t - T.seat - 0.02) / (T.lock - T.seat - 0.02), 0, 1));
+  const fg = FG.ready && FG.H.hawk, rh = { M: fg ? fg.R.rest.Mc : handFrame(HF.R, hs), pose: HF.R.pose, name: 'rest' };
+  const KS = { hawk: true, tilt: [0, 0, 0, 0, 0, 0], parts: [], rh, lh: { M: handFrame(HF.M, hs), pose: 'hold', name: 'rest' }, lhLock: true, gen: { magOff: [0, 0, 0], magVis: true, cu: 0 },
+    digit: st.dr.x, ang: st.ang, ham, trg, lat, arb, ch: st.ch, cyl: !rel || t < T.out || t >= T.seat, t };
+  return KS;
+}
+const hawkRX = (p, a) => m4mul(m4trs(p, 0, a, 0), m4trs([0, 0, 0], 0, 0, 0));
+// where the off hand is, in the camera's space, and the new cylinder with it
+const HWL = {
+  park: [-0.2, -0.52, -0.2],                                  // out of the picture
+  // the cylinder's way in, from its seat in the frame: t, [x, y, z] in weapon space
+  way: [[0.8, [-0.23, -0.12, 0.03]], [0.92, [-0.125, -0.045, 0.012]], [1.0, [-0.082, -0.020, 0.005]], [1.07, [-0.052, -0.006, 0.001]], [1.13, [-0.034, 0, 0]], [1.23, [0, 0, 0]]],
+};
+function hawkWay(t) { const W = HWL.way; return [0, 1, 2].map(i => hawkCurve(W.map(k => [k[0], k[1][i]]), t)); }
+// the pose in camera space with the reload's path and the recoil laid over what every weapon does (bob, sway, breath)
+function hawkLocal(local, KS, ws, now, a, dt) {
+  const st = HWK.st, T = HWK.T;
+  if (ws.s === 'reload') {
+    const hip = HWK.hipM || (HWK.hipM = hawkPose(HWK.hip.n, HWK.hip.f, HWK.hip.u));
+    local = m4mul(local, m4mul(m4invRigid(hip), hawkPath(ws.t)));
+  }
+  if (HX.ins && ws.s !== 'reload') {
+    const I = HX.ins, hip = HWK.hipM || (HWK.hipM = hawkPose(HWK.hip.n, HWK.hip.f, HWK.hip.u)), P = hawkPath(I.t, HWK.lookKeys);
+    local = m4mul(local, m4mul(m4invRigid(hip), I.out < 1 ? fgMix(hip, P, I.out) : P));
+  }
+  const ts = now - st.shot, u = ts >= 0 && ts < 0.36 ? hawkCurve(HWK.kick, ts) * (PLY.crouch ? 0.9 : 1) * (st.amp || 1) : 0;
+  if (u) {
+    const P = HWK.throwA, n = m4xf(local, HWK.A.Notch), R = m4trs([0, 0, 0], P.r[0] * u, P.r[1] * u, P.r[2] * u), d = vscale(P.p, u);
+    local = m4mul(m4mul(m4trs(vadd(n, d), 0, 0, 0), R), m4mul(m4trs(vscale(n, -1), 0, 0, 0), local));
+  }
+  // ---- the off hand: only in the picture to load ----
+  const park = handFrame({ K: HWL.park, pa: [0.3, 0.8, -0.5], pn: [0.9, 0, 0.4] }, 1), H = FG.ready && FG.H.hawk && FG.H.hawk.L, t = ws.t;
+  KS.lhC = park;
+  if (ws.s === 'reload' && H && H.cyl && t > T.hand && t < T.gone) {
+    const C = HWK.A.Cyl, seat = m4trs(C, 0, 0, 0), D = m4trs(hawkWay(t), 0, 0, 0);
+    let M, name;
+    if (t < T.push) { M = m4mul(D, H.cyl.M); name = 'cyl'; }
+    else if (t < T.spin) { M = m4mul(m4trs([Math.min(0, hawkWay(t)[0] * 0.9), 0, 0.016 * smooth(clamp((t - T.seat) / (T.lock - T.seat), 0, 1))], 0, 0, 0), H.push.M); name = 'push'; }
+    else { M = m4mul(m4trs([0, 0, 0.016], 0, 0, 0), H.push.M); name = 'open'; }
+    let hc = m4mul(local, M);
+    if (t < T.at) hc = fgMix(park, hc, smooth(clamp((t - T.hand) / (T.at - T.hand - 0.02), 0, 1)));
+    if (t > T.spin) {   // brushing down over the cylinder, which it leaves turning, and away
+      const s = clamp((t - T.spin) / (T.gone - T.spin), 0, 1), e = s * s * (1.6 - 0.6 * s); hc = fgMix(hc, m4mul(m4trs([-0.10, -0.34, 0.06], 0, 0, 0), hc), e);
+    }
+    KS.lhC = hc; KS.lh = { M: m4mul(m4invRigid(local), hc), pose: 'hold', name };
+    if (t < T.seat) KS.cylM = t < T.push ? m4mul(m4mul(KS.lh.M, m4invRigid(H.cyl.M)), seat) : m4mul(D, seat);
+  } else KS.lh.M = m4mul(m4invRigid(local), park);
+  return local;
+}
+// the gun's frame at t: a smooth path through the keys (Catmull-Rom on the notch's place and on the turn)
+function hawkPath(t, keys = HWK.keys) {
+  if (!keys.path) {
+    const h = HWK.hip, D = Math.sign; let pq = null;
+    keys.path = keys.map(([tt, n, f, u]) => { const M = n ? hawkPose(n, f, u) : hawkPose(h.n, h.f, h.u); let q = fgQ(M); if (pq && q[0] * pq[0] + q[1] * pq[1] + q[2] * pq[2] + q[3] * pq[3] < 0) q = q.map(v => -v); pq = q; return { t: tt, v: [...(n || h.n), ...q] }; });
+  }
+  const K = keys.path, n = K.length; let i = 0; while (i < n - 2 && t > K[i + 1].t) i++;
+  const a = K[i], b = K[i + 1], h = b.t - a.t, u = clamp((t - a.t) / h, 0, 1), u2 = u * u, u3 = u2 * u;
+  const tan = (j, c) => j <= 0 || j >= n - 1 ? 0 : ((K[j + 1].v[c] - K[j].v[c]) / (K[j + 1].t - K[j].t) * (K[j].t - K[j - 1].t) + (K[j].v[c] - K[j - 1].v[c]) / (K[j].t - K[j - 1].t) * (K[j + 1].t - K[j].t)) / (K[j + 1].t - K[j - 1].t);
+  const v = a.v.map((_, c) => (2 * u3 - 3 * u2 + 1) * a.v[c] + (u3 - 2 * u2 + u) * h * tan(i, c) + (3 * u2 - 2 * u3) * b.v[c] + (u3 - u2) * h * tan(i + 1, c));
+  const l = Math.hypot(v[3], v[4], v[5], v[6]), R = fgM([v[3] / l, v[4] / l, v[5] / l, v[6] / l], [0, 0, 0]), N = HWK.A.Notch, o = m4xf(R, N);
+  R[12] = v[0] - o[0]; R[13] = v[1] - o[1]; R[14] = v[2] - o[2]; return R;
+}
+// a cylinder with what is in its chambers. M: the middle of its rear face
+function hawkCyl(push, M, ch) {
+  const P = HWK.parts, r = HWK.A.CR; push(P.cyl, M);
+  for (let k = 0; k < 5; k++) { if (ch[k] === 2) continue; const a = k * TAU / 5; push(ch[k] ? P.case : P.round, m4mul(M, m4trs([r * Math.sin(a), r * Math.cos(a), -0.00015], 0, 0, k * 1.3))); }
+}
+// parts to draw for a Hawk at matrix M
+function hawkDraw(push, M, st = {}) {
+  const P = HWK.parts, A = HWK.A, at = (p, x = 0, z = 0) => m4mul(M, m4trs(p, 0, x, z));
+  if (st.tp || !st.hawk) { push(P.far, M); if (!(st.reloadT > 0.26 && st.reloadT < 0.58)) push(P.farCyl, at(A.Cyl)); return; }
+  push(P.steel, M); push(P.wood, M); push(P.bezel, M);
+  push(P.hammer, at(A.Hammer, st.ham)); push(P.trigger, at(A.Trigger, -st.trg)); push(P.latch, st.lat ? at([0.0012 * st.lat, 0, -0.0028 * st.lat]) : M);
+  push(P.arbor, at([A.Arbor[0], A.Arbor[1], A.Arbor[2] - HWK.slide * st.arb], 0, st.ang * 0.2));
+  if (st.cyl) hawkCyl(push, at(A.Cyl, 0, st.ang), st.ch);
+  if (st.cylM) hawkCyl(push, m4mul(M, st.cylM), [0, 1, 2, 3, 4].map(k => k < hawkLoaded(PLY.ws) ? 0 : 2));
+  push(P.drum, at(A.Drum, st.digit * PI / 3), 0.85); push(P.bead, M, 0.55);   // the figures and the bead glow on their own
+}
+// ---- the spent cylinder: flung out by the wrist, tumbling to the ground, where it lies for a while ----
+function hawkThrow(ch, ang) {
+  if (!VM.wm) return;
+  const M = m4mul(VM.wm, m4trs(HWK.A.Cyl, 0, 0, ang)), L = m4xd(VM.wm, [-1, 0, 0]), pv = PLY.ent ? PLY.ent.body.v : [0, 0, 0];
+  const v = vadd(vadd(vscale(vnorm(L), 1.9), vadd(vscale(CAM.right, -0.9), vscale(CAM.up, 0.35))), pv);
+  HWK.drop = { p: [M[12], M[13], M[14]], q: fgQ(M), v, w: vadd(vscale(m4xd(VM.wm, [0, 0, 1]), 9), vscale(CAM.fwd, -6)), t: 0, ch, k: Math.tan((CAM.fovY || 0.9) / 2) / Math.tan((VM.fov || 0.6) / 2), n: 0 };
+}
+function hawkDropStep(dt) {
+  const D = HWK.drop; if (!D) return; D.t += dt; if (D.t > 9) { HWK.drop = null; return; }
+  if (D.rest) return;
+  for (let n = Math.max(1, Math.ceil(dt * 120)), h = dt / n; n > 0; n--) {
+    D.v[1] -= 9.8 * h; const s = vlen(D.v), d = s > 1e-4 ? vscale(D.v, 1 / s) : [0, -1, 0], r = 0.024, hit = D.t > 0.2 && raycast(D.p, d, s * h + r, {});
+    if (hit && hit.t < s * h + r) {
+      const vn = vdot(D.v, hit.n); D.p = vmad(hit.p, hit.n, r);
+      if (vn < 0) {
+        D.v = vadd(vscale(vmad(D.v, hit.n, -vn), 0.62), vscale(hit.n, -vn * 0.32)); D.w = vscale(vadd(D.w, vscale(vcross(hit.n, D.v), 14)), 0.5);
+        if (-vn > 0.7 && D.n < 4) { D.n++; const soft = hit.mat === 'dirt' || hit.mat === 'sand' || hit.mat === 'hay' || hit.mat === 'hedge'; sfx(soft ? 'hwk_thud' : 'hwk_clank', { pos: D.p.slice(), vol: clamp(-vn / 5, 0.1, 0.8) * (soft ? 0.8 : 0.65), ref: 1.6, rate: rand(0.94, 1.06), norand: true, rev: AMB && AMB.indoor ? 0.12 : 0.03 }); }
+        if (vlen(D.v) < 0.35 && hit.n[1] > 0.6) {   // it comes to lie on its side
+          D.rest = true; const Z = m4xd(fgM(D.q, [0, 0, 0]), [0, 0, 1]), z = vnorm(vsub(Z, vscale(hit.n, vdot(Z, hit.n)))), x = vcross(hit.n, z); D.q = fgQ(m4basis(x, hit.n, z, [0, 0, 0])); return;
+        }
+      }
+    } else D.p = vmad(D.p, D.v, h);
+    const wl = vlen(D.w); if (wl > 1e-3) D.q = qMul(qAxis(vscale(D.w, 1 / wl), wl * h), D.q);
+  }
+}
+function hawkDropDraw() {
+  const D = HWK.drop; if (!D || !HWK.ready) return;
+  const M = fgM(D.q, D.p);
+  if (D.t < 0.16) { hawkCyl((mesh, m) => DYN.push({ mesh, m, vm: true }), M, D.ch); return; }   // still in the gun's own lens
+  // then in the world's: moved to where it was seen and grown to the size it had, easing to its true place and size
+  const e = smooth(clamp((D.t - 0.16) / 0.3, 0, 1)), k = lerp(D.k, 1, e), r = vsub(D.p, CAM.p), z = vdot(r, CAM.fwd);
+  const p = D.rest || e >= 1 ? D.p : vadd(CAM.p, vadd(vscale(CAM.fwd, z), vadd(vscale(CAM.right, vdot(r, CAM.right) * k), vscale(CAM.up, vdot(r, CAM.up) * k))));
+  const S = M.slice(); for (let i = 0; i < 12; i++) if (i % 4 < 3) S[i] *= k; S[12] = p[0]; S[13] = p[1]; S[14] = p[2];
+  if (vdist(p, CAM.p) < 3.5) hawkCyl((mesh, m) => DYN.push({ mesh, m, at: p }), S, D.ch); else DYN.push({ mesh: HWK.parts.farCyl, m: S, at: p });
+}
+// ---- its bullets: they fly, 457 m/s and falling a little, and strike when they get there ----
+function hawkShoot(shooter, o, d, w) {
+  const v = vscale(d, HWK.v), up = [0, 1, 0]; v[1] += HWK.g * HWK.zero / (2 * HWK.v);   // laid on so that it crosses the line of sight at HWK.zero
+  const wh = raycast(o, d, 150, { bullet: true }), end = wh ? wh.p : vmad(o, d, 120), n0 = FX.tracers.length;
+  const seen = vmMuzzleSeen();
+  spawnBolt(seen, end, shooter, 'hawk', !!wh);
+  const B = { o: o.slice(), v, w, shooter, dist: 0, age: 0, tr: FX.tracers.length > n0 ? FX.tracers[FX.tracers.length - 1] : null };
+  HWK.fly.push(B); hawkFlyOne(B, 1 / 120);
+}
+function hawkFlyOne(B, dt) {
+  for (let left = dt; left > 1e-6; left -= 1 / 120) {
+    const h = Math.min(left, 1 / 120), s = vlen(B.v), d = vscale(B.v, 1 / s), L = s * h;
+    const r = fireBullet(B.shooter, B.o, d, B.w, true, B, L);   // B carries the rest of its penetration
+    B.dist += L; B.age += h;
+    if (!r.on) { if (B.tr && !B.tr.done) { B.tr.b = r.p.slice(); B.tr.L = Math.max(0.5, vdist(B.tr.a, r.p)); B.tr.d = vnorm(vsub(r.p, B.tr.a)); B.tr.impact = true; } B.end = true; return; }
+    B.o = r.p; B.v[1] -= HWK.g * h; if (B.dist > HWK.max) { B.end = true; return; }
+  }
+}
+function hawkTick(dt) {
+  for (let i = HWK.fly.length - 1; i >= 0; i--) { const B = HWK.fly[i]; hawkFlyOne(B, dt); if (B.end) HWK.fly.splice(i, 1); }
+  hawkDropStep(dt);
+}
+const hawkClear = () => { HWK.fly.length = 0; HWK.drop = null; };
+// ---- the view's own kick: up a little over a degree with the shot, and back down with the gun ----
+function hawkKick(now) { const K = HWK.cam, a = lerp(1, 0.92, PLY.ads) * (PLY.crouch ? 0.85 : 1) * rand(0.94, 1.06); HWK.ck = (HWK.ck || []).filter(c => now - c.t < 0.5); HWK.ck.push({ t: now, up: K.up * a, side: K.side * rand(-1, 1), p: 0, y: 0 }); if (HWK.st) HWK.st.amp = rand(0.95, 1.05); }
+function hawkCam(now) {
+  if (!HWK.ck || !HWK.ck.length) return; const K = HWK.cam;
+  for (const c of HWK.ck) {
+    const t = now - c.t, r = t < K.rise ? Math.sin(t / K.rise * PI / 2) : lerp(1, K.keep, smooth(clamp((t - K.rise) / (K.back - K.rise), 0, 1)));
+    const p = c.up * r, y = c.side * r; PLY.pitch += p - c.p; PLY.yaw += y - c.y; c.p = p; c.y = y;
+  }
+  HWK.ck = HWK.ck.filter(c => now - c.t < 0.5);
+}
+// the gap between cylinder and barrel spits fire to both sides on every shot
+function hawkGapFlash(qb, wm, k, a) {
+  const C = HWK.A.Cyl, U = vnorm(m4xd(wm, [0, 1, 0])), F = vnorm(m4xd(wm, [0, 0, -1]));
+  for (const s of [-1, 1]) {
+    const S = vnorm(m4xd(wm, [s, 0.16, -0.14])), p = m4xf(wm, [s * 0.012, C[1] + 0.012, C[2] - HWK.A.len - 0.0016]);
+    for (const [w, L] of [[U, 0.075], [F, 0.06]]) { const sw = vscale(w, 0.022), tip = vmad(p, S, L * (0.8 + 0.4 * (VM.flashV ? VM.flashV[0] : 0.5))); qbPush(qb, vsub(p, sw), vsub(tip, sw), vadd(tip, sw), vadd(p, sw), FUV(1), [1.25, 1.0, 0.72, k]); }
+  }
+}
+// its holds come with the model, solved on the same hands as the others; merged once both are here
+function hawkHands() {
+  if (!HWK.holds || !FG.ready) return; const m4 = (r) => new Float32Array([r[0], r[4], r[8], 0, r[1], r[5], r[9], 0, r[2], r[6], r[10], 0, r[3], r[7], r[11], 1]);
+  const H = FG.H.hawk = { R: {}, L: {} };
+  for (const k in HWK.holds) { const [, s, n] = k.split('_'), h = HWK.holds[k], M = m4(h.M); H[s][n] = { n, M, Mc: n === 'rest' ? s === 'L' ? m4mul(m4trs([9, 0, 0], 0, 0, 0), M) : M : null, q: h.q, pr: null, fd: h.fd, fc: h.fc, O: null, safe: h.safe, open: fgOpen(h.q) }; }
+  if (!H.L.rest) H.L.rest = Object.assign({}, FG.H.webley.L.rest, { Mc: m4trs([9, 0, 0], 0, 0, 0), O: null, fd: null, fc: null });
 }
 // ---- 10d_kar.js ----
 // ===== Kar98k: the detailed rifle made from the person's photographs (2026-12-25) =====
@@ -13457,7 +13814,7 @@ const HXP = {
 const HXW = {
   def: { pull: [0.1, 0.24, 0.14], dsc: { f: [0.06, 0.12, 0.08], sp: -0.26 }, rk: 1, wrap: { R: [0, 1, 1, 1, 0], L: [1, 1, 1, 1, 0] } },
   garand: { dsc: { f: [0.04, 0.1, 0.06], sp: -0.3 } }, kar98: { dsc: { f: [0.04, 0.1, 0.06], sp: -0.3 }, rk: 1.2 },
-  webley: { pull: [0.14, 0.32, 0.18], rk: 1.3 }, colt: { pull: [0.1, 0.22, 0.12] }, bow: { pull: null, dsc: null, rk: 0.4, wrap: null }
+  webley: { pull: [0.14, 0.32, 0.18], rk: 1.3 }, hawk: { pull: [0.1, 0.24, 0.14], rk: 1.5 }, colt: { pull: [0.1, 0.22, 0.12] }, bow: { pull: null, dsc: null, rk: 0.4, wrap: null }
 };
 const hxW = (k) => Object.assign({}, HXW.def, HXW[k] || {});
 const HX = { on: true, lite: false, t: 0, off: { R: null, L: null }, st: { R: null, L: null }, ins: null, fat: 0, hurtK: 0, idleT: 0, ev: {}, trigEx: { R: false, L: false }, nextFid: 3, fidSide: 'L', memo: new WeakMap(), ver: 1 };
@@ -14067,6 +14424,7 @@ const FG_MAP = {   // what the reload's own names mean, weapon by weapon (anythi
   kar98: { R: { hook: 'hook', near: 'hook', clip: 'clip', carry: 'clip', pouch: 'clip', push: 'push', fist: 'fist', behind: 'fist', lift: 'fist', palm: 'palm', rel: 'palm', pinch: 'pinch', hold: 'pinch' } },
   colt: { L: { pinch: (k) => k < 0.62 ? 'mag' : 'toggle' } },
   webley: { L: { palm: (k) => k < 0.4 ? 'top' : 'under', round: 'loader' } },
+  hawk: { L: { cyl: 'cyl', push: 'push' } },
 };
 const FG_ID = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
 const FG_STICK = { loader: 1, clip: 1, grenade: 1 };   // in the hand from the pouch on: never opened on the way
@@ -14145,7 +14503,7 @@ function fgHand(side, hm, c) {
     else if (key === '' || !H[key]) h = S.wep === W && S.h || H.rest; else h = H[key];
     let from = Ms;
     if (key === 'rest') {
-      const hip = c.mdl.pistol && side === 'L' && !(c.mdl.hands || {}).LH && c.a < 0.8, run = side === 'L' && c.sIn > 0.01 && (VMS.w[W] || {}).grip && H.mag && ws.s !== 'reload';
+      const hip = c.mdl.pistol && side === 'L' && !(c.mdl.hands || {}).LH && (c.a < 0.8 || c.mdl.oneHand), run = side === 'L' && c.sIn > 0.01 && (VMS.w[W] || {}).grip && H.mag && ws.s !== 'reload';
       if (run && c.sIn > 0.5) { key = 'mag'; h = H.mag; from = m4unit(handFrame(c.mdl.hands[(VMS.w[W] || {}).grip], 1)); }
       else if (!hip && (ws.s !== 'reload' && ws.s !== 'bolt' && ws.s !== 'grenade' && !(c.lhT > 0 && side === 'L') && !(c.rhT > 0 && side === 'R'))) from = h.Mc || Ms;   // home: exactly on the grip
     }
@@ -14678,6 +15036,7 @@ const VMS = {
     kar98: { pos: [-0.0667, -0.0489, -0.1148], yaw: 0.485, pitch: -0.092, roll: 0.151 },
     colt: { pos: [-0.071, -0.08, -0.038], yaw: 0.513, pitch: -0.026, roll: 0.25 },
     webley: { pos: [-0.071, -0.08, -0.05], yaw: 0.513, pitch: -0.026, roll: 0.25 },
+    hawk: { pos: [-0.05, -0.075, 0.0], yaw: 0.5, pitch: -0.03, roll: 0.22 },
     bow: { pos: [0.03, -0.07, 0.04], yaw: 0.12, pitch: -0.25, roll: 0.3, ax: 0.012, ay: 0.009, ay2: 0.008, az: 0.004, ayaw: -0.03, ap: -0.03, ar: -0.028 },   // the longbow carried low across the body at a run
   },
 };
@@ -14691,6 +15050,7 @@ const VMR = {
   // the .455 revolver: a hard snap back into the hand, the muzzle rolled up high about the wrist (pivot well behind), a
   // twist to the right, and the heavy gun brought back down slowly (its own softer springs: ch), not snapped back
   webley: { zf: 0.044, zs: 0.03, p: 0.3, ps: 0.05, yw: 0.03, rl: 0.055, y: 0.02, pv: 0.1, rlBias: 0.35, ch: { p: [250, 0.5], zs: [170, 0.8], y: [420, 0.55], rl: [260, 0.45] } },
+  hawk: { zf: 0, zs: 0, p: 0, ps: 0, yw: 0, rl: 0, y: 0, pv: 0, rlBias: 0 },   // its own recoil, drawn frame by frame (HWK.kick)
   // the longbow: no recoil, the stave jumps forward in the open hand as the limbs throw the string
   bow: { zf: -0.012, zs: -0.006, p: 0.03, ps: 0.01, yw: 0.008, rl: 0.02, y: 0.003, pv: 0.12, rlBias: -0.5 },
 };
@@ -15110,7 +15470,7 @@ function updatePlayer(dt, now) {
   CAM.shake = Math.max(0, CAM.shake - dt * 1.8);
   const sh = CAM.shake * CAM.shake;
   // punch spring (recoil visual)
-  vmRecoilStep(dt);
+  vmRecoilStep(dt); hawkCam(now);
   for (let i = 0; i < 3; i++) { PLY.punch[i] = damp(PLY.punch[i], 0, 10, dt); }
   CAM.p = vadd(vadd(b.p, [0, PLY.eye + bobY + PLY.land + sh * rand(-0.05, 0.05), 0]), vscale(rt, bobX + sh * rand(-0.05, 0.05)));
   CAM.yaw = PLY.yaw + PLY.punch[1] + sh * rand(-0.02, 0.02);
@@ -15208,8 +15568,9 @@ function landStep(e, v) {
 const SWSND = { stow: 0.42, draw: 0.6, last: {} };
 function switchSnd(wk, up) {
   const w = WEAPONS[wk]; if (!w) return;
-  const n = 'sw_' + (w.cls === 'مسدس' ? 'p' : 'l') + (up ? 'draw' : 'stow'), set = AU.ok && AU.buf[n]; if (!set) return;
+  const n = 'sw_' + (w.cls.startsWith('مسدس') ? 'p' : 'l') + (up ? 'draw' : 'stow'), set = AU.ok && AU.buf[n]; if (!set) return;
   let i = Math.floor(rand(0, set.length)); if (i === SWSND.last[n]) i = (i + 1) % set.length; SWSND.last[n] = i;
+  if (up && wk === 'hawk') sfx('hwk_spin', { vol: 0.32, delay: 0.06, rev: 0 });   // the cylinder set spinning as it comes up
   sfx(n, { buf: set[i], vol: up ? SWSND.draw : SWSND.stow, pan: up ? 0.1 : 0.15, lp: w.fire === 'draw' ? 1500 : 0, rev: AMB && AMB.indoor ? 0.08 : 0 });   // outdoors dry: the valley's long tail reads as hiss
 }
 const STEP_CREDITS = 'Footsteps: Fantozzi, Kenney, TinyWorlds, Corsica_S, rubberduck (CC0); Blender Foundation – Yo Frankie!, congusbongus / Eelke / EminYILDIRIM / Ali_6868 (CC-BY 3.0) – OpenGameArt.org. Slides: qubodup (Shovel Spell), dklon (Super Foley Pack) (CC-BY 3.0); qubodup, Almitory, AntumDeluge (CC0) – OpenGameArt.org';
@@ -15287,6 +15648,11 @@ const RELOAD_FOLEY = (() => {
     // (the user's recording, webley/webley_snd.json, each event on the frame that makes it; the synthesized ones stand in)
     webley: (() => { const k = [{ t: 0.028, s: 'wbr_latch', a: 'wb_latch', v: 0.7 }, { t: 0.116, s: 'wbr_open', a: 'wb_open', v: 0.9 }, { t: 0.1505, s: 'wbr_eject', a: 'wb_eject', v: 0.75 },
       { t: 0.443, s: 'wbr_load', a: 'wb_load', v: 0.85, p: -0.05 }, { t: 0.5904, s: 'wbr_twist', a: 'wb_twist', v: 0.6, p: -0.05 }, { t: 0.6787, s: 'wbr_grip', v: 0.6 }, { t: 0.7671, s: 'wbr_close', a: 'wb_close', v: 1.0 }]; return { tac: k, empty: k }; })(),
+    // Hawk: the catch, the arbor springing forward, the flick that throws the cylinder, the off hand to the pouch, the full
+    // one pushed in, the arbor run home, the spin dying away over the ratchet, the gun settling back in the hand
+    // [seconds of the 2.1, sound, level, stand-in, pan]
+    hawk: (() => { const k = [[0.02, 'hwk_raise', 0.4], [0.165, 'hwk_latch', 0.7, 'wb_latch'], [0.23, 'hwk_open', 0.8, 'wb_open'], [0.32, 'hwk_flick', 0.6], [0.45, 'hwk_out', 0.75, 'wb_eject', -0.1], [0.84, 'sw_pstow', 0.22, '', -0.2],
+      [1.16, 'hwk_in', 0.85, 'wb_load', -0.05], [1.235, 'hwk_lock', 0.95, 'wb_close'], [1.375, 'hwk_spin', 0.6], [1.68, 'hwk_ready', 0.45]].map(([t, s, v, a, p]) => ({ t: t / 2.1, s, a, v, p: p ?? 0.08 })); return { tac: k, empty: k }; })(),
     // partial M1 reload: the op-rod is pulled and the en-bloc clip pings out first
     garand: { empty: ga, tac: ga.slice(0, 2).concat([{ t: 0.12, s: 'garand_ping', a: 'ping', v: 0.4, p: 0.3 }], ga.slice(2)) },
     // stripper clip: bolt up, back, thumb five rounds in, bolt forward (kicks the clip out), bolt down
@@ -15345,13 +15711,15 @@ function playerShoot(now) {
   let sync = 0;
   if (FIRESYNC.on && AU.ok && AU.ctx) { const t = AU.ctx.currentTime; if (cont && PLY.sndT) sync = clamp(PLY.sndT + per - t, 0, FIRESYNC.max); PLY.sndT = t + sync; }
   const dir = spreadDir(CAM.fwd, CAM.right, CAM.up, curSpread());
-  const hit = fireBullet(PLY.ent, CAM.p.slice(), dir, w, true);
+  const hit = w.v0 && HWK.ready ? null : fireBullet(PLY.ent, CAM.p.slice(), dir, w, true);
   NET.shotSeq++; NET.lastDir = dir;
   const mw = vmMuzzleWorld();
-  if (boltStyle() !== 'classic') spawnBolt(vmMuzzleSeen(), hit.p, PLY.ent, PLY.cur, !!(hit.ent || hit.n));
+  if (!hit) hawkShoot(PLY.ent, CAM.p.slice(), dir, w);
+  else if (boltStyle() !== 'classic') spawnBolt(vmMuzzleSeen(), hit.p, PLY.ent, PLY.cur, !!(hit.ent || hit.n));
   else { spawnSmokeTrail(mw, hit.p, PLY.ent, PLY.cur); if (w.tracer && PLY.shots % w.tracer === 0) spawnTracer(mw, hit.p, [1, 0.7, 0.35], 420, 0.018); }
   // sound
   gunshot(w.snd, { vol: 0.92, rate: rand(0.985, 1.015), delay: sync });
+  if (PLY.cur === 'hawk' && A.mag > 0) sfx('hwk_cock', { vol: 0.34, delay: 0.2, rev: 0, pan: 0.05 });   // back in the hand: the lock settles, ready for the next
   NOISES.push({ p: PLY.ent.body.p.slice(), r: 55, t: 0, ent: PLY.ent, shot: true });
   // flash
   VM.flashL = VM.flash = rand(0.04, 0.055); VM.flashRot = rand(0, TAU); VM.flashV = flashVar();
@@ -15359,7 +15727,8 @@ function playerShoot(now) {
   // muzzle smoke: drifts up and away; none in front of the sight picture
   if (PLY.ads < 0.5) for (let i = 0; i < 2; i++) spawnP({ p: mw, v: vadd(vscale(dir, rand(0.3, 1.2)), [0, 0.35, 0]), life: rand(0.5, 1.0), s0: 0.03, s1: 0.28, spr: SPR.SMOKE, c: [0.62, 0.6, 0.57, 0.22], drag: 2.5, g: -0.4 });
   // recoil
-  const rv = w.recoil[0] * PI / 180 * (PLY.crouch ? 0.8 : 1) * lerp(HIP_STEADY.kick, 0.8, PLY.ads), rh = w.recoil[1] * PI / 180 * rand(-1, 1) * lerp(HIP_STEADY.kick, 1, PLY.ads);
+  if (w.ownKick) hawkKick(now);
+  const rv = (w.ownKick ? 0 : w.recoil[0]) * PI / 180 * (PLY.crouch ? 0.8 : 1) * lerp(HIP_STEADY.kick, 0.8, PLY.ads), rh = w.recoil[1] * PI / 180 * rand(-1, 1) * lerp(HIP_STEADY.kick, 1, PLY.ads);
   const climb = rv * (w.fire === 'auto' ? 0.62 : 0.4);
   PLY.pitch += climb; PLY.climb += climb; PLY.yaw += rh * 0.5;
   PLY.punch[0] += rv * 0.6; PLY.punch[1] += rh * 0.4; PLY.punch[2] += rand(-0.01, 0.01) * (w.fire === 'bolt' ? 3 : w.punchRoll || 1);
@@ -16897,10 +17266,11 @@ function updateViewmodel(dt, now) {
   if (PLY.cur === 'garand' && PLY.ammo.garand && PLY.ammo.garand.mag === 0 && ws.s !== 'reload') magVis = false;
   // inspecting the weapon (11i_handpro), and the grip editor's turntable
   VM.dtLast = dt;
-  { const io = hxInspectPose(dt, ws); if (io) { pos = vadd(pos, [io[0], io[1], io[2]]); yaw += io[3]; pitch += io[4]; roll += io[5]; } }
+  { const io = hxInspectPose(dt, ws); if (io && !(mdl.hawk && HWK.ready)) { pos = vadd(pos, [io[0], io[1], io[2]]); yaw += io[3]; pitch += io[4]; roll += io[5]; } }
   // weapon local matrix (camera space)
   const [X, Y, Z] = rotBasis(yaw, pitch, roll);
   let local = m4basis(X, Y, Z, pos); if (HXE.on) local = hxeView(local, mdl.hands);
+  if (KS && mdl.vmLocal) local = mdl.vmLocal(local, KS, ws, now, a, dt);
   const wm = m4mul(CAM.world, local); VM.wm = wm; VM.local = local;
   const inEye = ap.scope && PLY.ads > 0.92 && ws.s !== 'bolt', hide = VM.hide || (inEye && !pu);
   VM.scoped = inEye && !VM.hide;
@@ -16912,7 +17282,7 @@ function updateViewmodel(dt, now) {
   if (!hide) {
     if (KS) {
       const shd = pu ? 1 - 0.32 * a * a : 1, tn = [shd, shd, shd];   // the eye close behind it shades the scope
-      mdl.ugDraw((mesh, m) => DYN.push({ mesh, m, vm: true, tint: pu ? tn : undefined, emis: pu && a > 0 && mesh.set === PUM.S ? 0.06 + (1 - (VM.sunK ?? 1)) * 0.2 + 0.34 * a : undefined }), wm, Object.assign({ optic: ap.ok }, KS));
+      mdl.ugDraw((mesh, m, glow) => DYN.push({ mesh, m, vm: true, tint: pu ? tn : undefined, emis: glow || pu && a > 0 && mesh.set === PUM.S ? 0.06 + (1 - (VM.sunK ?? 1)) * 0.2 + 0.34 * a : undefined }), wm, Object.assign({ optic: ap.ok }, KS));
       for (const [mesh, m] of KS.parts) DYN.push({ mesh, m: m4mul(wm, m), vm: true });
       if (mdl.kar) VM.boltM = m4mul(wm, karBoltM(KS.rot, KS.back));
     } else DYN.push({ mesh: mdl.body, m: wm, vm: true });
@@ -16939,7 +17309,7 @@ function updateViewmodel(dt, now) {
     // ---- hands: each weapon has its own grip; arms reach the wrists by IK ----
     const hs = 1.06, HF = mdl.hands;
     let hR = m4mul(local, handFrame(HF.R, hs)), hL = m4mul(local, handFrame(HF.L, hs)), pR = HF.R.pose, pL = HF.L.pose;
-    if (KS) { hR = m4mul(local, KS.rh.M); hL = m4mul(local, KS.lh.M); pR = KS.rh.pose; pL = KS.lh.pose; VM._kNames = [KS.rh.name, KS.lh.name]; }
+    if (KS) { hR = m4mul(local, KS.rh.M); hL = KS.lhC || m4mul(local, KS.lh.M); pR = KS.rh.pose; pL = KS.lh.pose; VM._kNames = [KS.rh.name, KS.lh.name]; }
     // running: a weapon whose support hand would sit in plain view moves it to its carry grip
     const sg = (VMS.w[PLY.cur] || {}).grip;
     if (sg && HF[sg] && sIn > 0.01 && ws.s !== 'reload') {
@@ -17013,7 +17383,7 @@ function updateViewmodel(dt, now) {
   if (VM.dbgExtra) VM.dbgExtra(DYN);   // test hook: extra view-model meshes
   // muzzle flash quads (world space, drawn in VM pass)
   if (!VM.flashQB) VM.flashQB = makeQuadBuffer(24);
-  VM.flashQB.n = 0;
+  VM.flashQB.n = 0; hawkDropDraw();
   if (VM.flash > 0) {
     VM.flash -= dt;
     // never in the eyepiece; when aiming the camera-facing star and glow shrink away so the sight picture
@@ -17022,6 +17392,7 @@ function updateViewmodel(dt, now) {
       const A = a, mp = m4xf(wm, mdl.muzzle), fd = vnorm(m4xd(wm, [0, 0, -1])), gu = vnorm(m4xd(wm, [0, 1, 0]));
       const k = VM.flash > VM.flashL * 0.5 ? 1 : clamp(VM.flash / (VM.flashL * 0.5), 0, 1) * 0.75;
       pushFlash(VM.flashQB, mp, fd, FLASH_PROF[PLY.cur] || FLASH_PROF.mp40, { k, rot: VM.flashRot, var: VM.flashV, starK: 1 - 0.8 * A, sideK: 1 - 0.4 * A, glowK: 0.6 * (1 - 0.9 * A), lenK: 1 - 0.25 * A, up: gu });
+      if (mdl.vmFlash) mdl.vmFlash(VM.flashQB, wm, k, A);
     }
   }
   // sunlight on the weapon: one ray toward the sun (no self-shadowing)
@@ -17338,7 +17709,7 @@ function pickSpawnFar(team, self) {
 }
 function startMatch() {
   const o = GAME.opts;
-  ENTS.length = 0; CORPSES.length = 0; HELM.list.length = 0; GRENS.length = 0; FXQ.length = 0; FX.parts.length = 0; gxClear(); FX.decals.length = 0; FX.tracers.length = 0; FX.trails.length = 0; FX.casings.length = 0; NOISES.length = 0; ARROWS.length = 0; LB_BODY.length = 0;
+  ENTS.length = 0; CORPSES.length = 0; HELM.list.length = 0; GRENS.length = 0; FXQ.length = 0; hawkClear(); FX.parts.length = 0; gxClear(); FX.decals.length = 0; FX.tracers.length = 0; FX.trails.length = 0; FX.casings.length = 0; NOISES.length = 0; ARROWS.length = 0; LB_BODY.length = 0;
   const online = GAME.mode === 'online', ffa = GAME.mode === 'ffa';
   const pl = newSoldier({ name: 'أنت', uni: online ? NET.uni : 'us', team: online && NET.cfg && NET.cfg.m === 'tdm' ? NET.team || 'A' : 'A', weapon: o.primary, isPlayer: true });
   ENTS.push(pl); if (online) NET.peers.clear();
@@ -17916,23 +18287,24 @@ function netRemoteDie(e, killer, info) {
 function netRemoteShot(e, dir, raw) {
   if (e.weapon === 'bow') return lbRemoteShot(e, dir, raw);
   const w = WEAPONS[e.weapon], eye = eyeOf(e), b = e.body;
-  const fwd = dirYP(e.yaw, e.aimPitch), d = dir || fwd;
+  const fwd = dirYP(e.yaw, e.aimPitch), d = dir || fwd, bk = boltK(e.weapon);
   e.lastShotT = GAME.now;
   const wh = raycast(eye, d, 200, { bullet: true }), ch = rayCharacters(eye, d, wh ? wh.t : 200, e);
   if (MKT.on) mktGlassRay(eye, d, ch ? ch.t : wh ? wh.t : 200, false);
   let end;
-  if (ch) { end = ch.p; if (!ch.ent.isPlayer) { const cp = ch.p.slice(), hd = ch.part === 'head'; fxLater(ch.t, () => bloodFX(cp, d, 1, hd)); } }
-  else if (wh) { end = wh.p; { const wp = wh.p.slice(), wn = wh.n.slice(), wm = wh.mat; fxLater(wh.t, () => { impactFX(wp, wn, wm, d, 1); sfx(impSnd(wm), { pos: wp, vol: 0.5, ref: 2.5, roll: 1.4, sos: true }); }); } bulletRic(wh.p, wh.n, wh.mat, d, wh.t); }
+  if (ch) { end = ch.p; if (!ch.ent.isPlayer) { const cp = ch.p.slice(), hd = ch.part === 'head'; fxLater(ch.t * bk, () => bloodFX(cp, d, 1, hd)); } }
+  else if (wh) { end = wh.p; { const wp = wh.p.slice(), wn = wh.n.slice(), wm = wh.mat; fxLater(wh.t * bk, () => { impactFX(wp, wn, wm, d, 1); sfx(impSnd(wm), { pos: wp, vol: 0.5, ref: 2.5, roll: 1.4, sos: true }); }); } bulletRic(wh.p, wh.n, wh.mat, d, wh.t); }
   else end = vmad(eye, d, 120);
   const muzzle = e.gunM ? m4xf(e.gunM, MODELS[e.weapon].muzzle) : eye;
   spawnBolt(muzzle, end, e, e.weapon, !!(ch || wh));
   muzzleWorldFX(muzzle, d, w.fire === 'bolt' ? 1.4 : 1, e.weapon, e.gunM ? vnorm(m4xd(e.gunM, [0, 1, 0])) : null);
   if (vdist(muzzle, CAM.p) > 38) sfx(w.snd + '_far', { pos: muzzle, vol: 1.3, ref: 14, roll: 0.9, rev: 0.35, echo: 0.5, sos: true, rate: rand(0.97, 1.03), norand: true, bus: AU.gun });
   else gunshot(w.snd, { pos: muzzle, key: e._sk || (e._sk = 'r' + Math.random()), vol: 1.0, ref: 6, rate: rand(0.97, 1.03), tail: 0.85 });
-  if (e.gunM) ejectCasing(m4xf(e.gunM, MODELS[e.weapon].eject), vadd(vadd(vscale(rightYaw(e.yaw), 2), [0, 1.5, 0]), b.v), w.casing === 1);
+  if (e.gunM && !MODELS[e.weapon].revolver) ejectCasing(m4xf(e.gunM, MODELS[e.weapon].eject), vadd(vadd(vscale(rightYaw(e.yaw), 2), [0, 1.5, 0]), b.v), w.casing === 1);
   if (!ch || ch.ent !== PLY.ent) bulletPass(eye, d, end, e.weapon);   // past our head
 }
 function netReloadSound(e) {
+  if (e.weapon === 'hawk') { for (const [s, t] of [['hwk_open', 0.23], ['hwk_out', 0.45], ['hwk_in', 1.155], ['hwk_lock', 1.235], ['hwk_spin', 1.375]]) setTimeout(() => e.alive && sfx(s, { pos: e.body.p, vol: 0.7, ref: 2 }), t * 1000); return; }
   const pre = { thompson: 'th', mp40: 'mp', colt: 'co', garand: 'ga', kar98: 'ka' }[e.weapon] || 'th';
   const [s1, s2] = pre === 'ga' ? ['ga_open', 'ga_clip'] : pre === 'ka' ? ['ka_back', 'ka_clip'] : [pre + '_magout', pre + '_magin'];
   sfx(s1, { alt: 'magOut', pos: e.body.p, vol: 0.75, ref: 2 });
@@ -19176,7 +19548,7 @@ function gunGrid(el, cur, onPick) {
   const stat = (w) => [['الضرر', w.dmg[0] / 110], ['المعدل', Math.min(1, w.rpm / 720)], ['المدى', w.range[1] / 80], ['الحركة', w.move]];
   for (const k of PRIMARIES) {
     const w = WEAPONS[k], b = document.createElement('button'); b.className = 'gun' + (cur === k ? ' on' : '');
-    const bold = document.createElement('b'); bold.textContent = w.ar; const cl = document.createElement('span'); cl.className = 'cl'; cl.textContent = w.cls + ' · ' + (w.inf ? 'سهام لا تنفد' : w.mag + ' طلقة');
+    const bold = document.createElement('b'); bold.textContent = w.ar; const cl = document.createElement('span'); cl.className = 'cl'; cl.textContent = w.cls + ' · ' + (w.inf ? 'سهام لا تنفد' : w.mag + (w.mag < 11 ? ' طلقات' : ' طلقة'));
     const st = document.createElement('div'); st.className = 'st';
     for (const [n, v] of stat(w)) { const s = document.createElement('span'); s.textContent = n; const i = document.createElement('i'); const u = document.createElement('u'); u.style.width = Math.round(clamp(v, 0.05, 1) * 100) + '%'; i.appendChild(u); st.append(s, i); }
     b.append(bold, cl, st); b.onclick = () => onPick(k); el.appendChild(b);
@@ -19379,9 +19751,10 @@ function hudUpdate(dt) {
   const hpM = e.hpMax || 100, hpf = hp / hpM;
   if (HUDC.hpw !== hp) { HUDC.hpw = hp; $('hpB').style.width = (hpf * 100).toFixed(1) + '%'; $('hp').classList.toggle('low', hpf < 0.35); }
   const A = PLY.ammo[PLY.cur], w = wCur();
-  setText('aM', w.inf ? '∞' : String(A.mag)); setText('aR', w.inf ? '' : String(A.res)); setText('aW', w.en); $('ammo').classList.toggle('inf', !!w.inf);
+  const [aM, aR] = MODELS[PLY.cur].ammoShown ? MODELS[PLY.cur].ammoShown(A, PLY.ws) : [A.mag, A.res];
+  setText('aM', w.inf ? '∞' : String(aM)); setText('aR', w.inf ? '' : String(aR)); setText('aW', w.en); $('ammo').classList.toggle('inf', !!w.inf);
   { const ik = PLY.cur + '|' + curOptic(); if (HUDC.ic !== ik) { const u = gunIcon(PLY.cur, curOptic()); if (u) { HUDC.ic = ik; $('aIc').src = u; } } }
-  $('ammo').classList.toggle('low', !w.inf && A.mag <= Math.ceil(w.mag * 0.25));
+  $('ammo').classList.toggle('low', !w.inf && aM <= Math.ceil(w.mag * 0.25));
   const gk = 'g' + PLY.gren; if (HUDC.gr !== gk) { HUDC.gr = gk; const gE = $('aG'); gE.innerHTML = GREN_ICON + '<span>' + PLY.gren + '</span>'; gE.classList.toggle('none', !PLY.gren); }
   // crosshair
   const sp = curSpread(), gap = 4 + Math.tan(sp * PI / 180) * (R.cssH || CANVAS.clientHeight) / 2 / Math.tan(CAM.fovY / 2);
@@ -20218,9 +20591,9 @@ async function boot() {
   await step(() => { prog(0.6, 'بناء قرية سان-لوران…'); buildMap(); buildGrid(); });
   await step(() => { prog(0.72, 'حساب الظلال المحيطة…'); bakeMapAO(); });
   await step(() => { prog(0.82, 'رسم شبكة الملاحة للذكاء الاصطناعي…'); buildNav(); });
-  prog(0.88, 'تحميل بندقية Kar98k…'); await karInit(); await puInit(); prog(0.89, 'تحميل رشاشي تومسون وMP40…'); await thmInit(); prog(0.895, 'تحميل منظار نيدار M47…'); await nydarInit(); prog(0.897, 'تحميل مسدس ويبلي Mk VI…'); await wbmInit(); prog(0.898, 'تحميل القوس الخشبي…'); await tkInit();
+  prog(0.88, 'تحميل بندقية Kar98k…'); await karInit(); await puInit(); prog(0.89, 'تحميل رشاشي تومسون وMP40…'); await thmInit(); prog(0.895, 'تحميل منظار نيدار M47…'); await nydarInit(); prog(0.897, 'تحميل مسدس ويبلي Mk VI…'); await wbmInit(); prog(0.8975, 'تحميل الصقر ‎.50…'); await hawkInit(); prog(0.898, 'تحميل القوس الخشبي…'); await tkInit();
   await step(() => { prog(0.9, 'تجهيز الأسلحة والجنود…'); buildWeaponModels(); buildOpticMeshes(); animInit(); buildSoldierMeshes(); renderInit(); applyQuality(); });
-  prog(0.92, 'تحميل الجندي الأمريكي…'); { const tc = performance.now(); await charInit(); await fpInit(); window.__chMs = performance.now() - tc; }
+  prog(0.92, 'تحميل الجندي الأمريكي…'); { const tc = performance.now(); await charInit(); await fpInit(); hawkHands(); window.__chMs = performance.now() - tc; }
   await step(() => { prog(0.93, 'تشكيل الأيدي والأصابع…'); const th0 = performance.now(); for (const ps in HAND_POSES) for (const sd of ['R', 'L']) for (const k of ['vm', 'us']) handMesh(ps, sd, k); window.__handMs = performance.now() - th0; const tg0 = performance.now(); for (const w in WEAPONS) for (const sd of ['R', 'L']) gripHand(w, sd); if (MODELS.kar98.kar) gripHand('kar98', 'B'); for (const w in WEAPONS) if (MODELS[w].hands && MODELS[w].hands.LH) gripHand(w, 'LH'); for (const k in UGS) if (MODELS[k].ugs) gripHand(k, 'M'); window.__gripMs = performance.now() - tg0; });
   await step(() => { prog(0.96, 'تسجيل أصوات الأسلحة…'); });
   await step(() => { const ta = performance.now(); audioInit(); window.__audMs = performance.now() - ta; });
