@@ -9866,7 +9866,7 @@ function hawkTick(dt) {
 }
 const hawkClear = () => { HWK.fly.length = 0; HWK.drop = null; };
 // ---- the view's own kick: up a little over a degree with the shot, and back down with the gun ----
-function hawkKick(now) { const K = HWK.cam, a = lerp(1, 0.92, PLY.ads) * (PLY.crouch ? 0.85 : 1) * rand(0.94, 1.06); HWK.ck = (HWK.ck || []).filter(c => now - c.t < 0.5); HWK.ck.push({ t: now, up: K.up * a, side: K.side * rand(-1, 1), p: 0, y: 0 }); if (HWK.st) HWK.st.amp = rand(0.95, 1.05); }
+function hawkKick(now) { const K = HWK.cam, a = lerp(HIP_STEADY.hawk[0], 0.92, PLY.ads) * (PLY.crouch ? 0.85 : 1) * rand(0.94, 1.06); HWK.ck = (HWK.ck || []).filter(c => now - c.t < 0.5); HWK.ck.push({ t: now, up: K.up * a, side: K.side * rand(-1, 1), p: 0, y: 0 }); if (HWK.st) HWK.st.amp = lerp(HIP_STEADY.hawk[1], 1, PLY.ads) * rand(0.95, 1.05); }
 function hawkCam(now) {
   if (!HWK.ck || !HWK.ck.length) return; const K = HWK.cam;
   for (const c of HWK.ck) {
@@ -15098,7 +15098,8 @@ const VMR = {
 const vmrPeak = (z) => { const s = Math.sqrt(1 - z * z); return Math.exp(-z * Math.atan2(s, z) / s); };   // peak / (v0/omega) of an impulsed spring
 function vmRecoilKick(wkey) {
   const P = VMR[wkey] || VMR.mp40, a = PLY.ads, cr = PLY.crouch ? 0.85 : 1; VM.rcCh = P.ch || null;
-  const sc = { zf: lerp(1, 0.6, a), zs: lerp(1, 0.55, a), p: lerp(1, 0.38, a), ps: lerp(1, 0.4, a), yw: lerp(1, 0.4, a), rl: lerp(1, 0.35, a), y: lerp(1, 0.4, a) };
+  const hf = P === VMR.bow ? 1 : HIP_STEADY.flip, hb = P === VMR.bow ? 1 : HIP_STEADY.push;   // at the hip the gun is held steadier (the bow's jump is the limbs', not a recoil)
+  const sc = { zf: lerp(hb, 0.6, a), zs: lerp(hb, 0.55, a), p: lerp(hf, 0.38, a), ps: lerp(hf, 0.4, a), yw: lerp(hf, 0.4, a), rl: lerp(hf, 0.35, a), y: lerp(hf, 0.4, a) };
   for (const k in VMR_CH) {
     const [kk, z] = (P.ch && P.ch[k]) || VMR_CH[k], w = Math.sqrt(kk);
     let amt = P[k] * sc[k] * cr * rand(0.85, 1.15);
@@ -15718,11 +15719,17 @@ function startReload(fromShot) {
   PLY.ws = { s: 'reload', t: 0, d, ev, empty };
   NOISES.push({ p: PLY.ent.body.p.slice(), r: 8, t: 0, ent: PLY.ent });
 }
-const HIP_STEADY = { spread: 0.8, move: 0.85, bloom: 0.75, kick: 0.85 };   // multipliers at the hip (1 = as before)
+// Hip fire is meant to be relied on (the person asked for it, 2026-12-26): every weapon is held steadier when fired without
+// aiming. All of it fades out as the sights come up, so aimed fire is unchanged. Multipliers at the hip, 1 = none of this:
+//   spread the standing cone · move what walking adds to it · air what a jump adds · bloom what each shot adds
+//   kick the climb of the view · settle [deg]: over a long burst the climb levels off about here (the arms hold the gun down)
+//   flip / push how far the drawn gun is thrown up and back · bob its walking swing while it is being fired
+//   hawk the Hawk's own kick, which brings itself back between shots: [view, drawn gun]
+const HIP_STEADY = { spread: 0.36, move: 0.22, air: 0.45, bloom: 0.5, kick: 0.42, settle: 1.7, flip: 0.6, push: 0.75, bob: 0.45, hawk: [0.6, 0.75] };
 const MOVE_ADS = 2;   // how fast the moving-spread fades as the sights come up ((1 - ads)^k: half aimed = a quarter)
 function curSpread() {
   const w = wCur(), b = PLY.ent.body, hs = Math.hypot(b.v[0], b.v[2]);
-  // hip fire is steadied a little (HIP_STEADY): a tighter cone, less spread from moving and from sustained fire
+  // hip fire is steadied (HIP_STEADY): a tighter cone, less spread from moving, jumping and sustained fire
   const hip = 1 - PLY.ads;
   // the cone closes with the sights as they are seen to come up (eased), so a shot taken the moment they line up is a
   // sighted shot, not a half-hip one
@@ -15732,7 +15739,7 @@ function curSpread() {
   // already in the sight picture: bob, sway, the step jolts), so walking while aimed no longer throws shots off a
   // target that is on the reticle. The cost fades out with the aim (MOVE_ADS), gone once fully aimed.
   s += (PLY.slideT > 0 ? hs * 0.37 : hs) / 6 * (w.fire === 'bolt' ? 3.5 : 1.6) * (1 - PLY.ads * 0.6) * lerp(1, HIP_STEADY.move, hip) * Math.pow(hip, MOVE_ADS);
-  if (!b.onGround) s += 4 * lerp(1, 0.35, PLY.ads);
+  if (!b.onGround) s += 4 * lerp(HIP_STEADY.air, 0.35, PLY.ads);
   if (PLY.crouch && b.onGround) s *= 0.75;
   s += PLY.bloom * lerp(1, HIP_STEADY.bloom, hip);
   // through the 4x scope (from the moment its eyepiece fills the view, VM.scoped at 0.92) the round goes to the reticle
@@ -15769,7 +15776,8 @@ function playerShoot(now) {
   if (PLY.ads < 0.5) for (let i = 0; i < 2; i++) spawnP({ p: mw, v: vadd(vscale(dir, rand(0.3, 1.2)), [0, 0.35, 0]), life: rand(0.5, 1.0), s0: 0.03, s1: 0.28, spr: SPR.SMOKE, c: [0.62, 0.6, 0.57, 0.22], drag: 2.5, g: -0.4 });
   // recoil
   if (w.ownKick) hawkKick(now);
-  const rv = (w.ownKick ? 0 : w.recoil[0]) * PI / 180 * (PLY.crouch ? 0.8 : 1) * lerp(HIP_STEADY.kick, 0.8, PLY.ads), rh = w.recoil[1] * PI / 180 * rand(-1, 1) * lerp(HIP_STEADY.kick, 1, PLY.ads);
+  const held = Math.max(0.12, 1 - PLY.climb * 180 / PI / HIP_STEADY.settle);   // the share of the kick left as a burst from the hip goes on
+  const rv = (w.ownKick ? 0 : w.recoil[0]) * PI / 180 * (PLY.crouch ? 0.8 : 1) * lerp(HIP_STEADY.kick * held, 0.8, PLY.ads), rh = w.recoil[1] * PI / 180 * rand(-1, 1) * lerp(HIP_STEADY.kick, 1, PLY.ads);
   const climb = rv * (w.fire === 'auto' ? 0.62 : 0.4);
   PLY.pitch += climb; PLY.climb += climb; PLY.yaw += rh * 0.5;
   PLY.punch[0] += rv * 0.6; PLY.punch[1] += rh * 0.4; PLY.punch[2] += rand(-0.01, 0.01) * (w.fire === 'bolt' ? 3 : w.punchRoll || 1);
@@ -17234,7 +17242,8 @@ function updateViewmodel(dt, now) {
   VM.sprV = (VM.sprV || 0) + ((PLY.sprT || 0) - (VM.spr || 0)) * VMS.k * vk * vk * dt - (VM.sprV || 0) * VMS.c * vk * dt;
   VM.spr = clamp((VM.spr || 0) + VM.sprV * dt, -0.1, 1.12);
   const s = Math.max(0, VM.spr) * (1 - a), sIn = clamp(VM.spr, 0, 1);
-  const pu = puOn(), vbk = (mdl.vmBobK ? mdl.vmBobK() : 1) * lo, ba = PLY.bobAmp * (1 - a * 0.88) * (1 - 0.85 * sIn) * vbk, ph = PLY.gait - 0.28, sc = Math.pow(Math.abs(Math.cos(ph)), 0.7);
+  VM.hipK = damp(VM.hipK || 0, !mdl.bow && now - PLY.lastFire < 0.4 ? 1 - a : 0, now - PLY.lastFire < 0.4 ? 14 : 5, dt);   // fired from the hip on the move: the hands steady the gun's swing, then let it go again
+  const pu = puOn(), vbk = (mdl.vmBobK ? mdl.vmBobK() : 1) * lo * lerp(1, HIP_STEADY.bob, VM.hipK), ba = PLY.bobAmp * (1 - a * 0.88) * (1 - 0.85 * sIn) * vbk, ph = PLY.gait - 0.28, sc = Math.pow(Math.abs(Math.cos(ph)), 0.7);
   pos = vadd(pos, [Math.sin(ph) * 0.012 * ba, (sc - 0.6) * 0.016 * ba, 0]);
   yaw += Math.sin(ph) * 0.022 * ba; roll += Math.sin(ph) * 0.028 * ba; pitch += (sc - 0.6) * 0.03 * ba;
   // inertia: weapon lags behind body acceleration
