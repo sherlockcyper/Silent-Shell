@@ -541,7 +541,7 @@ body.touch #ammo .m{font-size:20px}body.touch #ammo .r{font-size:11px}
 // The page itself is small; the big data files come here one piece at a time, with a percentage, a time limit on a stalled
 // connection and retries. A phone whose download breaks off gets a message and a retry button instead of a frozen screen.
 window.SSL = (() => {
-  const FILES = /*DATA*/[["data/anim.9324157da6.json",776216],["data/ch49.42130266b6.json",2522791],["data/spc.14444af433.json",26706],["data/mp40.aa99efcd53.json",1299236],["data/pu.a18f800ac5.json",2095266],["data/nydar.805d606ad8.json",2109846],["data/snd0.a72245fa1f.json",1629712],["data/snd1.a9ac088c83.json",1339366],["data/snd2.f179c31303.json",1534042],["data/snd3.f9e64b6e42.json",1624387],["data/thompson.ae6d9db6e5.json",847800]]/*END*/;
+  const FILES = /*DATA*/[["data/anim.9324157da6.json",776216],["data/ch49.42130266b6.json",2522791],["data/spc.14444af433.json",26706],["data/mp40.aa99efcd53.json",1299236],["data/pu.a18f800ac5.json",2095266],["data/nydar.805d606ad8.json",2109846],["data/snd0.a72245fa1f.json",1629712],["data/snd1.b6eb783463.json",1137266],["data/snd2.f179c31303.json",1534042],["data/snd3.f9e64b6e42.json",1624387],["data/thompson.ae6d9db6e5.json",847800]]/*END*/;
   const S = { lite: false, bad: 0, data: null, done: false }, $ = (id) => document.getElementById(id), LS = (f) => { try { return f(localStorage); } catch (e) { return null; } };
   S.ios = /iPhone|iPod|iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
   // Did the last start on this device die half way (iOS closes a page that takes too much memory, without a word)?
@@ -3847,7 +3847,7 @@ async function useMap(name, prog) {
   if (MAPS.st[name]) mapRestore(MAPS.st[name], name);
   else if (name === 'market') { await buildMarket(prog); TEXARR = MKT.tex; LIGHT_VP = MKT.lightVP; FOR.on = false; }
   else if (name === 'hurtgen') { if (MKT.baseTex) TEXARR = MKT.baseTex; await buildForest(prog); Object.assign(ENV, JSON.parse(JSON.stringify(FENV))); LIGHT_VP = FOR.lightVP; FOR.on = true; }
-  MAPS.cur = name; MKT.on = name === 'market'; MKT.gcol = null;
+  MAPS.cur = name; MKT.on = name === 'market';
   FOR.lodD = GAME.opts.quality === 'low' ? 12 : GAME.opts.quality === 'high' ? 32 : 22;
   // the things that hang on the map: the HUD's little map, the corpses and marks of the last fight
   MMBASE = null; FX.decals.length = 0; CORPSES.length = 0; HELM.list.length = 0; FX.parts.length = 0; gxClear();
@@ -3865,7 +3865,7 @@ function mapMenuText() {
   const m = GAME.opts.map === 'market' || GAME.opts.map === 'hurtgen' ? GAME.opts.map : MAPS.cur, f = m === 'hurtgen', mk = m === 'market', sub = document.querySelector('#menu .hero .sub'), tg = document.querySelector('#menu .hero .tagline');
   if (sub) sub.textContent = mk ? 'LIBERTY SUPER MARKET · OHIO · JULY 1944' : f ? 'HÜRTGENWALD · ALLEMAGNE · NOVEMBRE 1944' : 'SAINT-LAURENT · NORMANDIE · JUIN 1944';
   if (tg && !tg.dataset.v) tg.dataset.v = tg.textContent;
-  if (tg) tg.textContent = mk ? 'سوبر ماركت أمريكي كبير من زمن الحرب: ممرات رفوف وعدادات وثلاجات، مخزن بأبواب تحميل، غرفة جزار وثلاجة تجميد، غرفة عمال وحمامات. الأبواب تُفتح وتُغلق، والزجاج يتحطم بالرصاص.' : f ? 'غابة صنوبر كثيفة على حدود ألمانيا مزّقتها المدفعية، يغطيها ضباب الصباح. منشرة مهجورة يدور دولابها في الجدول، وخنادق وحفر قذائف بين جذوع الأشجار المحطّمة.' : tg.dataset.v;
+  if (tg) tg.textContent = mk ? 'سوبر ماركت أمريكي كبير من زمن الحرب: ممرات رفوف وعدادات وثلاجات، مخزن، غرفة جزار وثلاجة تجميد، غرفة عمال وحمامات. الأبواب الداخلية تُفتح وتُغلق، والقتال كله داخل المتجر.' : f ? 'غابة صنوبر كثيفة على حدود ألمانيا مزّقتها المدفعية، يغطيها ضباب الصباح. منشرة مهجورة يدور دولابها في الجدول، وخنادق وحفر قذائف بين جذوع الأشجار المحطّمة.' : tg.dataset.v;
 }
 // the forest's little map: its road, stream, clearings and buildings
 function drawForestMinimap(c) {
@@ -3883,16 +3883,16 @@ function drawForestMinimap(c) {
 // ---- 05c_market.js ----
 // ===== Map: "Liberty Super Market" — a big American self-service grocery, Ohio, summer 1944 =====
 // The store and everything behind it (butcher's room with its freezer, stock room with racks, a cold room and two
-// loading doors, staff lockers, the janitor's closet, men's and women's restrooms with stalls) on the ground floor;
-// the management suite upstairs (manager, accounting, the cash room with its safe) looks down into the store.
+// loading doors, staff lockers, the janitor's closet, men's and women's restrooms with stalls) on the ground floor.
 // Doors open and close (E / the door button / walking into them; bots open them too) and stay the same for every
-// player online; shop windows are real glass that shatters when shot (and can then be climbed through).
+// player online. The whole fight is inside: the doors to the street and the windows are fixed parts of the walls, and
+// beyond the glass there is only a light backdrop (awnings, pavement, the houses across the street), nothing to walk on.
 // Built once, the first time it is chosen, from its own textures (layers 21+ of a second texture array) and a lighting
 // pass baked into the vertex colours (ceiling lamps per room, contact shadows), so it costs no more per frame than
 // the village.
-const ML = { TILE: 21, WTILE: 22, HEX: 23, TIN: 24, PAINT: 25, FBRICK: 26, ASPH: 27, SLAB: 28, PARQ: 29, GOODS0: 30, GOODS1: 31, GOODS2: 32, GOODS3: 33,
-  SIGNS: 34, LABELS: 35, POSTERS: 36, DOOR: 37, LINO: 38, METAL: 39, CARTON: 40, CANS0: 41, CANS1: 42, BOX0: 43, BOX1: 44, JARS: 45, LIDS: 46, PRICE: 47, SIGNS2: 48, AISLES: 49 };
-const ML_N = 50;
+const ML = { TILE: 21, WTILE: 22, HEX: 23, TIN: 24, PAINT: 25, GOODS1: 26, GOODS2: 27, SIGNS: 28, LABELS: 29, POSTERS: 30, DOOR: 31, LINO: 32,
+  METAL: 33, CARTON: 34, CANS0: 35, CANS1: 36, BOX0: 37, BOX1: 38, JARS: 39, LIDS: 40, PRICE: 41, SIGNS2: 42, AISLES: 43 };
+const ML_N = 44;
 // a small seeded generator: the store is laid out the same on every phone (collision must match online)
 function mktRng(s) { return () => { s |= 0; s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
@@ -3970,40 +3970,6 @@ function mktTextures(R) {
     const chip = N(2, x, y, 1, 91, 17) > 0.86 ? 0.82 : 1; o[0] *= chip; o[1] *= chip; o[2] *= chip;
     const dirt = smooth(clamp((N(0, x, y) - 0.62) * 3, 0, 1)) * 0.1; o[0] -= dirt; o[1] -= dirt; o[2] -= dirt * 1.1; o[3] = 0.55;
   });
-  // FBRICK: the store's red face brick, running bond, light mortar, a little soot near the top
-  T[ML.FBRICK] = genTex((x, y, o) => {
-    const h = 26, w = 80, row = Math.floor(y / h), off = (row % 2) * w / 2, cx = Math.floor((x + off) / w);
-    const fx = ((x + off) % w) / w, fy = (y % h) / h, r = hash2(cx & 255, row & 255, 3);
-    const e = Math.min(Math.min(fx, 1 - fx) * w / h, Math.min(fy, 1 - fy)), br = smooth(clamp(e * 11 - 0.7, 0, 1));
-    o[0] = 0.46 + r * 0.14; o[1] = 0.2 + r * 0.06; o[2] = 0.14 + r * 0.04;
-    if (hash2(cx & 255, row & 255, 9) > 0.9) { o[0] *= 0.7; o[1] *= 0.75; o[2] *= 0.8; }
-    const k = 0.84 + N(2, x, y) * 0.3; o[0] *= k; o[1] *= k; o[2] *= k;
-    mixc(o, [0.66, 0.63, 0.57], 1 - br, o); o[3] = 0.4 + br * 0.4;
-  });
-  // ASPH: parking-lot asphalt with aggregate and tar patches
-  T[ML.ASPH] = genTex((x, y, o) => {
-    const t = 0.2 + N(1, x, y) * 0.06 + (N(2, x * 2, y * 2, 1, 7, 3) > 0.7 ? 0.08 : 0);
-    o[0] = t; o[1] = t * 0.98; o[2] = t * 0.95;
-    const tar = smooth(clamp((N(3, x, y) - 0.62) * 4, 0, 1)); mixc(o, [0.09, 0.09, 0.09], tar * 0.7, o);
-    const oil = smooth(clamp((N(0, x, y, 1, 50, 20) - 0.7) * 4, 0, 1)); mixc(o, [0.1, 0.1, 0.11], oil * 0.5, o); o[3] = 0.3 + tar * 0.5;
-  });
-  // SLAB: sidewalk / dock concrete slabs with tooled joints and a broom finish
-  T[ML.SLAB] = genTex((x, y, o) => {
-    const t = 0.6 + N(1, x, y) * 0.08 + N(2, x, y * 0.2) * 0.04;
-    o[0] = t; o[1] = t * 0.98; o[2] = t * 0.94;
-    const ex = Math.min(x, TS - 1 - x), ey = Math.min(y, TS - 1 - y), j = Math.min(ex, ey);
-    if (j < 5) { const k = j < 2 ? 0.45 : 0.8; o[0] *= k; o[1] *= k; o[2] *= k; } else if (j < 14) { const k = 1.04; o[0] *= k; o[1] *= k; o[2] *= k; }
-    const st = smooth(clamp((N(0, x, y) - 0.55) * 3, 0, 1)); mixc(o, [0.38, 0.36, 0.33], st * 0.35, o);
-    const crack = Math.abs(N(3, x, y) - 0.5) < 0.005 ? 0.55 : 1; o[0] *= crack; o[1] *= crack; o[2] *= crack; o[3] = 0.25;
-  });
-  // PARQ: oak strip flooring for the offices (varnished)
-  T[ML.PARQ] = genTex((x, y, o) => {
-    const bh = 42, b = Math.floor(y / bh), fy = (y % bh) / bh, r = hash2(b, 31, 5), seg = Math.floor((x + r * 400) / 210);
-    const g = N(2, x, y * 0.1, 1, 0, b * 70), t = 0.42 + r * 0.08 + hash2(seg & 255, b, 7) * 0.07;
-    o[0] = t * 1.12; o[1] = t * 0.8; o[2] = t * 0.5;
-    const k = 0.78 + g * 0.38; o[0] *= k; o[1] *= k; o[2] *= k;
-    const gap = (fy < 0.05 || ((x + r * 400) % 210) < 2.5) ? 0.4 : 1; o[0] *= gap; o[1] *= gap; o[2] *= gap; o[3] = gap < 1 ? 0.3 : 0.9;
-  });
   // LINO: red and cream linoleum squares (staff rooms)
   T[ML.LINO] = mktPost(mktCanvas(g => {
     for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) { g.fillStyle = (i + j) & 1 ? '#8e3027' : '#d8c9a6'; g.fillRect(i * 64, j * 64, 64, 64); }
@@ -4026,33 +3992,19 @@ function mktTextures(R) {
         const pal = [['#b8332b', '#f2e6c8'], ['#2f5f8a', '#f0e8d0'], ['#e0b13c', '#7a2a1a'], ['#3d7a3a', '#f2ead2'], ['#c76b2a', '#2a2a2a'], ['#7a2f5a', '#efe2c0'], ['#e8e1cc', '#b8332b'], ['#2a2a2a', '#e0b13c'], ['#8a6a3a', '#f0e0c0']][Math.floor(R() * 9)];
         const n = 2 + Math.floor(R() * 4);
         for (let k = 0; k < n && x < TS - 2; k++) {
-          if (kind === 0) {        // cans: labelled cylinders, a band of text-like marks, bright rim
-            const w = 34 + (R() < 0.3 ? 10 : 0), h = 120 + R() * 30; if (x + w > TS - 2) break;
-            const gr = g.createLinearGradient(x, 0, x + w, 0); gr.addColorStop(0, 'rgba(0,0,0,0.45)'); gr.addColorStop(0.35, 'rgba(255,255,255,0.15)'); gr.addColorStop(1, 'rgba(0,0,0,0.5)');
-            g.fillStyle = '#9a9a98'; g.fillRect(x, base - h - 6, w - 2, h + 6);
-            g.fillStyle = pal[0]; g.fillRect(x, base - h + 8, w - 2, h - 22);
-            g.fillStyle = pal[1]; g.fillRect(x, base - h * 0.62, w - 2, h * 0.24);
-            g.fillStyle = pal[0]; for (let q = 0; q < 3; q++) g.fillRect(x + 5 + R() * 6, base - h * 0.58 + q * 9, w * 0.5 + R() * 8, 3);
-            g.fillStyle = gr; g.fillRect(x, base - h - 6, w - 2, h + 6); x += w;
-          } else if (kind === 1) { // boxes: cereal, soap, crackers: tall printed cartons with a big panel and a title bar
+          if (kind === 1) { // boxes: cereal, soap, crackers: tall printed cartons with a big panel and a title bar
             const w = 52 + R() * 30, h = 150 + R() * 80; if (x + w > TS - 2) break;
             g.fillStyle = pal[0]; g.fillRect(x, base - h, w - 3, h);
             g.fillStyle = pal[1]; g.fillRect(x + 4, base - h + 10, w - 11, 22); g.beginPath(); g.arc(x + w / 2, base - h * 0.45, w * 0.28, 0, TAU); g.fill();
             g.fillStyle = pal[0]; g.fillRect(x + 8, base - h + 16, (w - 20) * (0.5 + R() * 0.5), 9);
             g.fillStyle = 'rgba(0,0,0,0.28)'; g.fillRect(x + w - 9, base - h, 6, h); g.fillStyle = 'rgba(255,255,255,0.12)'; g.fillRect(x, base - h, 5, h); x += w;
-          } else if (kind === 2) { // bottles and jars: glass with coloured contents, caps, paper labels
+          } else { // bottles and jars: glass with coloured contents, caps, paper labels
             const jar = R() < 0.5, w = jar ? 44 : 30, h = jar ? 100 + R() * 30 : 170 + R() * 40; if (x + w > TS - 2) break;
             const liq = ['#e8e4dc', '#a33a1e', '#d8a030', '#5a2a10', '#3a5a2a', '#c94040'][Math.floor(R() * 6)];
             g.fillStyle = liq; if (jar) g.fillRect(x + 2, base - h + 14, w - 6, h - 14); else { g.fillRect(x + 3, base - h * 0.72, w - 8, h * 0.72); g.fillRect(x + w / 2 - 6, base - h, 10, h * 0.3); }
             g.fillStyle = jar ? '#b8b0a0' : pal[0]; g.fillRect(jar ? x + 2 : x + w / 2 - 7, base - h, jar ? w - 6 : 12, jar ? 14 : 12);
             g.fillStyle = pal[1]; g.fillRect(x + 3, base - h * (jar ? 0.6 : 0.45), w - 8, h * 0.25);
             g.fillStyle = 'rgba(255,255,255,0.35)'; g.fillRect(x + 6, base - h * 0.7, 3, h * 0.6); x += w;
-          } else {                 // bags and tins: flour sacks, coffee tins, tea caddies
-            const bag = R() < 0.5, w = bag ? 64 : 40, h = bag ? 130 + R() * 40 : 90 + R() * 30; if (x + w > TS - 2) break;
-            if (bag) { g.fillStyle = '#e6dcc0'; g.beginPath(); g.moveTo(x + 4, base); g.lineTo(x + 2, base - h + 18); g.quadraticCurveTo(x + w / 2, base - h - 10, x + w - 4, base - h + 18); g.lineTo(x + w - 6, base); g.fill();
-              g.fillStyle = pal[0]; g.fillRect(x + 10, base - h * 0.62, w - 22, h * 0.32); g.fillStyle = pal[1]; g.fillRect(x + 14, base - h * 0.55, w - 30, 8); }
-            else { g.fillStyle = pal[0]; g.fillRect(x, base - h, w - 3, h); g.fillStyle = '#c8b070'; g.fillRect(x, base - h, w - 3, 8); g.fillStyle = pal[1]; g.fillRect(x + 4, base - h * 0.6, w - 11, h * 0.3); }
-            g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(x + w - 8, base - h, 5, h); x += w;
           }
         }
         x += R() < 0.15 ? 14 : 3;
@@ -4061,7 +4013,7 @@ function mktTextures(R) {
       for (let q = 0; q < 5; q++) { g.fillStyle = '#f4efe0'; g.fillRect(20 + q * 100 + R() * 30, y0 + 249, 26, 7); }
     }
   });
-  for (let k = 0; k < 4; k++) T[ML.GOODS0 + k] = mktPost(goods(k), (x, y, o) => { mkGrain(o, x, y, 0.08, 0.04); o[3] = 0.7; });
+  for (const k of [1, 2]) T[ML.GOODS1 + k - 1] = mktPost(goods(k), (x, y, o) => { mkGrain(o, x, y, 0.08, 0.04); o[3] = 0.7; });
   // SIGNS: eight 512x64 strips — painted signboards (store name, departments, exit)
   T[ML.SIGNS] = mktCanvas(g => {
     const S = [['LIBERTY SUPER MARKET', '#8e1b1b', '#fff4dc'], ['MEATS  ·  POULTRY  ·  FISH', '#f1e8d0', '#7a1c14'], ['FRESH FRUITS & VEGETABLES', '#2f5a30', '#f3ecd2'], ['DAIRY  ·  EGGS  ·  BUTTER', '#f3ecd8', '#22406a'],
@@ -4273,15 +4225,12 @@ function mktGoodsTextures(R, T) {
 }
 
 // ---- the store, built ----
-const MKT = { on: false, ready: false, tex: null, baseTex: null, doors: [], panes: [], lamps: [], rooms: [], fans: [], glass: null, glassDirty: true, near: null, ver: 0 };
+const MKT = { on: false, ready: false, tex: null, baseTex: null, doors: [], lamps: [], rooms: [], fans: [], glass: null, near: null, ver: 0 };
 const MK = { FY: 0.15, CS: 5.6, CB: 3.45, UY: 3.75, CU: 6.6, CP: 3.9, SZ: 18, Z1: 34, X: 30, BX: 24 };   // floor, sales ceiling, back ground ceiling, upper floor, upper ceiling, butcher ceiling; SZ: how much deeper the sales hall was made (its front wall at Z1); X: half the hall's width, BX: half the back rooms' width
 const mc = (h, k = 1) => { const c = hexLin(h); return [c[0] * k, c[1] * k, c[2] * k]; };
 function mktGeometry(R) {
   const { FY, CS, CB, UY, CU, CP, SZ } = MK;
-  const G = new Geo(), GE = new Geo(), B = [], doors = [], panes = [], lamps = [], fans = [], panesExtra = [], hum = [];
-  // the things in front of the store were laid out for a hall SZ m shallower: they are built there and moved forward together
-  const mark = () => [G.v.length, GE.v.length, B.length];
-  const shiftSince = (mk, dz) => { for (const [g, i0] of [[G, mk[0]], [GE, mk[1]]]) for (let i = i0; i < g.v.length; i += VSTRIDE) g.v[i + 2] += dz; for (let i = mk[2]; i < B.length; i++) { B[i].min[2] += dz; B[i].max[2] += dz; } };
+  const G = new Geo(), GE = new Geo(), B = [], doors = [], panes = [], lamps = [], fans = [], hum = [];
   const rr = (a, b) => a + (b - a) * R(), rp = (arr) => arr[Math.floor(R() * arr.length)];
   const col = (x0, y0, z0, x1, y1, z1, mat, f = {}) => { const b = Object.assign({ min: [Math.min(x0, x1), Math.min(y0, y1), Math.min(z0, z1)], max: [Math.max(x0, x1), Math.max(y0, y1), Math.max(z0, z1)], mat }, f); B.push(b); return b; };
   const colM = (m, x0, y0, z0, x1, y1, z1, mat, f = {}) => {
@@ -4303,7 +4252,7 @@ function mktGeometry(R) {
   const solid = (x0, y0, z0, x1, y1, z1, mat, l, c, ts = 1, o = {}, f = {}) => { (o.seg ? tbox : (a, b, cc, d, e, ff, oo) => G.box(a, b, cc, d, e, ff, oo))(x0, y0, z0, x1, y1, z1, Object.assign({ l, c, ts }, o), o.seg); return col(x0, y0, z0, x1, y1, z1, mat, f); };
   // ---- walls: a wall is two half-thickness skins (each face its own finish), cut by openings ----
   // ax 'x': runs along x from a0 to a1, between z = c0 (side A) and c1 (side B); ax 'z' runs along z between x = c0 (A) and c1 (B)
-  // side = {l, c, ts, wain: {h, l, c, ts}}; op = {a, b, bands: [[lo, hi], ...], kind: 'door'|'win'|'open', frame}
+  // side = {l, c, ts, wain: {h, l, c, ts}, far: a face nobody can see from the store: whole pieces, no casings}; op = {a, b, bands: [[lo, hi], ...], kind: 'door'|'win'|'open', frame}
   const P3 = (ax, a, y, c) => ax === 'x' ? [a, y, c] : [c, y, a];
   const wall = (ax, a0, a1, c0, c1, y0, y1, ops, sA, sB, f = {}) => {
     const cm = (c0 + c1) / 2;
@@ -4314,7 +4263,7 @@ function mktGeometry(R) {
       for (const [p0, p1, m] of pieces) {
         const A = P3(ax, a, p0, ca), Bq = P3(ax, b, p1, cb), sk = {};
         if (ax === 'x') { if (inner === 'B') sk.front = true; else sk.back = true; } else { if (inner === 'B') sk.right = true; else sk.left = true; }
-        tbox(Math.min(A[0], Bq[0]), p0, Math.min(A[2], Bq[2]), Math.max(A[0], Bq[0]), p1, Math.max(A[2], Bq[2]), { l: m.l, c: m.c, ts: m.ts || 1, skip: sk }, f.seg || 1.0);
+        tbox(Math.min(A[0], Bq[0]), p0, Math.min(A[2], Bq[2]), Math.max(A[0], Bq[0]), p1, Math.max(A[2], Bq[2]), { l: m.l, c: m.c, ts: m.ts || 1, skip: sk }, s.far ? 1e3 : f.seg || 1.0);
       }
       // a chair rail where the wainscot meets the paint
       if (s.wain && ya < s.wain.h && yb > s.wain.h && s.rail !== false) { const out = (inner === 'B' ? -1 : 1) * 0.025, cc = inner === 'B' ? ca : cb;
@@ -4336,7 +4285,8 @@ function mktGeometry(R) {
       // casings / frames on both faces, a sill under windows
       if (o.frame !== false) for (const [lo, hi] of bands) {
         const fl = o.frameL ?? L.PLANK, fc = o.frameC || mc(0x4a3626), w = 0.09, t = 0.03;
-        for (const [cc, dir] of [[c0, -1], [c1, 1]]) {
+        for (const [cc, dir, sd] of [[c0, -1, sA], [c1, 1, sB]]) {
+          if (sd.far) continue;
           const z0 = cc, z1 = cc + dir * t, zz0 = Math.min(z0, z1), zz1 = Math.max(z0, z1);
           const bx = (xa, ya, xb, yb) => { const A = P3(ax, xa, ya, zz0), Bq = P3(ax, xb, yb, zz1); G.box(Math.min(A[0], Bq[0]), ya, Math.min(A[2], Bq[2]), Math.max(A[0], Bq[0]), yb, Math.max(A[2], Bq[2]), { l: fl, c: fc, ts: 1 }); };
           bx(o.a - w, lo, o.a, hi); bx(o.b, lo, o.b + w, hi); bx(o.a - w, hi, o.b + w, hi + w);
@@ -4349,30 +4299,47 @@ function mktGeometry(R) {
     }
     if (s < a1) piece(s, a1, y0, y1);
   };
-  // glass: panes split by mullions (thin frames), each its own breakable piece with a thin collider
+  // glass: one pane an opening, behind thin mullions; it does not break (a bullet leaves its mark)
   const addGlass = (ax, a, b, lo, hi, c, mull, room, frost) => {
     const n = Math.max(1, mull || Math.round((b - a) / 1.6)), tr = hi - lo > 2.4 ? lo + (hi - lo) * 0.72 : null;
-    const bands = tr ? [[lo, tr], [tr, hi]] : [[lo, hi]];
-    for (let i = 0; i < n; i++) for (const [y0, y1] of bands) {
-      const pa = a + (b - a) * i / n, pb = a + (b - a) * (i + 1) / n;
-      const pane = { id: panes.length, ax, a: pa, b: pb, lo: y0, hi: y1, c, broken: false, frost: !!frost };
-      const A = P3(ax, pa, y0, c - 0.02), Bq = P3(ax, pb, y1, c + 0.02);
-      pane.box = col(Math.min(A[0], Bq[0]), y0, Math.min(A[2], Bq[2]), Math.max(A[0], Bq[0]), y1, Math.max(A[2], Bq[2]), 'glass', { noBullet: true, pane: pane.id, thin: true });
-      panes.push(pane);
-      if (i > 0) { const A2 = P3(ax, pa - 0.03, y0, c - 0.04), B2 = P3(ax, pa + 0.03, y1, c + 0.04); G.box(Math.min(A2[0], B2[0]), y0, Math.min(A2[2], B2[2]), Math.max(A2[0], B2[0]), y1, Math.max(A2[2], B2[2]), { l: L.PLANK, c: mc(0x3c3226), ts: 1 }); }
-    }
-    if (tr) { const A2 = P3(ax, a, tr - 0.04, c - 0.05), B2 = P3(ax, b, tr + 0.04, c + 0.05); G.box(Math.min(A2[0], B2[0]), tr - 0.04, Math.min(A2[2], B2[2]), Math.max(A2[0], B2[0]), tr + 0.04, Math.max(A2[2], B2[2]), { l: L.PLANK, c: mc(0x3c3226), ts: 1 }); }
+    const bar = (a0, y0, a1, y1, t) => { const A = P3(ax, a0, y0, c - t), Bq = P3(ax, a1, y1, c + t); return [Math.min(A[0], Bq[0]), y0, Math.min(A[2], Bq[2]), Math.max(A[0], Bq[0]), y1, Math.max(A[2], Bq[2])]; };
+    col(...bar(a, lo, b, hi, 0.02), 'glass', { thin: true, win: true });
+    panes.push([P3(ax, a, lo, c), P3(ax, b, lo, c), P3(ax, b, hi, c), P3(ax, a, hi, c), frost ? [0.8, 0.84, 0.82] : [0.5, 0.58, 0.56], frost ? 0.72 : 0.07]);
+    const wood = { l: L.PLANK, c: mc(0x3c3226), ts: 1 };
+    for (let i = 1; i < n; i++) { const p = a + (b - a) * i / n; G.box(...bar(p - 0.03, lo, p + 0.03, hi, 0.04), wood); }
+    if (tr) G.box(...bar(a, tr - 0.04, b, tr + 0.04, 0.05), wood);
   };
-  // doors: kind 'swing' (one leaf), 'double' (two leaves), 'roll' (roll-up steel shutter); see the doors section for the rest
+  // doors: kind 'swing' (one leaf), 'double' (two leaves); see the doors section for the rest
+  let nDoor = 0;
   const addDoor = (ax, a, b, c, lo, hi, o = {}) => {
-    const d = Object.assign({ id: doors.length, kind: 'swing', ax, a, b, c, lo, hi, look: 'oak', state: 0, ang: 0, v: 0, vp: '' }, o);
-    doors.push(d); return d;
+    const d = Object.assign({ id: nDoor, kind: 'swing', ax, a, b, c, lo, hi, look: 'oak', state: 0, ang: 0, v: 0, vp: '' }, o);
+    if (d.rooms[0] === 'out') wallDoor(d); else doors.push(d);
+    nDoor++; return d;   // (ids count the street doors too: they are the same online as in earlier versions)
+  };
+  // a door to the street stays shut for good: its leaves become part of the wall, with a bar across them on the inside
+  const wallDoor = (d) => {
+    const Lk = DOOR_LOOK[d.look], w = d.b - d.a, h = d.hi - d.lo, tt = Math.max(Lk.t, 0.06) / 2, half = 0.2;
+    const leaf = (hinge, dir, lw, y) => {
+      const { g, glassG } = mktLeafGeo(d.look, lw, h, true), yaw = d.ax === 'x' ? (dir > 0 ? 0 : PI) : (dir > 0 ? -PI / 2 : PI / 2), q = P3(d.ax, hinge, y, d.c), m = m4trs(q, yaw, 0, 0);
+      G.append(g, m);
+      for (let i = 0; i < glassG.v.length; i += VSTRIDE * 6) { const at = (k) => m4xf(m, glassG.v.slice(i + k * VSTRIDE, i + k * VSTRIDE + 3)); panes.push([at(0), at(1), at(2), at(5), [0.55, 0.62, 0.6], 0.1]); }
+    };
+    if (d.kind === 'double') { leaf(d.a, 1, w / 2, d.lo); leaf(d.b, -1, w / 2, d.lo); }
+    else if (d.look === 'steel') leaf(d.a, 1, w, d.hi);
+    else if (d.hingeB) leaf(d.b, -1, w, d.lo); else leaf(d.a, 1, w, d.lo);
+    const S0 = P3(d.ax, d.a, d.lo, d.c - tt), S1 = P3(d.ax, d.b, d.hi, d.c + tt); col(S0[0], d.lo, S0[2], S1[0], d.hi, S1[2], Lk.mat);
+    if (d.look === 'steel') return;
+    const side = d.c > 0 ? -1 : 1, w0 = d.c + side * half;   // the wall's inner face
+    for (const [y, a0, a1, t0, t1, l, c] of [[FY + 1.0, d.a - 0.16, d.b + 0.16, 0.05, 0.1, L.PLANK, mc(0x7a5636)], [FY + 0.97, d.a - 0.13, d.a - 0.06, 0.03, 0.13, ML.METAL, mc(0x3a3a38)], [FY + 0.97, d.b + 0.06, d.b + 0.13, 0.03, 0.13, ML.METAL, mc(0x3a3a38)]]) {
+      const A = P3(d.ax, a0, y, w0 + side * t0), Bq = P3(d.ax, a1, y, w0 + side * t1), hh = l === L.PLANK ? 0.11 : 0.17;
+      box(Math.min(A[0], Bq[0]), y, Math.min(A[2], Bq[2]), Math.max(A[0], Bq[0]), y + hh, Math.max(A[2], Bq[2]), l, c, 1); }
   };
   const DOP = (a, b, lo = FY, hi = FY + 2.15, extra = {}) => Object.assign({ a, b, bands: [[lo, hi]], kind: 'door' }, extra);
   const WOP = (a, b, lo, hi, extra = {}) => Object.assign({ a, b, bands: [[lo, hi]], kind: 'win' }, extra);
   // finishes
-  const BRICK = { l: ML.FBRICK, c: [1, 1, 1], ts: 1.6 };
+  const BRICK = { l: L.BRICK, c: [1, 1, 1], ts: 1.6, far: true };   // the street side
   const PAINT = (h, k = 1) => ({ l: ML.PAINT, c: mc(h, k), ts: 2 });
+  const VOID = Object.assign({}, PAINT(0xc8c8c0), { far: true });   // the closed space over the back rooms
   const SALES = { l: ML.PAINT, c: mc(0xf0e6cc), ts: 2, wain: { h: FY + 1.25, l: ML.WTILE, c: mc(0x8fb89a, 0.95), ts: 0.6 }, railC: mc(0x2c4a34) };
   const TILEW = (h = FY + 2.0) => ({ l: ML.PAINT, c: mc(0xeef0ea), ts: 2, wain: { h, l: ML.WTILE, c: [1, 1, 1], ts: 0.6 }, railC: mc(0x30302c) });
   const STOCKW = { l: ML.PAINT, c: mc(0xd6d2c0), ts: 2, wain: { h: FY + 1.3, l: ML.PAINT, c: mc(0x7c8c74), ts: 2 }, rail: false };
@@ -4380,29 +4347,8 @@ function mktGeometry(R) {
   const OFFICEU = Object.assign({}, OFFICE, { wain: Object.assign({}, OFFICE.wain, { h: UY + 0.95 }) });
   const METALW = { l: ML.METAL, c: mc(0xe8eef0), ts: 1 };
 
-  // ================= ground, lot, sidewalks =================
   const flat = (x0, z0, x1, z1, y, l, c, ts, seg = 0) => { if (seg) { tbox(x0, y - 0.05, z0, x1, y, z1, { l, c, ts, skip: { bottom: true, left: true, right: true, front: true, back: true } }, seg); return; }
     G.quad([x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0], [0, 1, 0], [[x0 / ts, z1 / ts], [x1 / ts, z1 / ts], [x1 / ts, z0 / ts], [x0 / ts, z0 / ts]], c, l); };
-  // fields and the town beyond the map's edge
-  flat(-160, -160, 160, -40, -0.02, L.GRASS, mc(0xd0d8b8), 3); flat(-160, 46 + SZ, 160, 160, -0.02, L.GRASS, mc(0xd0d8b8), 3);
-  flat(-160, -40, -40, 46 + SZ, -0.02, L.GRASS, mc(0xd0d8b8), 3); flat(40, -40, 160, 46 + SZ, -0.02, L.GRASS, mc(0xd0d8b8), 3);
-  flat(-40, 19.2 + SZ, 40, 40.5 + SZ, 0, ML.ASPH, [1, 1, 1], 4, 4);                    // parking lot
-  flat(-40, 40.5 + SZ, 40, 46 + SZ, 0, ML.ASPH, mc(0xc8c8c8), 4);                      // the street
-  flat(-34, -16, -24, 16 + SZ, 0, ML.SLAB, [1, 1, 1], 1.5, 1.5);                 // west alley
-  flat(24, -16, 32, 16 + SZ, 0, ML.SLAB, [1, 1, 1], 1.5, 1.5);                   // east walk
-  flat(32, -16, 40, 19.2 + SZ, 0, L.GRASS, mc(0xd8e0b8), 3, 2); flat(-40, -16, -34, 19.2 + SZ, 0, ML.SLAB, mc(0xd0ccc4), 1.5, 2);
-  flat(-40, -40, 40, -16, 0, ML.SLAB, mc(0xe0dcd4), 1.5, 2);                 // loading yard
-  // the front sidewalk, a kerb's height up
-  const mkLot = mark();
-  tbox(-40, 0, 16, 40, FY, 19.2, { l: ML.SLAB, c: [1, 1, 1], ts: 1.5, skip: { bottom: true, back: true } }, 1.5); col(-40, -0.2, 16, 40, FY, 19.2, 'stone');
-  box(-40, 0, 19.2, 40, FY, 19.38, L.CONCRETE, mc(0xd8d4cc), 1, { skip: { bottom: true } }); col(-40, -0.2, 19.2, 40, FY, 19.38, 'stone');
-  // parking stalls
-  for (const [z0, z1] of [[22.6, 27.6], [31.2, 36.2]]) for (let x = -36; x <= 36; x += 3) G.box(x - 0.06, 0, z0, x + 0.06, 0.012, z1, { l: -1, c: mc(0xe8e4d8, 0.9), skip: { bottom: true } });
-  for (const z of [22.6, 36.2]) G.box(-36, 0, z - 0.06, 36, 0.012, z + 0.06, { l: -1, c: mc(0xe8e4d8, 0.9), skip: { bottom: true } });
-  // wheel stops
-  for (let x = -34.5; x <= 34.5; x += 3) { solid(x - 0.8, 0, 22.75, x + 0.8, 0.14, 22.98, 'stone', L.CONCRETE, mc(0xd0ccc4), 1); solid(x - 0.8, 0, 35.82, x + 0.8, 0.14, 36.05, 'stone', L.CONCRETE, mc(0xd0ccc4), 1); }
-  shiftSince(mkLot, SZ);
-
   // ================= the building shell =================
   // the sales hall (X0..X1) is wider than the block of back rooms behind it (B0..B1)
   const X0 = -MK.X, X1 = MK.X, B0 = -MK.BX, B1 = MK.BX, Z0 = -16, Z1 = MK.Z1, T = 0.4;
@@ -4427,22 +4373,22 @@ function mktGeometry(R) {
   wall('z', -6.0, Z1 - T, X0, X0 + T, 0, 6.6, extOps.W, BRICK, SALES, { seg: 1.2 });
   wall('z', Z0 + T, -6.4, B0, B0 + T, 0, 6.6, [WOP(-11.6, -10.2, FY + 2.3, FY + 3.2, { mull: 1 })], BRICK, STOCKW, { seg: 1.2 });
   // the hall's back wall where it reaches past the back rooms
-  wall('x', X0, B0 + T, -6.4, -6.0, 0, 6.6, [], PAINT(0xe0dccc), SALES, { seg: 1.2 }); wall('x', B1 - T, X1, -6.4, -6.0, 0, 6.6, [], PAINT(0xe0dccc), SALES, { seg: 1.2 });
+  wall('x', X0, B0 + T, -6.4, -6.0, 0, 6.6, [], BRICK, SALES, { seg: 1.2 }); wall('x', B1 - T, X1, -6.4, -6.0, 0, 6.6, [], BRICK, SALES, { seg: 1.2 });
   // east wall: low part along the store, tall part along the office block
   extOps.E.push(DOP(27.5, 28.5)); for (const zc of [-3.2, 4, 11, 18, 25, 31.2]) extOps.E.push(WOP(zc - 1.0, zc + 1.0, FY + 2.5, FY + 4.3, { mull: 2 }));
   wall('z', -6.0, Z1 - T, X1 - T, X1, 0, 6.6, extOps.E, SALES, BRICK, { seg: 1.2 });
   wall('z', Z0 + T, -6.4, B1 - T, B1, 0, CB, [WOP(-14.4, -13.2, FY + 2.2, FY + 3.0, { mull: 1, frost: true }), WOP(-9.4, -8.2, FY + 2.2, FY + 3.0, { mull: 1, frost: true })], TILEW(FY + 1.5), BRICK, { seg: 1.2 });
-  wall('z', Z0 + T, -6.4, B1 - T, B1, CB, 6.6, [], PAINT(0xc8c8c0), BRICK, { seg: 1.2 });
+  wall('z', Z0 + T, -6.4, B1 - T, B1, CB, 6.6, [], VOID, BRICK, { seg: 1.2 });
   // north wall: butcher's back door, stock room door, two loading doors, staff exit; office windows above
   wall('x', B0, 10, Z0, Z0 + T, 0, 6.6, [DOP(-18.5, -17.5), WOP(-16.2, -14.8, FY + 2.3, FY + 3.2, { mull: 1 }), DOP(-12.5, -11.5), DOP(-10.2, -6.6, FY, FY + 3.2, { frame: false }), DOP(-4.6, -1.0, FY, FY + 3.2, { frame: false }), WOP(1.0, 3.2, FY + 2.8, FY + 3.8, { mull: 2 })], BRICK, STOCKW, { seg: 1.2 });
   wall('x', 10, 15, Z0, Z0 + T, 0, CB, [], BRICK, PAINT(0xc8ccb8), { seg: 1.2 }); wall('x', 15, 18, Z0, Z0 + T, 0, CB, [DOP(16.6, 17.6)], BRICK, PAINT(0xd8d0b8), { seg: 1.2 }); wall('x', 18, B1, Z0, Z0 + T, 0, CB, [], BRICK, TILEW(FY + 1.5), { seg: 1.2 });
-  wall('x', 10, B1, Z0, Z0 + T, CB, 6.6, [], BRICK, PAINT(0xc8c8c0), { seg: 1.2 });
+  wall('x', 10, B1, Z0, Z0 + T, CB, 6.6, [], BRICK, VOID, { seg: 1.2 });
   // ---- interior walls ----
   const IW = 0.1;
   // the store's back wall (z = -6): butcher's door, two pairs of stock room doors, staff door; office windows up high
   wall('x', B0 + T, 10, -6.1 - IW, -6.1 + IW, FY, CS, [DOP(-16.8, -15.4), DOP(-11.2, -9.2), DOP(1.0, 3.0)], STOCKW, SALES, { flags: { pen: true } });
   wall('x', 10, 18, -6.1 - IW, -6.1 + IW, FY, CB, [DOP(16.35, 17.65)], PAINT(0xd4d8c4), SALES, { flags: { pen: true } }); wall('x', 18, B1 - T, -6.1 - IW, -6.1 + IW, FY, CB, [], TILEW(FY + 1.5), SALES, { flags: { pen: true } });
-  wall('x', 10, B1 - T, -6.1 - IW, -6.1 + IW, CB, CS, [], PAINT(0xc8c8c0), SALES, { flags: { pen: true } });
+  wall('x', 10, B1 - T, -6.1 - IW, -6.1 + IW, CB, CS, [], VOID, SALES, { flags: { pen: true } });
   // butcher | stock
   wall('z', Z0 + T, -6.2, -14 - IW, -14 + IW, FY, CS, [DOP(-10.75, -9.45)], TILEW(), STOCKW, { flags: { pen: true } });
   // freezer box in the butcher's room
@@ -4457,7 +4403,7 @@ function mktGeometry(R) {
   solid(3.9, FY + 2.85, Z0 + T, 10 - IW, FY + 3.0, -11.4, 'metal', ML.METAL, mc(0xdde4e8), 1);
   // stock | east block (x = 10): janitor and locker doors; above the block's ceiling the wall closes the stock room
   wall('z', Z0 + T, -6.2, 10 - IW, 10 + IW, FY, CB, [DOP(-9.6, -8.4)], STOCKW, PAINT(0xd4d8c4), { flags: { pen: true } });
-  wall('z', Z0 + T, -6.2, 10 - IW, 10 + IW, CB, CS, [], STOCKW, PAINT(0xc8c8c0), { flags: { pen: true } });
+  wall('z', Z0 + T, -6.2, 10 - IW, 10 + IW, CB, CS, [], STOCKW, VOID, { flags: { pen: true } });
   // corridor west wall (x = 15)
   wall('z', Z0 + T, -6.2, 15 - IW, 15 + IW, FY, CB, [DOP(-14.6, -13.4)], PAINT(0xd8d0b8), PAINT(0xd8d0b8), { flags: { pen: true } });
   // corridor east wall (x = 18): men's and women's doors
@@ -4469,17 +4415,12 @@ function mktGeometry(R) {
   tbox(10 + IW, CB, Z0 + T, B1 - T, CB + 0.2, -6.2, { l: ML.PAINT, c: mc(0xeeeae0), ts: 2, skip: { top: true } }, 1.0); col(10, CB, Z0, B1, CB + 0.2, -6.1, 'stone');
   // ---- roofs (ceilings below them) ----
   // store ceiling: pressed tin; stock room and the back block: painted (steel beams over the stock room)
-  tbox(X0 + T, CS, -6.1, X1 - T, CS + 0.35, Z1 - T, { l: ML.TIN, c: mc(0xf2ead2), ts: 1.2, lt: L.CONCRETE }, 1.2); col(X0, CS, -6.1, X1, CS + 0.35, Z1, 'stone');
-  tbox(B0 + T, CS, Z0 + T, B1 - T, CS + 0.35, -6.1, { l: ML.PAINT, c: mc(0xc8c8c0), ts: 2, lt: L.CONCRETE }, 1.2); col(B0, CS, Z0, B1, CS + 0.35, -6.1, 'stone');
-  // parapets
-  box(X0, 6.55, Z1 - 0.34, X1, 6.65, Z1 + 0.06, L.STONE, mc(0xe0d8c8), 1);
+  tbox(X0 + T, CS, -6.1, X1 - T, CS + 0.35, Z1 - T, { l: ML.TIN, c: mc(0xf2ead2), ts: 1.2, skip: { top: true } }, 1.2); flat(X0, -6.1, X1, Z1, CS + 0.35, L.CONCRETE, [1, 1, 1], 2); col(X0, CS, -6.1, X1, CS + 0.35, Z1, 'stone');
+  tbox(B0 + T, CS, Z0 + T, B1 - T, CS + 0.35, -6.1, { l: ML.PAINT, c: mc(0xc8c8c0), ts: 2, skip: { top: true } }, 1.2); flat(B0, Z0, B1, -6.1, CS + 0.35, L.CONCRETE, [1, 1, 1], 2); col(B0, CS, Z0, B1, CS + 0.35, -6.1, 'stone');
   const LAMPZ = 4.8, LAMP0 = -3.6, BEAM0 = LAMP0 + LAMPZ / 2;   // rows of lamps, a beam between each two
-  // stone copings on the parapets, a cornice on the facade, a moulding round the store inside
-  for (const [x0, z0, x1, z1, y] of [[X0 - 0.05, -6.45, X0 + T + 0.05, Z1 - T, 6.6], [X1 - T - 0.05, -6.45, X1 + 0.05, Z1 - T, 6.6]]) box(x0, y, z0, x1, y + 0.12, z1, L.STONE, mc(0xd8d0c0), 1);
+  // a moulding round the store inside
   for (const [x0, z0, x1, z1] of [[X0 + T, Z1 - T - 0.06, X1 - T, Z1 - T], [X0 + T, -6.0, X1 - T, -5.94]]) { box(x0, 4.7, z0, x1, 4.84, z1, L.PLANK, mc(0x2c4a34), 1); box(x0, CS - 0.18, z0, x1, CS, z1, L.PLANK, mc(0x2c4a34), 1); }
   for (const [z0, z1] of [[-6.1, Z1 - T]]) for (const x of [X0 + T, X1 - T - 0.06]) { box(x, 4.7, z0, x + 0.06, 4.84, z1, L.PLANK, mc(0x2c4a34), 1); box(x, CS - 0.18, z0, x + 0.06, CS, z1, L.PLANK, mc(0x2c4a34), 1); }
-  box(X0 - 0.1, 7.4, Z1 - 0.4, X1 + 0.1, 7.55, Z1 + 0.12, L.STONE, mc(0xe8e0d0), 1);
-  box(X0 - 0.05, 3.95, Z1 - 0.02, X1 + 0.05, 4.1, Z1 + 0.08, L.STONE, mc(0xe0d8c8), 1);
   // steel beams under the stock room ceiling, lamps hang from them
   for (let x = -12; x <= 8; x += 4) { box(x - 0.1, CS - 0.4, Z0 + T, x + 0.1, CS, -6.2, L.RUST, mc(0x6a6a60), 1); box(x - 0.01, CS - 0.41, Z0 + T, x + 0.01, CS - 0.38, -6.2, -1, mc(0x404040)); }
   // the hall has no columns (nothing stands between the shelves): deep beams span it from wall to wall, each end on a corbel
@@ -4499,8 +4440,8 @@ function mktGeometry(R) {
   dd({ ax: 'z', a: 27.5, b: 28.5, c: X1 - T / 2, look: 'green', rooms: ['out', 'sales'] });
   dd({ ax: 'x', a: -18.5, b: -17.5, c: Z0 + T / 2, look: 'green', rooms: ['out', 'prep'] });
   dd({ ax: 'x', a: -12.5, b: -11.5, c: Z0 + T / 2, look: 'green', rooms: ['out', 'stock'] });
-  dd({ ax: 'x', a: -10.2, b: -6.6, c: Z0 + T / 2 + 0.12, hi: FY + 3.2, kind: 'roll', look: 'steel', rooms: ['out', 'stock'] });
-  dd({ ax: 'x', a: -4.6, b: -1.0, c: Z0 + T / 2 + 0.12, hi: FY + 3.2, kind: 'roll', look: 'steel', rooms: ['out', 'stock'] });
+  dd({ ax: 'x', a: -10.2, b: -6.6, c: Z0 + T / 2 + 0.12, hi: FY + 3.2, look: 'steel', rooms: ['out', 'stock'] });
+  dd({ ax: 'x', a: -4.6, b: -1.0, c: Z0 + T / 2 + 0.12, hi: FY + 3.2, look: 'steel', rooms: ['out', 'stock'] });
   dd({ ax: 'x', a: 16.6, b: 17.6, c: Z0 + T / 2, look: 'green', hingeB: true, rooms: ['out', 'hall'] });
   dd({ ax: 'x', a: -16.8, b: -15.4, c: -6.1, look: 'white', label: 15, rooms: ['prep', 'sales'] });
   dd({ ax: 'x', a: -11.2, b: -9.2, c: -6.1, kind: 'double', look: 'cafe', rooms: ['stock', 'sales'] });
@@ -4513,14 +4454,6 @@ function mktGeometry(R) {
   dd({ ax: 'z', a: -9.6, b: -8.4, c: 10, look: 'green', label: 8, rooms: ['stock', 'lock'] });
   dd({ ax: 'z', a: -13.6, b: -12.4, c: 18, look: 'white', label: 3, rooms: ['hall', 'men'] });
   dd({ ax: 'z', a: -9.6, b: -8.4, c: 18, look: 'white', label: 4, rooms: ['hall', 'women'] });
-  // the fight stays in the store: every door to the street is locked, with a bar across it on the inside
-  for (const d of doors) if (d.rooms[0] === 'out') {
-    d.locked = true; if (d.kind === 'roll') continue;
-    const side = d.c > 0 ? -1 : 1, w0 = d.c + side * T / 2;   // the wall's inner face
-    for (const [y, a0, a1, t0, t1, l, c] of [[FY + 1.0, d.a - 0.16, d.b + 0.16, 0.05, 0.1, L.PLANK, mc(0x7a5636)], [FY + 0.97, d.a - 0.13, d.a - 0.06, 0.03, 0.13, ML.METAL, mc(0x3a3a38)], [FY + 0.97, d.b + 0.06, d.b + 0.13, 0.03, 0.13, ML.METAL, mc(0x3a3a38)]]) {
-      const A = P3(d.ax, a0, y, w0 + side * t0), Bq = P3(d.ax, a1, y, w0 + side * t1), h = l === L.PLANK ? 0.11 : 0.17;
-      box(Math.min(A[0], Bq[0]), y, Math.min(A[2], Bq[2]), Math.max(A[0], Bq[0]), y + h, Math.max(A[2], Bq[2]), l, c, 1); }
-  }
   // door plates over the doors
   const plate = (ax, a, c, y, idx, side) => { // LABELS cell idx on the face at c + side
     const u0 = (idx & 1) * 0.5, v0 = (idx >> 1) / 8, w = 0.62, h = 0.155, cc = c + side * 0.005;
@@ -4546,9 +4479,6 @@ function mktGeometry(R) {
     box(Math.min(A[0], Bq[0]), y - 0.05, Math.min(A[2], Bq[2]), Math.max(A[0], Bq[0]), y + h + 0.05, Math.max(A[2], Bq[2]), L.PLANK, mc(back), 1);
     strip(ax, a, c + side * t / 2, y, w, h, idx, side); if (two) strip(ax, a, c - side * t / 2, y, w, h, idx, -side);
   };
-  // the store's name over the entrance, on the parapet
-  board('x', 0, Z1 + 0.05, 5.75, 13.6, 1.7, 0, false, 0x5a1414);
-  for (let k = 0; k < 18; k++) { const x = -6.6 + k * 0.78; GE.box(x - 0.05, 5.62, Z1 + 0.1, x + 0.05, 5.7, Z1 + 0.2, { l: -1, c: [6, 5.2, 3.6] }); GE.box(x - 0.05, 7.5, Z1 + 0.1, x + 0.05, 7.58, Z1 + 0.2, { l: -1, c: [6, 5.2, 3.6] }); }
   // department signs hanging on chains / on the back wall
   const hang = (x, z, w, idx, ax = 'x') => { const y = 3.6, h = w / 8; board(ax, ax === 'x' ? x : z, ax === 'x' ? z : x, y, w, h, idx);
     for (const s of [-0.42, 0.42]) { const p = ax === 'x' ? [x + s * w, z] : [x, z + s * w]; box(p[0] - 0.01, y + h + 0.05, p[1] - 0.01, p[0] + 0.01, CS, p[1] + 0.01, -1, mc(0x2a2a2a)); } };
@@ -4562,7 +4492,6 @@ function mktGeometry(R) {
     G.quad(q[0], q[1], q[2], q[3], ax === 'x' ? [0, 0, side] : [side, 0, 0], [[u0, v0 + 0.5], [u0 + 0.5, v0 + 0.5], [u0 + 0.5, v0], [u0, v0]], [1, 1, 1], ML.POSTERS);
   };
   poster('z', -1.6, X0 + T, FY + 2.55, 0.9, 0, 1); poster('z', -0.9, X1 - T, FY + 2.55, 0.9, 1, -1); poster('x', -12.9, -6.1 + IW, FY + 1.5, 0.75, 2, 1); poster('x', 12.6, -6.1 + IW, FY + 1.5, 0.75, 3, 1);
-  poster('x', -25.9, Z1, FY + 0.9, 0.8, 0, 1); poster('x', 25.9, Z1, FY + 0.9, 0.8, 2, 1); poster('x', -28.7, Z1, FY + 0.9, 0.8, 3, 1);
   poster('x', -27.6, -6.0, FY + 1.5, 1.1, 0, 1); poster('x', -25.6, -6.0, FY + 1.5, 1.1, 2, 1); poster('x', 27.6, -6.0, FY + 1.5, 1.1, 1, 1); poster('x', 25.6, -6.0, FY + 1.5, 1.1, 3, 1);
   poster('z', -7.0, 10 - IW, FY + 1.3, 0.7, 3, -1); poster('x', 12.5, -11.0 + 0.1, FY + 1.3, 0.65, 1, 1);
   poster('z', -15.0, -14 + IW, FY + 1.6, 0.6, 1, 1); poster('x', 0.0, Z0 + T, FY + 1.3, 0.85, 0, 1);
@@ -4577,7 +4506,6 @@ function mktGeometry(R) {
   // two runs with a cross aisle (aisles 4.5 m); fresh produce along the west wall; refrigerated dairy cases along the east
   // wall and frozen-food chests in front of them; six checkouts; the entrance lobby and the window displays.
   const ZF = Z1 - T;
-  const GOODS = [ML.GOODS0, ML.GOODS1, ML.GOODS2, ML.GOODS3];
   const levelsY = [FY + 0.12, FY + 0.6, FY + 1.08, FY + 1.56];
   // goods on a level as one printed block (used where the goods sit behind glass or in the back rooms)
   const GTS = 0.6, goodsBlock = (x0, y0, z0, x1, z1, h, l, k, ou) => G.box(x0, y0, z0, x1, y0 + (h >= 0.55 ? 0.6 : 0.3), z1, { l, c: mc(0xf4f0e8), ts: GTS, ov: y0 / GTS + k * 0.5 + 0.5, ou });
@@ -4795,7 +4723,7 @@ function mktGeometry(R) {
     box(x0, FY + 0.06, z1, x1, FY + 0.12, z1 + 0.012, -1, chrome);
     for (let x = x0 + 0.2; x < x1 - 0.4; x += 0.55) { box(x, FY + 0.9, z0 + 0.2, x + 0.45, FY + 0.93, z1 - 0.1, ML.METAL, mc(0xe8e8e0), 1);
       for (let k = 0; k < 3; k++) G.rbox(x + 0.04 + k * 0.13, FY + 0.93, z0 + 0.26, x + 0.15 + k * 0.13, FY + 0.97 + R() * 0.03, z1 - 0.16, 4, { l: L.CLOTH, c: rp([mc(0xb04040), mc(0xc86060), mc(0xe0a090), mc(0xa03030)]), seg: 8 }); }
-    panesExtra.push([[x0, FY + 0.92, z1 - 0.02], [x1, FY + 0.92, z1 - 0.02], [x1, FY + 1.3, z0 + 0.1], [x0, FY + 1.3, z0 + 0.1]]);
+    panes.push([[x0, FY + 0.92, z1 - 0.02], [x1, FY + 0.92, z1 - 0.02], [x1, FY + 1.3, z0 + 0.1], [x0, FY + 1.3, z0 + 0.1]]);
     col(x0, FY + 0.85, z0, x1, FY + 1.3, z1, 'glass', { noBullet: true });
     solid(-23.2, FY, -5.8, -19.0, FY + 0.92, -5.2, 'wood', L.FLOOR, mc(0x9a7656), 1, {}, { pen: true });
     slicer(-22.4, FY + 0.92, -5.5, 0.3); dialScale(-20.0, FY + 0.92, -5.45, 0);
@@ -4806,7 +4734,7 @@ function mktGeometry(R) {
     for (const x of [x0, x1 - 0.06]) box(x, FY + 0.3, z0, x + 0.06, FY + 1.85, z1, ML.METAL, mc(0xd8d4c8), 1, { skip: { back: true, top: true, bottom: true } });
     for (let li = 0; li < 3; li++) { const y0 = FY + 0.3 + li * 0.52; box(x0 + 0.06, y0, z0 + 0.12, x1 - 0.06, y0 + 0.02, z1 - 0.1, ML.METAL, mc(0xc0c0b8), 1);
       stock([x0 + 0.08, y0 + 0.02, z1 - 0.14], [1, 0, 0], [0, 0, 1], 0, x1 - x0 - 0.16, 0.6, 0.48, P(['MILK', 'BUTTER', 'CHEESE', 'EGGS'])); }
-    panesExtra.push([[x0, FY + 0.3, z1 - 0.04], [x1, FY + 0.3, z1 - 0.04], [x1, FY + 1.85, z1 - 0.04], [x0, FY + 1.85, z1 - 0.04]]);
+    panes.push([[x0, FY + 0.3, z1 - 0.04], [x1, FY + 0.3, z1 - 0.04], [x1, FY + 1.85, z1 - 0.04], [x0, FY + 1.85, z1 - 0.04]]);
     col(x0, FY, z0, x1, FY + 2.05, z1, 'metal', { pen: true });
     GE.box(x0 + 0.1, FY + 1.8, z1 - 0.14, x1 - 0.1, FY + 1.84, z1 - 0.1, { l: -1, c: [3.5, 3.6, 3.8] });
     hum.push({ p: [(x0 + x1) / 2, FY + 0.15, z1], k: 'case' });
@@ -4824,7 +4752,7 @@ function mktGeometry(R) {
     rboxX(x0, FY, -5.85, x1, FY + 0.9, -4.95, 8, { l: ML.METAL, c: mc(0xdcd8cc), seg: 14 }); col(x0, FY, -5.85, x1, FY + 0.9, -4.95, 'metal', { pen: true });
     box(x0 + 0.08, FY + 0.1, -4.95, x1 - 0.08, FY + 0.2, -4.944, -1, mc(0x2a4a7a), 1); box(x0 + 0.08, FY + 0.6, -4.95, x1 - 0.08, FY + 0.63, -4.942, -1, chrome, 1);
     box(x0 + 0.05, FY + 0.9, -5.8, x1 - 0.05, FY + 0.93, -5.0, ML.METAL, mc(0xb8bcc0), 1);
-    panesExtra.push([[x0 + 0.08, FY + 0.935, -5.0], [x1 - 0.08, FY + 0.935, -5.0], [x1 - 0.08, FY + 0.935, -5.8], [x0 + 0.08, FY + 0.935, -5.8]]);
+    panes.push([[x0 + 0.08, FY + 0.935, -5.0], [x1 - 0.08, FY + 0.935, -5.0], [x1 - 0.08, FY + 0.935, -5.8], [x0 + 0.08, FY + 0.935, -5.8]]);
     goodsBlock(x0 + 0.1, FY + 0.5, -5.75, x1 - 0.1, -5.05, 0.4, ML.GOODS1, 1, x0);
     box(x0 + 0.3, FY + 0.24, -4.95, x1 - 0.3, FY + 0.4, -4.94, -1, mc(0x5a5a58));   // compressor grille
     hum.push({ p: [(x0 + x1) / 2, FY + 0.2, -4.9], k: 'chest' });
@@ -4903,7 +4831,7 @@ function mktGeometry(R) {
       box(x0 - 0.04, yb - 0.04, za + 0.02, x0 - 0.005, yb, zb - 0.02, -1, chrome, 1); box(x0 - 0.04, yt, za + 0.02, x0 - 0.005, yt + 0.04, zb - 0.02, -1, chrome, 1);
       box(x0 - 0.075, (yb + yt) / 2 - 0.25, zb - 0.1, x0 - 0.045, (yb + yt) / 2 + 0.25, zb - 0.07, -1, chrome, 1);
       for (const y of [(yb + yt) / 2 - 0.25, (yb + yt) / 2 + 0.22]) box(x0 - 0.045, y, zb - 0.095, x0 - 0.04, y + 0.03, zb - 0.075, -1, chrome, 1);
-      panesExtra.push([[x0 - 0.022, yb, zb - 0.02], [x0 - 0.022, yb, za + 0.02], [x0 - 0.022, yt, za + 0.02], [x0 - 0.022, yt, zb - 0.02]]);
+      panes.push([[x0 - 0.022, yb, zb - 0.02], [x0 - 0.022, yb, za + 0.02], [x0 - 0.022, yt, za + 0.02], [x0 - 0.022, yt, zb - 0.02]]);
       for (let li = 0; li < 4; li++) { const y = yb + li * 0.4;
         if (li) { for (let q = 0; q < 6; q++) box(xi, y - 0.006, za + 0.04 + q * (w - 0.18) / 5, x1 - 0.06, y, za + 0.046 + q * (w - 0.18) / 5, -1, chrome, 1); box(xi, y - 0.014, za, xi + 0.012, y, zb, -1, chrome, 1); }
         stock([xi + 0.03, y, za + 0.04], [0, 0, 1], [-1, 0, 0], 0, zb - za - 0.08, 0.62, 0.36, P(li === 3 ? ['EGGS', 'CHEESE'] : li === 0 ? ['MILK'] : ['MILK', 'BUTTER', 'CHEESE'])); }
@@ -4928,7 +4856,7 @@ function mktGeometry(R) {
     for (const [a0, a1] of [[x0, x0 + 0.05], [x1 - 0.05, x1]]) box(a0, FY + 0.88, zA, a1, FY + 0.92, zB, -1, chrome, 1, { skip: { bottom: true } });
     for (const z of [zA, zB - 0.05]) box(x0 + 0.05, FY + 0.88, z, x1 - 0.05, FY + 0.92, z + 0.05, -1, chrome, 1, { skip: { bottom: true } });
     goodsBlock(x0 + 0.1, FY + 0.45, zA + 0.1, x1 - 0.1, zB - 0.1, 0.4, ML.GOODS1, 1, zA * 3 + s);
-    panesExtra.push([[x0 + 0.08, FY + 0.915, zB - 0.08], [x1 - 0.08, FY + 0.915, zB - 0.08], [x1 - 0.08, FY + 0.915, zA + 0.08], [x0 + 0.08, FY + 0.915, zA + 0.08]]);
+    panes.push([[x0 + 0.08, FY + 0.915, zB - 0.08], [x1 - 0.08, FY + 0.915, zB - 0.08], [x1 - 0.08, FY + 0.915, zA + 0.08], [x0 + 0.08, FY + 0.915, zA + 0.08]]);
     box(s < 0 ? x0 - 0.01 : x1, FY + 0.05, zA + 0.3, s < 0 ? x0 : x1 + 0.01, FY + 0.22, zA + 1.2, -1, mc(0x5a5a58));
     if (s < 0) hum.push({ p: [x0 - 0.1, FY + 0.2, zA + 0.8], k: 'chest' });
   }
@@ -5091,95 +5019,28 @@ function mktGeometry(R) {
   dome(17.2, CB, -9.5, 'hall', 0.9, 2.4); dome(16.5, CB, -14.0, 'hall', 0.8, 2.2);
   dome(21.0, CB, -13.3, 'men', 1.1, 2.6); dome(21.0, CB, -8.5, 'women', 1.1, 2.6);
 
-  // ================= outside =================
-  // canopy over the entrance, striped awnings over the shop windows (all of the street front is laid out for z = 16 and moved forward)
-  const Z1o = 16, mkFront = mark();
-  { solid(-5.0, 3.72, Z1o, 5.0, 3.86, 18.3, 'metal', ML.METAL, mc(0x6a1a14), 1, {}, { noBullet: true }); box(-5.0, 3.6, 18.3, 5.0, 3.88, 18.34, ML.METAL, mc(0x5a1410), 1);
-    for (const x of [-4.8, 4.8]) { G.cyl(x, 18.15, 0.06, FY, 3.72, 8, { l: -1, c: mc(0x2a2a2a) }); col(x - 0.07, FY, 18.08, x + 0.07, 3.72, 18.22, 'metal', { thin: true }); }
-    for (let x = -4.4; x <= 4.4; x += 2.2) GE.sphere(x, 3.64, 17.2, 0.12, 0.08, 0.12, 8, { l: -1, c: [5, 4.5, 3.5] }); }
+  // ================= what the windows show =================
+  // a backdrop only (nothing out there is solid, moves or makes a sound): awnings and the entrance canopy, which also
+  // shade the shop windows, the pavement and the street, a hedge, the fronts of the houses across it, the walls next door
+  const quad = (a, b, c, d, n, l, col_, ts = 1) => { const u = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / ts, v = Math.hypot(d[0] - a[0], d[1] - a[1], d[2] - a[2]) / ts; G.quad(a, b, c, d, n, [[0, v], [u, v], [u, 0], [0, 0]], col_, l); };
+  const ZS = Z1 + 3.3;   // the kerb
+  flat(-34, Z1, 34, ZS, FY, L.CONCRETE, mc(0xd8d4cc), 1.5); flat(-70, ZS, 70, Z1 + 30, 0, L.CONCRETE, mc(0x5a5a5a), 9);
+  box(-5.0, 3.6, Z1, 5.0, 3.88, Z1 + 2.34, ML.METAL, mc(0x6a1a14)); col(-5.0, 3.6, Z1, 5.0, 3.88, Z1 + 2.34, 'metal', { noBullet: true });
+  for (const x of [-4.8, 4.8]) box(x - 0.05, FY, Z1 + 2.1, x + 0.05, 3.6, Z1 + 2.2, -1, mc(0x2a2a2a));
   for (const [x0, x1] of [[-25.4, -5.2], [5.2, 25.4]]) {
-    for (let x = x0, k = 0; x < x1 - 0.01; x += 0.5, k++) { const xa = x, xb = Math.min(x + 0.5, x1), c = k & 1 ? mc(0xf0e8d8) : mc(0x9a2018);
-      G.poly4([xa, 3.62, Z1o + 0.02], [xb, 3.62, Z1o + 0.02], [xb, 2.95, 17.6], [xa, 2.95, 17.6], c, L.CLOTH, 1); G.poly4([xb, 3.6, Z1o + 0.02], [xa, 3.6, Z1o + 0.02], [xa, 2.93, 17.6], [xb, 2.93, 17.6], c, L.CLOTH, 1);
-      G.poly4([xa, 2.95, 17.6], [xb, 2.95, 17.6], [xb, 2.65, 17.62], [xa, 2.65, 17.62], c, L.CLOTH, 1); }
-    col(x0, 2.65, Z1o, x1, 3.62, 17.62, 'cloth', { noBullet: true, thin: true });
+    for (let x = x0, k = 0; x < x1 - 0.01; x += 0.5, k++) { const xa = x, xb = Math.min(x + 0.5, x1), c = k & 1 ? mc(0xf0e8d8) : mc(0x9a2018), z0 = Z1 + 0.02, z1 = Z1 + 1.6;
+      G.poly4([xa, 3.62, z0], [xb, 3.62, z0], [xb, 2.95, z1], [xa, 2.95, z1], c, L.CLOTH, 1); G.poly4([xb, 3.6, z0], [xa, 3.6, z0], [xa, 2.93, z1], [xb, 2.93, z1], c, L.CLOTH, 1);
+      G.poly4([xb, 2.95, z1], [xa, 2.95, z1], [xa, 2.65, z1 + 0.02], [xb, 2.65, z1 + 0.02], c, L.CLOTH, 1); }
+    col(x0, 2.65, Z1, x1, 3.62, Z1 + 1.62, 'cloth', { noBullet: true, thin: true });
   }
-  // street lamps, hydrant, mailbox, newspaper box, bench, trash can, bicycle, sandwich board
-  const lampPost = (x, z) => { G.cyl(x, z, 0.16, FY, FY + 0.5, 10, { l: -1, c: mc(0x2a3a2a), r1: 0.1 }); G.cyl(x, z, 0.07, FY + 0.5, 4.6, 8, { l: -1, c: mc(0x2a3a2a) }); G.cyl(x, z, 0.14, 4.6, 4.7, 10, { l: -1, c: mc(0x2a3a2a) });
-    GE.sphere(x, 4.95, z, 0.26, 0.3, 0.26, 12, { l: -1, c: [4.4, 4.2, 3.6] }); G.lathe([[0.02, 5.32], [0.3, 5.22], [0.06, 5.18]], 10, { l: -1, c: mc(0x2a3a2a), m: m4trs([x, 0, z], 0, 0, 0) }); col(x - 0.12, 0, z - 0.12, x + 0.12, 4.7, z + 0.12, 'metal', { thin: true }); };
-  for (const x of [-30, -12, 12, 30]) lampPost(x, 18.8);
-  { G.cyl(26.5, 18.6, 0.13, FY, FY + 0.6, 10, { l: -1, c: mc(0xb02018) }); G.sphere(26.5, FY + 0.62, 18.6, 0.13, 0.1, 0.13, 8, { l: -1, c: mc(0xb02018) }); G.cyl(0, 0, 0.05, -0.12, 0.12, 6, { l: -1, c: mc(0xb02018), m: m4trs([26.5, FY + 0.45, 18.6], 0, PI / 2, 0) }); col(26.35, 0, 18.45, 26.65, FY + 0.72, 18.75, 'metal'); }
-  { const m = m4trs([-26, FY, 18.4], 0, 0, 0); G.box(-0.3, 0.3, -0.25, 0.3, 1.1, 0.25, { l: -1, c: mc(0x2a4a7a), m }); G.cyl(0, 0, 0.3, 0, 0.5, 12, { l: -1, c: mc(0x2a4a7a), m: m4mul(m, m4trs([0, 1.1, 0], 0, PI / 2, 0)) }); for (const s of [-1, 1]) G.box(s * 0.25 - 0.03, 0, -0.2, s * 0.25 + 0.03, 0.3, 0.2, { l: -1, c: mc(0x1a2a4a), m }); col(-26.3, 0, 18.15, -25.7, FY + 1.4, 18.65, 'metal'); }
-  { G.box(-6.3, FY, 18.3, -5.7, FY + 1.1, 18.8, { l: -1, c: mc(0x3a6a3a) }); G.box(-6.25, FY + 0.7, 18.79, -5.75, FY + 1.0, 18.81, { l: L.CLOTH, c: mc(0xe8e0cc), ts: 0.3 }); col(-6.3, 0, 18.3, -5.7, FY + 1.1, 18.8, 'metal'); }
-  { const g = new Geo(); g.box(-0.9, 0.42, -0.22, 0.9, 0.47, 0.22, { l: L.PLANK, c: mc(0x6a8a4a), ts: 1 }); g.box(-0.9, 0.5, 0.2, 0.9, 0.85, 0.24, { l: L.PLANK, c: mc(0x6a8a4a), ts: 1 }); for (const s of [-0.8, 0.8]) g.box(s - 0.04, 0, -0.2, s + 0.04, 0.5, 0.2, { l: -1, c: mc(0x2a2a2a) }); const m = m4trs([12, FY, 18.75], PI, 0, 0); G.append(g, m); colM(m, -0.9, 0, -0.24, 0.9, 0.85, 0.24, 'wood', { pen: true }); }
-  for (const [x, z] of [[8, 18.7]]) { G.cyl(x, z, 0.26, x === 8 ? FY : 0, (x === 8 ? FY : 0) + 0.85, 12, { l: ML.METAL, c: mc(0x5a6a5a), r1: 0.28 }); col(x - 0.27, 0, z - 0.27, x + 0.27, 1.0, z + 0.27, 'metal'); }
-  // a delivery bicycle on its stand by the kerb: tyres and rims as rings, wire spokes, a black tube frame, a wicker basket
-  { const g = new Geo(), m = m4trs([-12.6, FY, 18.3], 0.1, 0, 0), fr = mc(0x1c2620), tyre = mc(0x181818), rim = mc(0xa0a4a8);
-    const tube = (a, b, r, c, seg = 6) => { const d = vsub(b, a), len = vlen(d), Y = vscale(d, 1 / len), up = Math.abs(Y[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0], X = vnorm(vcross(up, Y)), Z = vcross(X, Y);
-      g.cyl(0, 0, r, 0, len, seg, { l: -1, c, open: true, m: [X[0], X[1], X[2], 0, Y[0], Y[1], Y[2], 0, Z[0], Z[1], Z[2], 0, a[0], a[1], a[2], 1] }); };
-    const ring = (cx, cy, R, r, c, nu = 22, nv = 5) => { for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
-      const P = (ii, jj) => { const u = ii / nu * TAU, v = jj / nv * TAU, k = R + r * Math.cos(v); return [[cx + k * Math.cos(u), cy + k * Math.sin(u), r * Math.sin(v)], [Math.cos(v) * Math.cos(u), Math.cos(v) * Math.sin(u), Math.sin(v)]]; };
-      const A = P(i, j), B = P(i + 1, j), C = P(i + 1, j + 1), D = P(i, j + 1);
-      g.vert(A[0], A[1], [0, 0], c, -1); g.vert(B[0], B[1], [0, 0], c, -1); g.vert(C[0], C[1], [0, 0], c, -1); g.vert(A[0], A[1], [0, 0], c, -1); g.vert(C[0], C[1], [0, 0], c, -1); g.vert(D[0], D[1], [0, 0], c, -1); } };
-    const W = 0.34, fx = -0.56, rx = 0.56;
-    for (const x of [fx, rx]) { ring(x, W, W - 0.02, 0.022, tyre); ring(x, W, W - 0.05, 0.008, rim, 22, 4);
-      for (let k = 0; k < 12; k++) { const a = k / 12 * TAU; tube([x, W, (k & 1 ? 0.025 : -0.025)], [x + Math.cos(a) * (W - 0.05), W + Math.sin(a) * (W - 0.05), 0], 0.0025, rim, 3); }
-      tube([x, W, -0.05], [x, W, 0.05], 0.018, rim, 8); }
-    const bb = [0.05, 0.3, 0], seat = [0.22, 0.84, 0], head = [-0.4, 0.84, 0], headLo = [-0.45, 0.68, 0];
-    tube(bb, seat, 0.016, fr); tube(bb, headLo, 0.017, fr); tube(seat, head, 0.015, fr); tube(head, headLo, 0.02, fr);
-    for (const z of [-0.035, 0.035]) { tube([bb[0], bb[1], z * 0.6], [rx, W, z], 0.009, fr); tube([seat[0], seat[1] - 0.03, z * 0.5], [rx, W, z], 0.008, fr); tube([headLo[0], headLo[1], z * 0.5], [fx, W, z], 0.011, fr); }
-    tube([0.24, 0.84, 0], [0.25, 0.92, 0], 0.012, rim); g.box(0.14, 0.92, -0.08, 0.36, 0.96, 0.08, { l: L.LEATHER, c: mc(0x3a2a1a), ts: 0.3 });
-    tube([-0.4, 0.84, 0], [-0.38, 0.97, 0], 0.012, rim); tube([-0.34, 0.97, -0.26], [-0.38, 0.97, 0.26], 0.011, rim);
-    for (const z of [-0.27, 0.27]) tube([-0.33, 0.97, z * 0.97], [-0.28, 0.97, z], 0.017, tyre);
-    tube([bb[0], bb[1], 0], [bb[0], bb[1], 0.09], 0.05, rim, 10); tube([bb[0], bb[1], 0.09], [bb[0] + 0.1, bb[1] - 0.12, 0.09], 0.008, fr); tube([bb[0] + 0.14, 0.17, 0.08], [bb[0] + 0.06, 0.17, 0.08], 0.02, tyre);
-    tube([0.25, 0.3, 0.03], [0.35, 0.0, 0.16], 0.008, fr);   // the stand
-    g.box(-0.84, 0.66, -0.17, -0.5, 0.86, 0.17, { l: L.PLANK, c: mc(0x9a7a4a), ts: 0.4 }); tube([-0.5, 0.7, 0], [-0.42, 0.76, 0], 0.008, fr);
-    G.append(g, m); colM(m, -0.9, 0, -0.2, 0.9, 0.95, 0.2, 'metal', { thin: true, pen: true }); }
-  { const g = new Geo(), m = m4trs([4.6, FY, 17.3], 0.3, 0, 0); for (const s of [-1, 1]) g.box(-0.4, 0, -0.02, 0.4, 1.0, 0.02, { l: L.PLANK, c: mc(0x2a2a2a), ts: 1, m: m4trs([0, 0, s * 0.18], 0, s * 0.2, 0) }); G.append(g, m); colM(m, -0.4, 0, -0.3, 0.4, 1.0, 0.3, 'wood', { pen: true }); }
-  // the newspaper rack by the door
-  { const g = new Geo(); g.box(-0.5, 0, -0.25, 0.5, 1.2, 0.25, { l: L.PLANK, c: mc(0x4a5a3a), ts: 1 }); for (let i = 0; i < 4; i++) g.box(-0.46, 0.3 + i * 0.22, 0.16, 0.46, 0.5 + i * 0.22, 0.3, { l: L.CLOTH, c: mc(0xe8e0cc), ts: 0.3, m: m4trs([0, 0, 0], 0, -0.3, 0) }); const m = m4trs([6.6, FY, 16.75], 0, 0, 0); G.append(g, m); colM(m, -0.5, 0, -0.3, 0.5, 1.2, 0.3, 'wood', { pen: true }); }
-  shiftSince(mkFront, SZ);
-  // 1940s cars in the lot (nobody goes out there: it is the view through the shop windows)
-  const car = (x, z, yaw, paint) => {
-    const g = new Geo(), m = m4trs([x, 0, z], yaw, 0, 0), c = mc(paint), chrome = mc(0xd0d4d8), dark = mc(0x1a1a1a), glass = mc(0x2a3540);
-    // a 1940s sedan: rounded body lofted from the trunk to the grille, a fastback cabin, glass band, fenders, running boards
-    g.loftZ([{ z: -2.45, w: 0.7, h: 0.2, y: 0.62, n: 3 }, { z: -2.25, w: 0.84, h: 0.28, y: 0.66, n: 4 }, { z: -1.3, w: 0.88, h: 0.3, y: 0.7, n: 5 }, { z: 1.0, w: 0.88, h: 0.29, y: 0.7, n: 5 }, { z: 1.95, w: 0.74, h: 0.25, y: 0.68, n: 4 }, { z: 2.45, w: 0.5, h: 0.2, y: 0.64, n: 3 }], 16, { l: ML.METAL, c, cap0: true, cap1: true });
-    g.loftZ([{ z: -1.75, w: 0.7, h: 0.04, y: 0.98, n: 4 }, { z: -1.2, w: 0.74, h: 0.28, y: 1.18, n: 4 }, { z: 0.35, w: 0.74, h: 0.3, y: 1.2, n: 4 }, { z: 0.85, w: 0.72, h: 0.04, y: 0.99, n: 4 }], 14, { l: ML.METAL, c, cap0: true, cap1: true });
-    g.loftZ([{ z: -1.15, w: 0.748, h: 0.15, y: 1.26, n: 6 }, { z: 0.5, w: 0.748, h: 0.15, y: 1.26, n: 6 }], 14, { l: -1, c: glass, cap0: true, cap1: true });
-    g.poly4([-0.66, 1.05, 0.88], [0.66, 1.05, 0.88], [0.62, 1.38, 0.5], [-0.62, 1.38, 0.5], glass, -1);
-    g.poly4([0.62, 1.38, -1.42], [-0.62, 1.38, -1.42], [-0.6, 1.08, -1.72], [0.6, 1.08, -1.72], glass, -1);
-    for (const s of [-1, 1]) g.box(s * 0.86 - 0.08, 0.3, -1.15, s * 0.86 + 0.08, 0.36, 1.0, { l: -1, c: dark });
-    for (let k = -3; k <= 3; k++) g.box(k * 0.06 - 0.012, 0.5, 2.42, k * 0.06 + 0.012, 0.8, 2.5, { l: -1, c: chrome });
-    for (const [a, b] of [[-0.88, 1.55], [0.88, 1.55], [-0.88, -1.6], [0.88, -1.6]]) { g.sphere(a * 0.95, 0.62, b, 0.2, 0.32, 0.62, 10, { l: ML.METAL, c }); g.cyl(0, 0, 0.36, -0.12, 0.12, 14, { l: -1, c: dark, m: m4trs([a * 0.92, 0.36, b], 0, 0, -Math.sign(a) * PI / 2) }); g.cyl(0, 0, 0.18, 0.12, 0.13, 10, { l: -1, c: chrome, m: m4trs([a * 0.92, 0.36, b], 0, 0, -Math.sign(a) * PI / 2) }); }
-    for (const s of [-1, 1]) { g.box(-0.95, 0.4, s * 2.5 - 0.06, 0.95, 0.52, s * 2.5 + 0.06, { l: -1, c: chrome }); g.sphere(s * 0.62, 0.86, 1.62, 0.11, 0.11, 0.1, 8, { l: -1, c: mc(0xfff4d0) }); g.sphere(s * 0.7, 0.72, -2.35, 0.05, 0.08, 0.04, 6, { l: -1, c: mc(0xa01818) }); }
-    G.append(g, m); colM(m, -0.92, 0, -2.5, 0.92, 1.0, 2.5, 'metal'); colM(m, -0.75, 1.0, -1.15, 0.75, 1.52, 0.75, 'metal');
-  };
-  const mkCars = mark();
-  car(-28.5, 25.4, PI, 0x22344a); car(-19.5, 25.2, PI + 0.04, 0x6a1c18); car(-7.5, 25.5, PI, 0x2f3d2a); car(10.5, 25.3, PI - 0.05, 0x1a1a1a);
-  car(-22.5, 33.6, 0.02, 0x8a7a5a); car(4.5, 33.4, -0.03, 0x3a4a5a); car(25.5, 33.8, 0.0, 0x5a3a2a); car(31.5, 25.6, PI, 0xb8b0a0);
-  shiftSince(mkCars, SZ);
-  // neighbours: brick walls of the buildings next door (west, east), a board fence at the back, a hedge along the street
-  const neighbour = (x0, x1, z0, z1, h, brick, face) => {
-    tbox(x0, 0, z0, x1, h, z1, { l: brick, c: [1, 1, 1], ts: 1.6 }, 2.0); col(x0, -1, z0, x1, 14, z1, 'stone');
-    const fx = face > 0 ? x1 : x0;
-    for (let z = z0 + 2.5; z < z1 - 1.5; z += 3.5) for (let y = 1.0; y < h - 2; y += 3.3) { const t = 0.02 * face;
-      G.box(Math.min(fx, fx + t * 4), y, z, Math.max(fx, fx + t * 4), y + 1.6, z + 1.1, { l: -1, c: mc(0x22282e) });
-      G.box(Math.min(fx, fx + t * 6), y - 0.12, z - 0.1, Math.max(fx, fx + t * 6), y, z + 1.2, { l: L.STONE, c: mc(0xd8d0c0), ts: 1 }); }
-    box(face > 0 ? x1 - 0.1 : x0 - 0.2, h, z0, face > 0 ? x1 + 0.2 : x0 + 0.1, h + 0.25, z1, L.STONE, mc(0xd8d0c0), 1);
-  };
-  neighbour(-48, -34, -40, 20 + SZ, 11, ML.FBRICK, 1); neighbour(34, 48, -40, 2, 9, L.BRICK, -1); neighbour(40, 48, 2, 20 + SZ, 9, L.BRICK, -1);
-  for (let x = -34; x < 34; x += 2.5) { box(x, 0, -34.1, x + 2.45, 2.3, -33.95, L.PLANK, mc(0x8a7a60), 1); } col(-34, -1, -34.6, 34, 6, -33.95, 'wood');
-  const mkStreet = mark();
-  for (let x = -40; x < 40; x += 2.2) { G.box(x, 0, 40.0, x + 2.2, 1.0, 41.0, { l: L.HEDGE, c: mc(0xc8d0b0), ts: 2 }); G.lathe([[0.2, 0.8], [1.3, 1.0], [1.2, 1.45], [0.6, 1.75], [0.05, 1.85]], 7, { l: L.HEDGE, c: mc(0xc8d0a8), m: m4trs([x + 1.1, 0, 40.5], R() * TAU, 0, 0) }); }
-  col(-40, -1, 39.8, 40, 6, 41.2, 'hedge');
-  // trees on the east lawn and along the street, houses across the street
-  const tree = (x, z, sc) => { const g = new Geo(), h = 3.6 * sc; g.cyl(0, 0, 0.24 * sc, 0, h, 8, { l: L.PLANK, c: mc(0x6a5848), r1: 0.15 * sc });
-    g.lathe([[0.2, h * 0.65], [2.2 * sc, h * 0.95], [2.5 * sc, h * 1.25], [1.8 * sc, h * 1.55], [0.1, h * 1.75]], 9, { l: L.HEDGE, c: mc(0xd8e0b0) }); const m = m4trs([x, 0, z], R() * TAU, 0, 0); G.append(g, m); colM(m, -0.24 * sc, 0, -0.24 * sc, 0.24 * sc, h, 0.24 * sc, 'wood'); };
-  tree(-37, 30, 1.2); tree(37, 30, 1.1);
-  for (let k = 0; k < 7; k++) { const x = -48 + k * 16, h = 6 + (k % 3), g = new Geo(); g.box(-5, 0, -4, 5, h, 4, { l: L.PLASTER, c: rp([mc(0xe8dcc6), mc(0xd8e0e8), mc(0xf0e8d0)]), ts: 2 });
-    G.append(g, m4trs([x, 0, 56], 0, 0, 0)); G.poly4([x - 5.4, h, 52], [x + 5.4, h, 52], [x + 5.4, h + 3, 56], [x - 5.4, h + 3, 56], mc(0x6a4a3a), L.ROOF, 2); G.poly4([x + 5.4, h, 60], [x - 5.4, h, 60], [x - 5.4, h + 3, 56], [x + 5.4, h + 3, 56], mc(0x6a4a3a), L.ROOF, 2);
-    for (let i = -1; i <= 1; i++) G.box(x + i * 3 - 0.6, 1.2, 51.98, x + i * 3 + 0.6, 2.6, 52.0, { l: -1, c: mc(0x22282e) }); }
-  shiftSince(mkStreet, SZ);
-  tree(36.5, 6, 1.0); tree(35.5, 15.5, 0.9); tree(36.0, 24.5, 1.05);
+  for (let x = -34.5; x <= 34.5; x += 3) flat(x - 0.06, Z1 + 6.6, x + 0.06, Z1 + 11.6, 0.012, -1, mc(0xe8e4d8, 0.9), 1);   // parking bays
+  flat(-36, Z1 + 11.6, 36, Z1 + 11.72, 0.012, -1, mc(0xe8e4d8, 0.9), 1); flat(-70, Z1 + 18.6, 70, Z1 + 18.9, 0.012, L.CONCRETE, mc(0xe0dcd4), 1.5);
+  for (let x = -70; x < 70; x += 7) { const h = 1.5 + (x * x % 5) * 0.12; quad([x + 7, 0, Z1 + 19], [x, 0, Z1 + 19], [x, h, Z1 + 19], [x + 7, h, Z1 + 19], [0, 0, -1], L.HEDGE, mc(0xd0dcb0), 2); }
+  for (let k = 0; k < 7; k++) { const x = -48 + k * 16, h = 6 + (k % 3), z = Z1 + 28, dark = mc(0x22282e);
+    quad([x + 5, 0, z], [x - 5, 0, z], [x - 5, h, z], [x + 5, h, z], [0, 0, -1], L.PLASTER, [mc(0xe8dcc6), mc(0xd8e0e8), mc(0xf0e8d0)][k * 2 % 3], 2);
+    quad([x + 5.4, h, z - 0.3], [x - 5.4, h, z - 0.3], [x - 5.4, h + 3, z + 4], [x + 5.4, h + 3, z + 4], vnorm([0, 4.3, -3]), L.ROOF, mc(0x6a4a3a), 2);
+    for (const [y, hh] of [[1.2, 1.4], [3.9, 1.3]]) for (let i = -1; i <= 1; i++) quad([x + i * 3 + 0.6, y, z - 0.03], [x + i * 3 - 0.6, y, z - 0.03], [x + i * 3 - 0.6, y + hh, z - 0.03], [x + i * 3 + 0.6, y + hh, z - 0.03], [0, 0, -1], -1, dark); }
+  for (const s of [-1, 1]) { box(Math.min(s * 34, s * 40), 0, Z0, Math.max(s * 34, s * 40), s < 0 ? 11 : 9, Z1 + 4, L.BRICK, [1, 1, 1], 1.6, { skip: { bottom: true } }); col(s * 34, 0, Z0, s * 40, s < 0 ? 11 : 9, Z1 + 4, 'stone'); }
   // ---- rooms: where light is baked (amb = light from windows / the rest of the building, tint) ----
   const rooms = [
     { id: 'freezer', a: [B0 + T, FY - 0.2, Z0 + T], b: [-19.5, FY + 2.85, -12.0], amb: 0.32, tint: [0.82, 0.92, 1.05] },
@@ -5198,7 +5059,7 @@ function mktGeometry(R) {
   const spawns = { A: [], B: [] };
   for (const x of [-25, -18.5, -12.5, -2, 2.2, 12.5, 18.5]) spawns.A.push({ p: [x, FY, 30.4], yaw: 0 });
   for (const [x, z] of [[-9, -8], [-5, -8.4], [-1, -8], [3.4, -8.8], [-1, -13], [-18.5, -8.6], [16.5, -9]]) spawns.B.push({ p: [x, FY, z], yaw: PI });
-  return { G, GE, B, doors, panes, panesExtra, lamps, fans, rooms, spawns, hum, prod: PROD, runs: RUNS, bounds: [X0 + T, Z0 + T, X1 - T, Z1 - T] };   // the playing field is the inside of the store
+  return { G, GE, B, doors, panes, lamps, fans, rooms, spawns, hum, prod: PROD, runs: RUNS, bounds: [X0 + T, Z0 + T, X1 - T, Z1 - T] };   // the playing field is the inside of the store
 }
 
 // ---- light, baked into the vertex colours ----
@@ -5208,14 +5069,40 @@ function mktGeometry(R) {
 // a window the shader adds it, so there the factor is eased back to keep the sunlit patch at the outdoor brightness.
 const MKTL = { gain: 1.1, lampTint: [1.0, 0.86, 0.64], occl: 0.3, sunComp: true, outAO: 0.62 };
 function mktRoomAt(rooms, p) { for (const r of rooms) if (p[0] >= r.a[0] && p[0] <= r.b[0] && p[1] >= r.a[1] && p[1] <= r.b[1] && p[2] >= r.a[2] && p[2] <= r.b[2]) return r; return null; }
-const mktSkipL = (b) => b.pane != null || b.door || b.noBullet && b.mat === 'glass';
+const mktSkipL = (b) => b.win || b.door || b.noBullet && b.mat === 'glass';
+// the bake's own ray (half a million of them): distance to the first thing hit, maxT if none; any: the first hit found
+// will do. Runs on a copy of the grid without glass and doors (mktBakeGrid), and stops above the highest roof.
+const MKBG = { cells: null, top: 12 };
+function mktBakeGrid(on) {
+  if (!on) { MKBG.cells = null; return; }
+  MKBG.cells = GRID.cells.map(c => c.filter(b => !mktSkipL(b)));
+  MKBG.top = W.boxes.reduce((m, b) => mktSkipL(b) ? m : Math.max(m, b.max[1]), 0);
+}
+function mktRay(p, dx, dy, dz, maxT, any) {
+  const px = p[0], py = p[1], pz = p[2]; let bt = maxT, far = maxT;
+  if (dy > 0.05) far = Math.min(far, Math.max(0, (MKBG.top - py) / dy) + 0.01);
+  const ex = px + dx * far, ez = pz + dz * far, C = GRID.cell, nx = GRID.nx, st = ++QSTAMP;
+  const cx0 = clamp(Math.floor((Math.min(px, ex) - GRID.x0) / C), 0, nx - 1), cx1 = clamp(Math.floor((Math.max(px, ex) - GRID.x0) / C), 0, nx - 1);
+  const cz0 = clamp(Math.floor((Math.min(pz, ez) - GRID.z0) / C), 0, GRID.nz - 1), cz1 = clamp(Math.floor((Math.max(pz, ez) - GRID.z0) / C), 0, GRID.nz - 1);
+  const X = Math.abs(dx) >= 1e-9, Y = Math.abs(dy) >= 1e-9, Z = Math.abs(dz) >= 1e-9, ix = 1 / dx, iy = 1 / dy, iz = 1 / dz;
+  for (let z = cz0; z <= cz1; z++) for (let x = cx0; x <= cx1; x++) for (const b of MKBG.cells[z * nx + x]) {
+    if (b.q === st || b.off) continue; b.q = st;
+    const mn = b.min, mx = b.max; let t0 = 0, t1 = bt, a, c, hit = false;
+    if (X) { a = (mn[0] - px) * ix; c = (mx[0] - px) * ix; if (a > c) { const t = a; a = c; c = t; } if (a > t0) { t0 = a; hit = true; } if (c < t1) t1 = c; if (t0 > t1) continue; } else if (px < mn[0] || px > mx[0]) continue;
+    if (Y) { a = (mn[1] - py) * iy; c = (mx[1] - py) * iy; if (a > c) { const t = a; a = c; c = t; } if (a > t0) { t0 = a; hit = true; } if (c < t1) t1 = c; if (t0 > t1) continue; } else if (py < mn[1] || py > mx[1]) continue;
+    if (Z) { a = (mn[2] - pz) * iz; c = (mx[2] - pz) * iz; if (a > c) { const t = a; a = c; c = t; } if (a > t0) { t0 = a; hit = true; } if (c < t1) t1 = c; if (t0 > t1) continue; } else if (pz < mn[2] || pz > mx[2]) continue;
+    if (hit && t0 < bt) { bt = t0; if (any) return bt; }
+  }
+  if (dy < -1e-6) { const tg = -py / dy; if (tg >= 0 && tg < bt) bt = tg; }   // the ground
+  return bt;
+}
 function mktLightAt(p, n, rooms) {
   const room = mktRoomAt(rooms, p), ny = n[1];
   if (!room) {
     // outdoors: under the canopy / awnings / truck beds darker, contact shadow where the ground meets a wall
     let k = 1;
-    const up = raycast(p, [0, 1, 0], 7, { skip: mktSkipL }); if (up) k *= up.t < 4.5 ? MKTL.outAO : 0.75;
-    if (ny > 0.9 && p[1] < 0.3) { let occ = 0; for (const d of [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]]) { const h = raycast([p[0], p[1] + 0.2, p[2]], d, 0.9, { skip: mktSkipL }); if (h) occ += 1 - h.t / 0.9; } k *= 1 - Math.min(occ, 2) * 0.17; }
+    const up = mktRay(p, 0, 1, 0, 7); if (up < 7) k *= up < 4.5 ? MKTL.outAO : 0.75;
+    if (ny > 0.9 && p[1] < 0.3) { let occ = 0; for (const d of [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]]) { occ += 1 - mktRay([p[0], p[1] + 0.2, p[2]], d[0], d[1], d[2], 0.9) / 0.9; } k *= 1 - Math.min(occ, 2) * 0.17; }
     else if (Math.abs(ny) < 0.3 && p[1] < 0.6) k *= 0.8 + 0.2 * p[1] / 0.6;
     return [k, k, k];
   }
@@ -5224,28 +5111,29 @@ function mktLightAt(p, n, rooms) {
   const L = [amb * room.tint[0], amb * room.tint[1], amb * room.tint[2]], T = MKTL.lampTint;
   const ls = [];
   for (const l of room.lamps) {
-    const d = vsub(l.p, p), dd = vlen(d); if (dd > l.r * 3.4) continue;
+    const dx = l.p[0] - p[0], dz = l.p[2] - p[2], far = l.r * 3.4; if (dx * dx + dz * dz > far * far) continue;
+    const d = vsub(l.p, p), dd = vlen(d); if (dd > far) continue;
     const ld = vscale(d, 1 / Math.max(dd, 1e-3)), nl = vdot(n, ld);
     let c = l.i * (Math.max(0, nl) * 0.75 + 0.25) / (1 + dd * dd / (l.r * l.r));
     if (nl < -0.2) c *= 0.4;
     ls.push([c, ld, dd]);
   }
   ls.sort((a, b) => b[0] - a[0]);
-  for (let i = 0; i < ls.length; i++) { let [c, ld, dd] = ls[i]; if (i < 4 && dd > 0.6) { const h = raycast(p, ld, dd - 0.35, { skip: mktSkipL }); if (h) c *= MKTL.occl; } L[0] += c * T[0]; L[1] += c * T[1]; L[2] += c * T[2]; }
+  for (let i = 0; i < ls.length; i++) { let [c, ld, dd] = ls[i]; if (i < 4 && dd > 0.6) { if (mktRay(p, ld[0], ld[1], ld[2], dd - 0.35, true) < dd - 0.35) c *= MKTL.occl; } L[0] += c * T[0]; L[1] += c * T[1]; L[2] += c * T[2]; }
   let k = MKTL.gain;
   // contact shadows
   if (ny > 0.7) {
-    const up = raycast(p, [0, 1, 0], 2.4, { skip: mktSkipL }); if (up && up.t < 2.3) k *= 0.42 + 0.48 * up.t / 2.3;
-    let occ = 0; for (const d of [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]]) { const h = raycast([p[0], p[1] + 0.15, p[2]], d, 0.7, { skip: mktSkipL }); if (h) occ += 1 - h.t / 0.7; }
+    const up = mktRay(p, 0, 1, 0, 2.4); if (up < 2.3) k *= 0.42 + 0.48 * up / 2.3;
+    let occ = 0; for (const d of [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]]) { occ += 1 - mktRay([p[0], p[1] + 0.15, p[2]], d[0], d[1], d[2], 0.7) / 0.7; }
     k *= 1 - Math.min(occ, 2) * 0.2;
   } else if (Math.abs(ny) < 0.4) {
-    const dn = raycast(p, [0, -1, 0], 0.6, { skip: mktSkipL }); if (dn) k *= 0.72 + 0.28 * dn.t / 0.6;
-    const up = raycast(p, [0, 1, 0], 0.4, { skip: mktSkipL }); if (up) k *= 0.86 + 0.14 * up.t / 0.4;
+    k *= 0.72 + 0.28 * mktRay(p, 0, -1, 0, 0.6) / 0.6;
+    k *= 0.86 + 0.14 * mktRay(p, 0, 1, 0, 0.4) / 0.4;
   } else if (ny < -0.7) k *= 0.92;
   let out = [L[0] * k, L[1] * k, L[2] * k];
   // a patch the sun reaches through a window: the shader adds the sun, so blend the factor toward 1 there
   const nd = vdot(n, ENV.sunDir);
-  if (MKTL.sunComp && nd > 0.02 && !raycast(p, ENV.sunDir, 70, { skip: mktSkipL })) {
+  if (MKTL.sunComp && nd > 0.02 && mktRay(p, ENV.sunDir[0], ENV.sunDir[1], ENV.sunDir[2], 70, true) >= 70) {
     const hy = ny * 0.5 + 0.5;
     out = out.map((x, i) => { const H = lerp(ENV.gnd[i], ENV.sky[i], hy) * 0.8, S = ENV.sunCol[i] * nd; return (x * H + S) / (H + S); });
   }
@@ -5257,7 +5145,8 @@ function mktBake(v, rooms) {
     if (v[i + 11] === -2) { v[i + 11] = -1; continue; }   // marked: keeps its colour (lit signs)
     if (v[i + 11] <= -100) { v[i + 11] = -100 - v[i + 11]; continue; }   // marked, textured: keeps its colour (goods cards, lit per run)
     const n = [v[i + 3], v[i + 4], v[i + 5]];
-    const key = Math.round(v[i] * 40) + ',' + Math.round(v[i + 1] * 40) + ',' + Math.round(v[i + 2] * 40) + ',' + Math.round(n[0] * 3) + ',' + Math.round(n[1] * 3) + ',' + Math.round(n[2] * 3);
+    // place (2.5 cm) and direction in one whole number, under 2^53
+    const key = (((Math.round(v[i] * 40) + 8192) * 2048 + Math.round(v[i + 1] * 40) + 512) * 16384 + Math.round(v[i + 2] * 40) + 8192) * 343 + (Math.round(n[0] * 3) + 3) * 49 + (Math.round(n[1] * 3) + 3) * 7 + Math.round(n[2] * 3) + 3;
     let k = cache.get(key);
     if (!k) { k = mktLightAt([v[i] + n[0] * 0.05, v[i + 1] + n[1] * 0.05, v[i + 2] + n[2] * 0.05], n, rooms); cache.set(key, k); }
     v[i + 8] *= k[0]; v[i + 9] *= k[1]; v[i + 10] *= k[2];
@@ -5267,9 +5156,9 @@ function mktBake(v, rooms) {
 
 // ---- doors ----
 // A door: an opening in a wall (ax, a..b along the wall, c across it, lo..hi), one or two leaves hinged at its ends,
-// or a roll-up shutter. d.st is where it is going (0 shut, +1 / -1 swung open toward +/- across the wall), d.o where it is.
+// (the doors to the street are not among them: see wallDoor). d.st is where it is going (0 shut, +1 / -1 swung open toward +/- across the wall), d.o where it is.
 // Its colliders are switched at once when it is told to move, so a door opening never traps anybody.
-const DOORK = { reach: 2.6, swing: 2.3, roll: 0.7, bump: 0.8, botR: 1.05, slowFrom: 4.0, slowRun: 0.72, slowSprint: 0.5, knock: 0.035 };
+const DOORK = { reach: 2.6, swing: 2.3, bump: 0.8, botR: 1.05, slowFrom: 4.0, slowRun: 0.72, slowSprint: 0.5, knock: 0.035 };
 const DOOR_LOOK = {
   oak: { l: ML.DOOR, c: () => mc(0xa87850), t: 0.045, mat: 'wood' },
   green: { l: ML.DOOR, c: () => mc(0x58745a), t: 0.05, mat: 'wood' },
@@ -5281,7 +5170,7 @@ const DOOR_LOOK = {
   steel: { l: ML.METAL, c: () => mc(0x7a8478), t: 0.06, mat: 'metal' }
 };
 // one leaf, hinge at the local origin, leaf along +x (w), up +y (h), its faces toward +/-z
-function mktLeafGeo(look, w, h, push) {
+function mktLeafGeo(look, w, h, raw) {   // raw: the shapes themselves (for a door built into the wall)
   const g = new Geo(), Lk = DOOR_LOOK[look], c = Lk.c(), t = Lk.t, glassG = new Geo();
   const face = (x0, x1, y0, y1, z, s, l, cc, uv) => {
     const n = [0, 0, s], A = [x0, y0, z], B = [x1, y0, z], C = [x1, y1, z], D = [x0, y1, z];
@@ -5324,7 +5213,8 @@ function mktLeafGeo(look, w, h, push) {
       for (const y of [0.25, h - 0.3]) g.box(-0.012, y, -t / 2 - 0.004, 0.012, y + 0.1, t / 2 + 0.004, { l: -1, c: mc(0x6a5a40) });
     }
   }
-  return { mesh: g.build(), glass: glassG.v.length ? glassG.build() : null, push };
+  if (raw) return { g, glassG };
+  return { mesh: g.build(), glass: glassG.v.length ? glassG.build() : null };
 }
 function mktDoorsInit(doors) {
   const cache = new Map();
@@ -5339,7 +5229,6 @@ function mktDoorsInit(doors) {
       d.leaves.push({ hinge, dir, w: lw, yaw, G, m: m4() });
     };
     if (d.kind === 'double') { mkLeaf(d.a, 1, w / 2); mkLeaf(d.b, -1, w / 2); }
-    else if (d.kind === 'roll') { const key = 'roll:' + w.toFixed(3) + ':' + h.toFixed(3); let G = cache.get(key); if (!G) cache.set(key, G = mktLeafGeo('steel', w, h)); d.leaves.push({ hinge: d.a, dir: 1, w, yaw: d.ax === 'x' ? 0 : -PI / 2, G, m: m4() }); }
     else if (d.hingeB) mkLeaf(d.b, -1, w);   // hung on the far jamb (so it folds back against the wall it opens beside)
     else mkLeaf(d.a, 1, w);
     // colliders: shut (one box over the opening) and swung open to either side (one per leaf)
@@ -5348,7 +5237,7 @@ function mktDoorsInit(doors) {
     const tt = Math.max(t, 0.06) / 2;
     d.shut = [bx(d.a, d.c - tt, d.b, d.c + tt)];
     d.open = { 1: [], [-1]: [] };
-    if (d.kind !== 'roll') for (const s of [1, -1]) for (const lf of d.leaves) {
+    for (const s of [1, -1]) for (const lf of d.leaves) {
       const a0 = lf.hinge - lf.dir * 0.06, a1 = lf.hinge + lf.dir * 0.02;   // the open leaf stands against the jamb: keep the doorway's width clear
       d.open[s].push(bx(Math.min(a0, a1), s > 0 ? d.c + 0.05 : d.c - 0.05 - lf.w, Math.max(a0, a1), s > 0 ? d.c + 0.05 + lf.w : d.c - 0.05));
     }
@@ -5372,10 +5261,7 @@ function mktDoorMats(d) {
   const k = Math.abs(d.o), s = Math.sign(d.o) || 1;
   for (const lf of d.leaves) {
     const p = d.ax === 'x' ? [lf.hinge, d.lo, d.c] : [d.c, d.lo, lf.hinge];
-    if (d.kind === 'roll') {
-      const m = m4trs([p[0], d.hi, p[2]], lf.yaw, 0, 0), q = Math.max(0.04, 1 - k);
-      m[4] *= q; m[5] *= q; m[6] *= q; lf.m = m;
-    } else lf.m = m4trs(p, lf.yaw + mktLeafAng(d, lf, s) * k * PI / 2 * 0.96, 0, 0);
+    lf.m = m4trs(p, lf.yaw + mktLeafAng(d, lf, s) * k * PI / 2 * 0.96, 0, 0);
   }
 }
 const mktOverlap = (b, x) => b.p[0] + b.r > x.min[0] && b.p[0] - b.r < x.max[0] && b.p[2] + b.r > x.min[2] && b.p[2] - b.r < x.max[2] && b.p[1] < x.max[1] && b.p[1] + b.h > x.min[1];
@@ -5388,28 +5274,26 @@ function mktDoorBlocked(d) {
 }
 // open (away from the point `from`) or shut a door; local = our own act (sent online)
 function mktDoorSet(d, st, local, force) {
-  if (st === d.st || d.locked) return false;   // the doors to the street stay shut
+  if (st === d.st) return false;
   if (st === 0 && !force && mktDoorBlocked(d)) return false;
   const was = d.st; d.st = st; mktDoorBoxes(d);
   if (local) { d.v = MKT.ver = Math.max(MKT.ver, d.v) + 1; d.by = NET.me || ''; }
   mktSounds();
-  if (d.kind === 'roll') sfx('mktShutter', { pos: d.ctr, vol: 1.0, ref: 6, rate: st ? 1 : 0.92 });
-  else if (st !== 0) mktDoorSnd(d, was === 0 ? 'open' : 'swing');
+  if (st !== 0) mktDoorSnd(d, was === 0 ? 'open' : 'swing');
   d.snd = st === 0 ? 1 : 0;   // the latch clicks when it arrives
   return true;
 }
 function mktDoorToggle(d, from, local = true) {
   if (d.st !== 0) return mktDoorSet(d, 0, local);
   const side = from ? (vdot(vsub(from, d.ctr), d.nrm) > 0 ? -1 : 1) : 1;   // swing away from whoever opens it
-  return mktDoorSet(d, d.kind === 'roll' ? 1 : side, local);
+  return mktDoorSet(d, side, local);
 }
 // the door in front of an eye (what E / the door button acts on)
 function mktDoorAhead(eye, fwd) {
-  const h = raycast(eye, fwd, DOORK.reach, { skip: (b) => b.pane != null || b.mat === 'cloth' });
-  if (h && h.box && h.box.door) return h.box.door.locked ? null : h.box.door;
+  const h = raycast(eye, fwd, DOORK.reach);
+  if (h && h.box && h.box.door) return h.box.door;
   let best = null, bd = 1.6;
   for (const d of MKT.doors) {
-    if (d.locked) continue;
     const v = vsub(d.ctr, eye); v[1] *= 0.5; const dist = vlen(v); if (dist > bd + 0.6) continue;
     const ah = vdot(vnorm(v), fwd); if (ah < 0.45) continue;
     const dd = dist - ah * 0.6; if (dd < bd) { bd = dd; best = d; }
@@ -5419,8 +5303,7 @@ function mktDoorAhead(eye, fwd) {
 }
 function mktReset() {
   for (const d of MKT.doors) { d.st = 0; d.o = 0; d.v = 0; d.by = ''; d.snd = 0; mktDoorBoxes(d); mktDoorMats(d); }
-  for (const p of MKT.panes) { if (p.broken) { p.broken = false; p.box.off = false; MKT.glassDirty = true; } }
-  MKT.ver = 0; MKT.broke = [];
+  MKT.ver = 0;
 }
 // ---- glass ----
 const GLASS_VS = `#version 300 es
@@ -5429,73 +5312,36 @@ uniform mat4 uVP, uModel; out vec3 vW; out vec3 vN; out vec4 vC;
 void main(){ vec4 wp = uModel*vec4(aPos,1.0); vW = wp.xyz; vN = mat3(uModel)*aNrm; vC = vec4(aCol, aA); gl_Position = uVP*wp; }`;
 const GLASS_FS = `#version 300 es
 precision highp float; in vec3 vW; in vec3 vN; in vec4 vC; out vec4 o;
-uniform vec3 uCam, uSky, uHor, uFog, uSun, uIn; uniform float uFogDen;
+uniform vec3 uCam, uFog, uIn; uniform float uFogDen;
 void main(){
   vec3 v = normalize(uCam - vW), n = normalize(vN); if (dot(n, v) < 0.0) n = -n;
   float c = max(dot(n, v), 0.0), fr = 0.05 + 0.95*pow(1.0 - c, 5.0);
   vec3 r = reflect(-v, n);
-  bool inside = abs(uCam.x) < ${(MK.X - 0.4).toFixed(1)} && uCam.z > -15.6 && uCam.z < ${(MK.Z1 - 0.4).toFixed(1)} && uCam.y < 6.6;
-  vec3 env = inside ? uIn*(0.8 + 0.4*smoothstep(-0.3, 0.3, r.y)) : mix(uHor, uSky, smoothstep(-0.15, 0.55, r.y));
-  float sp = inside ? 0.0 : pow(max(dot(r, uSun), 0.0), 260.0);
-  vec3 col = mix(vC.rgb, env, clamp(fr*1.4, 0.0, 1.0)) + sp*vec3(1.0, 0.94, 0.82)*1.6;
-  float a = clamp(vC.a + fr*0.7 + sp, 0.0, 0.9);
+  vec3 env = uIn*(0.8 + 0.4*smoothstep(-0.3, 0.3, r.y));   // always seen from inside the store
+  vec3 col = mix(vC.rgb, env, clamp(fr*1.4, 0.0, 1.0));
+  float a = clamp(vC.a + fr*0.7, 0.0, 0.9);
   float f = 1.0 - exp(-length(vW - uCam)*uFogDen); col = mix(col, uFog, f);
   o = vec4(col, a);
 }`;
-function mktGlassMesh() {
-  const g = new Geo(), tint = [0.5, 0.58, 0.56];
-  for (const p of MKT.panes) {
-    if (p.broken) continue;
-    const A = p.ax === 'x' ? [p.a, p.lo, p.c] : [p.c, p.lo, p.a], B = p.ax === 'x' ? [p.b, p.lo, p.c] : [p.c, p.lo, p.b], C = p.ax === 'x' ? [p.b, p.hi, p.c] : [p.c, p.hi, p.b], D = p.ax === 'x' ? [p.a, p.hi, p.c] : [p.c, p.hi, p.a];
-    g.quad(A, B, C, D, p.ax === 'x' ? [0, 0, 1] : [1, 0, 0], [[0, 0], [1, 0], [1, 1], [0, 1]], p.frost ? [0.8, 0.84, 0.82] : tint, p.frost ? 0.72 : 0.07);
-  }
-  for (const q of MKT.panesExtra) { const n = vnorm(vcross(vsub(q[1], q[0]), vsub(q[2], q[0]))); g.quad(q[0], q[1], q[2], q[3], n, [[0, 0], [1, 0], [1, 1], [0, 1]], [0.62, 0.68, 0.66], 0.05); }
-  if (MKT.glass) { gl.deleteBuffer(MKT.glass.vbo); gl.deleteVertexArray(MKT.glass.vao); }
-  MKT.glass = g.v.length ? g.build() : null; MKT.glassDirty = false;
+function mktGlassMesh(panes) {   // every pane of the store, once
+  const g = new Geo();
+  for (const q of panes) g.quad(q[0], q[1], q[2], q[3], vnorm(vcross(vsub(q[1], q[0]), vsub(q[2], q[0]))), [[0, 0], [1, 0], [1, 1], [0, 1]], q[4] || [0.62, 0.68, 0.66], q[5] ?? 0.05);
+  return g.build();
 }
 function mktDrawGlass() {
   if (!P.glass) P.glass = program(GLASS_VS, GLASS_FS);
-  if (MKT.glassDirty) mktGlassMesh();
   const u = P.glass.u; gl.useProgram(P.glass.p);
-  gl.uniformMatrix4fv(u.uVP, false, CAM.vp); gl.uniform3fv(u.uCam, CAM.p); gl.uniform3fv(u.uSun, ENV.sunDir); gl.uniform1f(u.uFogDen, ENV.fogDen);
-  if (!MKT.gcol) MKT.gcol = { sky: toneMap(ENV.zen.map(x => x * 2.2)), hor: toneMap(ENV.hor), fog: fogSRGB(), inn: [0.34, 0.3, 0.24] };
-  gl.uniform3fv(u.uSky, MKT.gcol.sky); gl.uniform3fv(u.uHor, MKT.gcol.hor); gl.uniform3fv(u.uFog, fogSRGB()); gl.uniform3fv(u.uIn, MKT.gcol.inn);
+  gl.uniformMatrix4fv(u.uVP, false, CAM.vp); gl.uniform3fv(u.uCam, CAM.p); gl.uniform1f(u.uFogDen, ENV.fogDen);
+  gl.uniform3fv(u.uFog, fogSRGB()); gl.uniform3f(u.uIn, 0.34, 0.3, 0.24);
   gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.disable(gl.CULL_FACE);
   if (MKT.glass) { gl.uniformMatrix4fv(u.uModel, false, IDM); gl.bindVertexArray(MKT.glass.vao); gl.drawArrays(gl.TRIANGLES, 0, MKT.glass.count); }
   for (const d of MKT.doors) for (const lf of d.leaves) if (lf.G.glass) { gl.uniformMatrix4fv(u.uModel, false, lf.m); gl.bindVertexArray(lf.G.glass.vao); gl.drawArrays(gl.TRIANGLES, 0, lf.G.glass.count); }
   gl.disable(gl.BLEND); gl.depthMask(true); gl.enable(gl.CULL_FACE);
   gl.useProgram(P.lit.p);
 }
-// a bullet's path through the panes it crosses: each one shatters (and can be climbed through after)
-function mktGlassRay(o, d, maxT, local = true) {
-  if (!MKT.on) return;
-  let from = o, left = maxT;
-  for (let k = 0; k < 4; k++) {
-    const h = raycast(from, d, left, { skip: (b) => b.pane == null });
-    if (!h || !h.box) return;
-    mktBreak(MKT.panes[h.box.pane], h.p, d, local);
-    from = vmad(h.p, d, 0.05); left -= h.t + 0.05; if (left <= 0) return;
-  }
-}
-function mktBreak(p, at, dir, local) {
-  if (!p || p.broken) return;
-  p.broken = true; p.box.off = true; MKT.glassDirty = true; if (local) MKT.broke.push(p.id);
-  mktSounds();
-  const c = at || (p.ax === 'x' ? [(p.a + p.b) / 2, (p.lo + p.hi) / 2, p.c] : [p.c, (p.lo + p.hi) / 2, (p.a + p.b) / 2]);
-  sfx('mktGlass', { pos: c, vol: 1, ref: 4, rev: 0.3 });
-  const area = (p.b - p.a) * (p.hi - p.lo), n = Math.min(60, 14 + Math.round(area * 10));
-  for (let i = 0; i < n; i++) {
-    const q = p.ax === 'x' ? [rand(p.a, p.b), rand(p.lo, p.hi), p.c] : [p.c, rand(p.lo, p.hi), rand(p.a, p.b)];
-    const v = vadd(vscale(dir || [0, 0, 1], rand(0.5, 3)), [rand(-0.8, 0.8), rand(-0.5, 1.2), rand(-0.8, 0.8)]);
-    spawnP({ p: q, v, life: rand(0.7, 1.6), s0: rand(0.02, 0.06), s1: rand(0.015, 0.04), spr: SPR.CHUNK, c: [0.78, 0.86, 0.86, 0.85], g: 11, drag: 0.3, vr: rand(-18, 18) });
-  }
-  // shards lying on the floor below
-  const fl = p.lo - 0.4, nn = p.ax === 'x' ? [0, 0, 1] : [1, 0, 0];
-  for (let i = 0; i < 8; i++) for (const s of [-1, 1]) { const q = p.ax === 'x' ? [rand(p.a, p.b), 0, p.c + s * rand(0.2, 1.4)] : [p.c + s * rand(0.2, 1.4), 0, rand(p.a, p.b)]; q[1] = floorAt(q[0], q[2], Math.max(fl, 0.2) + 0.5) + 0.01; if (Math.random() < 0.7) addDecal(q, [0, 1, 0], rand(0.03, 0.07), SPR.CHUNK, [0.8, 0.88, 0.9, 0.7]); }
-}
-// ---- sounds of the store, made once (doors, the shutter, glass) ----
+// ---- door sounds made in the game: only if a door moves before the recordings are decoded ----
 function mktSounds() {
-  if (!AU.ok || !AU.ctx || AU.buf.mktDoorOpen) return;
+  if (!AU.ok || !AU.ctx || AU.buf.mktDoorOpen || AU.buf.mkdWoodOpen) return;
   const ctx = AU.ctx, nz = () => Math.random() * 2 - 1;
   const creak = (sec, f0, f1, k) => mkBuf(ctx, sec, (d, sr, n) => {
     const bp = BP(f0, 6, sr), bp2 = BP(f0 * 2.7, 8, sr); let ph = 0;
@@ -5507,22 +5353,15 @@ function mktSounds() {
   AU.buf.mktDoorOpen = [0, 1, 2].map(k => { const a = creak(0.55 + k * 0.1, 380 + k * 70, 520 + k * 40, 0.7), b = latch(0.18, 2400, false), sr = ctx.sampleRate, out = ctx.createBuffer(1, a.length, sr), o = out.getChannelData(0), A = a.getChannelData(0), Bd = b.getChannelData(0); for (let i = 0; i < a.length; i++) o[i] = A[i] * 0.55 + (i < Bd.length ? Bd[i] : 0); return out; });
   AU.buf.mktDoorClose = [0, 1].map(k => latch(0.35, 1500 + k * 300, true));
   AU.buf.mktLatchHeavy = [latch(0.5, 900, true)];
-  AU.buf.mktShutter = [mkBuf(ctx, 2.2, (d, sr, n) => { const bp = BP(1800, 2, sr), lp = LP(400, sr); for (let i = 0; i < n; i++) { const t = i / sr, rat = Math.max(0, Math.sin(t * TAU * 26)) ** 8, env = Math.min(1, t * 6) * Math.min(1, (2.2 - t) * 2); d[i] = (bp(nz()) * (0.25 + rat) + lp(nz()) * 2) * env; } })];
-  AU.buf.mktGlass = [0, 1, 2].map(k => mkBuf(ctx, 1.4, (d, sr, n) => {
-    const hp = HP(2500, sr); const pings = Array.from({ length: 70 }, () => [Math.random() * 0.9 ** 1, 2500 + Math.random() * 7000, 0.2 + Math.random()]);
-    for (let i = 0; i < n; i++) { const t = i / sr; let x = hp(nz()) * Math.exp(-t * 9) * 1.2 + nz() * Math.exp(-t * 40);
-      for (const [t0, f, a] of pings) if (t > t0 && t < t0 + 0.08) x += Math.sin((t - t0) * TAU * f) * Math.exp(-(t - t0) * 60) * a * 0.5 * Math.exp(-t0 * 2);
-      d[i] = x; }
-  }));
 }
 // ---- per frame: doors swing, lamps' fans turn, the door under the crosshair, bots open what is in their way ----
 function mktTick(dt) {
   if (!MKT.on || !MKT.ready) return;
   for (const d of MKT.doors) {
     if (d.o !== d.st) {
-      const sp = (d.kind === 'roll' ? DOORK.roll : DOORK.swing) * (d.look === 'freezer' ? 0.7 : 1);
+      const sp = DOORK.swing * (d.look === 'freezer' ? 0.7 : 1);
       const was = d.o; d.o = d.o < d.st ? Math.min(d.st, d.o + sp * dt) : Math.max(d.st, d.o - sp * dt);
-      if (d.st === 0 && d.snd && Math.abs(d.o) < 0.06) { d.snd = 0; if (d.kind !== 'roll') mktDoorSnd(d, 'close'); }
+      if (d.st === 0 && d.snd && Math.abs(d.o) < 0.06) { d.snd = 0; mktDoorSnd(d, 'close'); }
       mktDoorMats(d);
     }
   }
@@ -5535,7 +5374,7 @@ function mktTick(dt) {
     // walking into a shut swing door pushes it open
     const b = pe.body, sp = Math.hypot(b.v[0], b.v[2]);
     if (sp > 0.6) for (const dd of MKT.doors) {
-      if (dd.st !== 0 || dd.locked || dd.kind === 'roll') continue;
+      if (dd.st !== 0) continue;
       const rel = vsub(b.p, dd.ctr), across = vdot(rel, dd.nrm), along = dd.ax === 'x' ? rel[0] : rel[2];
       if (Math.abs(across) > DOORK.bump || Math.abs(along) > (dd.b - dd.a) / 2 || b.p[1] > dd.hi - 0.5 || b.p[1] < dd.lo - 0.6) continue;
       const into = -Math.sign(across) * vdot([b.v[0] / sp, 0, b.v[2] / sp], dd.nrm);
@@ -5551,7 +5390,7 @@ function mktTick(dt) {
     if (!e.isBot || !e.alive) continue;
     const b = e.body, sp = Math.hypot(b.v[0], b.v[2]); if (sp < 0.2) continue;
     for (const dd of MKT.doors) {
-      if (dd.st !== 0 || dd.locked) continue;
+      if (dd.st !== 0) continue;
       const rel = vsub(b.p, dd.ctr), across = vdot(rel, dd.nrm), along = dd.ax === 'x' ? rel[0] : rel[2];
       if (Math.abs(across) > DOORK.botR || Math.abs(along) > (dd.b - dd.a) / 2 + 0.2 || Math.abs(b.p[1] - dd.lo) > 0.8) continue;
       if (-Math.sign(across) * vdot([b.v[0] / sp, 0, b.v[2] / sp], dd.nrm) > 0.2) mktDoorToggle(dd, b.p, !NET.active);
@@ -5564,7 +5403,7 @@ function mktTick(dt) {
 function mktDraw() {
   if (!MKT.on || !MKT.ready) return;
   for (const d of MKT.doors) for (const lf of d.leaves) {
-    const roll = d.kind === 'roll', inside = d.look === 'stall' || d.look === 'freezer' || d.look === 'cafe' || roll;
+    const inside = d.look === 'stall' || d.look === 'freezer' || d.look === 'cafe';
     DYN.push({ mesh: lf.G.mesh, m: lf.m, noShadow: inside || !d.sun, shC: d.ctr, shR: 1.5 });
   }
   if (MKT.em) DYN.push({ mesh: MKT.em, m: IDM, emis: 1.1, noShadow: true });
@@ -5587,24 +5426,22 @@ function mktUI() {
   t.style.cssText = 'position:fixed;left:50%;top:58%;transform:translateX(-50%);font:800 14px Cairo,sans-serif;color:#f3ecd8;text-shadow:0 1px 3px #000;background:#0006;border:1px solid #f3ecd833;border-radius:8px;padding:2px 10px;pointer-events:none;display:none;z-index:11';
   ($('hud') || document.body).appendChild(t); MKT.tip = t;
 }
-// ---- online: doors and broken panes travel in our presence; the newest act on each door wins ----
+// ---- online: the doors travel in our presence; the newest act on each door wins ----
 function mktNetOut() {
   if (!MKT.on) return null;
   const dv = []; for (const d of MKT.doors) if (d.v > 0) dv.push([d.id, d.st, d.v]);
-  const br = []; for (const p of MKT.panes) if (p.broken) br.push(p.id);
-  return dv.length || br.length ? { d: dv, g: br } : null;
+  return dv.length ? { d: dv } : null;
 }
 function mktNetIn(q, peer) {
   if (!MKT.on || !q || typeof q !== 'object') return;
   if (Array.isArray(q.d)) for (const it of q.d) {
     if (!Array.isArray(it)) continue;
-    const d = MKT.doors[it[0] | 0], st = clamp(it[1] | 0, -1, 1), v = it[2] | 0; if (!d || (d.kind === 'roll' && st < 0)) continue;
+    const d = MKT.doors.find(x => x.id === it[0]), st = clamp(it[1] | 0, -1, 1), v = it[2] | 0; if (!d) continue;
     if (v > d.v || (v === d.v && st !== d.st && String(peer) > String(d.by || NET.me || ''))) {
       d.v = v; d.by = peer; MKT.ver = Math.max(MKT.ver, v);
       if (st !== d.st) mktDoorSet(d, st, false, true);
     }
   }
-  if (Array.isArray(q.g)) for (const id of q.g) { const p = MKT.panes[id | 0]; if (p && !p.broken) mktBreak(p, null, null, false); }
 }
 
 // ---- building it ----
@@ -5624,16 +5461,16 @@ async function buildMarket(prog) {
   const old = { boxes: W.boxes, bounds: W.bounds, grid: Object.assign({}, GRID), nav: { nodes: NAV.nodes, grid: NAV.grid, ok: NAV.ok }, terr: TERR.on };
   await step(() => {
     mktDoorsInit(geo.doors);
-    MKT.doors = geo.doors; MKT.panes = geo.panes; MKT.panesExtra = geo.panesExtra; MKT.fans = geo.fans; MKT.lamps = geo.lamps; MKT.rooms = geo.rooms;
+    MKT.doors = geo.doors; MKT.fans = geo.fans; MKT.lamps = geo.lamps; MKT.rooms = geo.rooms;
     // the world: walls + door boxes (all off for now, so the navigation runs through every doorway)
     W.boxes = geo.B.concat(...geo.doors.map(d => d.boxes)); W.bounds = geo.bounds; TERR.on = false;
     buildGrid();
   });
   prog && prog(0.62, 'إضاءة المتجر (مصابيح السقف والظلال)…');
-  await step(() => { mktGoodsPrep(geo); MKT.hum = geo.hum; cnt = mktBake(geo.G.v, geo.rooms); });
+  await step(() => { mktBakeGrid(true); mktGoodsPrep(geo); MKT.hum = geo.hum; cnt = mktBake(geo.G.v, geo.rooms); mktBakeGrid(false); });
   prog && prog(0.85, 'طرق الجنود بين الممرات…');
   await step(() => {
-    W.mesh = worldChunked(geo.G.v); MKT.em = geo.GE.build(); MKT.fanMesh = mktFanMesh(); MKT.glassDirty = true;
+    W.mesh = worldChunked(geo.G.v); MKT.em = geo.GE.build(); MKT.fanMesh = mktFanMesh(); MKT.glass = mktGlassMesh(geo.panes);
     W.spawns = geo.spawns; W.emitters = []; W.decals = [];
     MKT.navB = true; buildNav(); MKT.navB = false;
     for (const d of MKT.doors) { mktDoorBoxes(d); mktDoorMats(d); }
@@ -5645,27 +5482,20 @@ async function buildMarket(prog) {
       for (const s of [1, -1]) for (const o of [0.3, 0.9, 1.6]) for (const u of [-0.8, 0, 0.8]) for (const hy of [0.15, 0.55, 0.95]) {
         if (d.sun) break;
         const p = vmad(vmad(d.ctr, d.nrm, s * o), tg, u * w); p[1] = lerp(d.lo, d.hi, hy);
-        if (!raycast(p, ENV.sunDir, 80, { skip: (b) => b.door || b.pane != null })) d.sun = true;
+        if (!raycast(p, ENV.sunDir, 80, { skip: (b) => b.door || b.win })) d.sun = true;
       }
     }
-    // the sun's square fitted round the store and its lot
+    // the sun's square fitted round the store and its awnings
     const L = ENV.sunDir, c = [0, 2, 0], eye = vmad(c, L, 90), view = m4lookAt(eye, c, [0, 1, 0]);
     let mn = [1e9, 1e9, 1e9], mx = [-1e9, -1e9, -1e9];
-    for (const x of [-36, 42]) for (const y of [-1, 12]) for (const z of [-36, 42 + MK.SZ]) { const p = m4xf(view, [x, y, z]); for (let i = 0; i < 3; i++) { mn[i] = Math.min(mn[i], p[i]); mx[i] = Math.max(mx[i], p[i]); } }
+    for (const x of [-MK.X - 1, MK.X + 1]) for (const y of [0, 8]) for (const z of [-17, MK.Z1 + 3]) { const p = m4xf(view, [x, y, z]); for (let i = 0; i < 3; i++) { mn[i] = Math.min(mn[i], p[i]); mx[i] = Math.max(mx[i], p[i]); } }
     MKT.lightVP = m4mul(m4ortho(mn[0], mx[0], mn[1], mx[1], -mx[2] - 5, -mn[2] + 5), view);
-    MKT.ready = true; MKT.ver = 0; MKT.broke = [];
+    MKT.ready = true; MKT.ver = 0;
   });
   mktUI();
-  MKT.stats = { ms: Math.round(performance.now() - t0), tris: W.mesh.count / 3, bakePts: cnt, boxes: W.boxes.length, nav: NAV.nodes.length, doors: MKT.doors.length, panes: MKT.panes.length };
+  MKT.stats = { ms: Math.round(performance.now() - t0), tris: W.mesh.count / 3, bakePts: cnt, boxes: W.boxes.length, nav: NAV.nodes.length, doors: MKT.doors.length, panes: geo.panes.length };
   console.log('market', MKT.stats);
   prog && prog(1, '');
-}
-// the store's footsteps outside: the lot and walks are hard, the lawn soft
-function mktSurface(p) {
-  const x = p[0], z = p[2];
-  if (x > 32 && z > -16 && z < 19.2 + MK.SZ) return 'grass';
-  if (z > 46 + MK.SZ || z < -40 || x < -40 || x > 40) return 'grass';
-  return 'stone';
 }
 // the little map's ground: the lot, the walks, the store's floor (walls and fixtures are drawn over it from the boxes)
 function mktMinimapBg(c) {
@@ -5841,18 +5671,12 @@ function mktDrawGoods() {
 }
 
 // ---- the store's sounds: recorded doors and the shop bell, the hum of its machines, the sound of its rooms ----
-// Doors: recordings (CC0: qubodup "Door Set", "100 CC0 wood and metal SFX"), a set per kind of door. The shop's glass
-// doors also ring the bell on its spring over the door (a bell made here: partials of a small cast bell, struck again
-// and again as it bounces). Machines: refrigerated cases, freezers and the soda cooler hum and tick, ceiling fans
-// whoosh, the lane lights buzz, a radio plays dance music on the service desk; the nearest few are heard where they
-// stand. Rooms: the reverb follows the room you stand in (its size from the walls around you), so a shot in the hall
-// booms and rolls, in a washroom it rings bright and short, in a small room it is a tight slap.
+// Doors: recordings (CC0: "100 CC0 wood and metal SFX" and others, see MKT_SND_CREDITS), a set per kind of door.
 const MKAU = { R: 26, n: 1, nPhone: 1, live: [], t: 0, bus: null };
 const DOOR_SND = {
-  glass: ['mkdGlassOpen', 'mkdGlassClose', 1.0, 6],
   oak: ['mkdWoodOpen', 'mkdWoodClose', 1.0, 5], green: ['mkdWoodOpen', 'mkdWoodClose', 1.0, 5], white: ['mkdWoodOpen', 'mkdWoodClose', 0.95, 5],
   cafe: ['mkdLightOpen', 'mkdLightClose', 1.0, 5], stall: ['mkdLightOpen', 'mkdLightClose', 0.8, 4],
-  freezer: ['mkdMetalOpen', 'mkdMetalClose', 1.0, 6], steel: ['mkdMetalOpen', 'mkdMetalClose', 1.0, 6]
+  freezer: ['mkdMetalOpen', 'mkdMetalClose', 1.0, 6]
 };
 // ev: 'open' (from shut), 'swing' (open the other way), 'close' (the latch arrives)
 function mktDoorSnd(d, ev) {
@@ -5864,14 +5688,10 @@ function mktDoorSnd(d, ev) {
     return;
   }
   const [o, c, v, ref] = S;
-  const gl = d.look === 'glass';   // the inner doors stay nearly dry: a long room tail behind them reads as hiss
-  if (ev === 'close') sfx(c, { pos, vol: v, ref, rate: rate * rand(0.97, 1.03), norand: true, rev: gl ? 0.25 : 0.05, pri: 2 });
-  else sfx(o, { pos, vol: ev === 'open' ? v : v * 0.7, ref, rate: rate * rand(0.97, 1.03), norand: true, rev: gl ? 0.2 : 0.04, pri: 2 });
-  // the bell over a shop door: rings on every swing, softer as the door shuts
-  if (d.look === 'glass' && AU.buf.mkdBellOpen) {
-    const bp = d.ax === 'x' ? [(d.a + d.b) / 2, d.hi + 0.12, d.c - 0.25] : [d.c, d.hi + 0.12, (d.a + d.b) / 2];
-    sfx(ev === 'close' ? 'mkdBellClose' : 'mkdBellOpen', { pos: bp, vol: ev === 'close' ? 0.55 : 0.8, ref: 6, rate: rand(0.99, 1.01), norand: true, rev: 0.35, pri: 2, delay: ev === 'close' ? 0 : 0.06 });
-  }
+  // nearly dry: a long room tail behind them reads as hiss
+  if (ev === 'close') sfx(c, { pos, vol: v, ref, rate: rate * rand(0.97, 1.03), norand: true, rev: 0.05, pri: 2 });
+  else sfx(o, { pos, vol: ev === 'open' ? v : v * 0.7, ref, rate: rate * rand(0.97, 1.03), norand: true, rev: 0.04, pri: 2 });
+
 }
 
 // ---- the radio on the service desk (a dance band's recording through a small speaker, no station noise) ----
@@ -5992,7 +5812,7 @@ function roomAcProbe(indoor, hits, up, now) {
   gIn.gain.setTargetAtTime(1, now, 0.12); gOut.gain.setTargetAtTime(0, now, 0.12);
   ROOMAC.cur ^= 1; ROOMAC.cls = cls; ROOMAC.want = ''; ROOMAC.drop = { c: old2, t: now + 1.5 };
 }
-const MKT_SND_CREDITS = 'Store doors: qubodup "Door Set" (entrances), Kenney "50 RPG sound effects", rubberduck "100 CC0 SFX #2" (inner doors) (CC0) – OpenGameArt.org; shop bell and machine hums synthesized in game';
+const MKT_SND_CREDITS = 'Store doors: Kenney "50 RPG sound effects", rubberduck "100 CC0 SFX #2" (inner doors) (CC0) – OpenGameArt.org';
 
 // ---- the store's polished floor: a real mirror image, blurred by the glaze ----
 // Before the main pass the store is drawn once more, mirrored in the floor plane (y = MK.FY), into a small texture
@@ -6132,7 +5952,7 @@ function raycast(o, d, maxT, opt = {}) {
   }
   // ground: the terrain where the map has one, else the plane y = 0
   if (TERR.on) { const g = terrRay(o, d, bt); if (g) { bt = g.t; best = g; } }
-  else if (d[1] < -1e-6) { const tg = -o[1] / d[1]; if (tg >= 0 && tg < bt) { bt = tg; const p = vmad(o, d, tg); best = { t: tg, n: [0, 1, 0], box: null, exit: tg + 5, mat: MKT.on ? (p[0] > 32 ? 'dirt' : 'cobble') : Math.abs(p[2]) < 5 && Math.abs(p[0]) < 36 ? 'cobble' : 'dirt' }; } }
+  else if (d[1] < -1e-6) { const tg = -o[1] / d[1]; if (tg >= 0 && tg < bt) { bt = tg; const p = vmad(o, d, tg); best = { t: tg, n: [0, 1, 0], box: null, exit: tg + 5, mat: MKT.on ? 'cobble' : Math.abs(p[2]) < 5 && Math.abs(p[0]) < 36 ? 'cobble' : 'dirt' }; } }
   if (best) best.p = vmad(o, d, best.t);
   return best;
 }
@@ -8533,7 +8353,6 @@ function fireBullet(shooter, o, d, w, isPlayer, B, L) {
   for (let iter = 0; iter < 3; iter++) {
     const wh = raycast(origin, d, maxT, { bullet: true });
     const ch = rayCharacters(origin, d, wh ? wh.t : maxT, shooter);
-    if (MKT.on) mktGlassRay(origin, d, ch ? ch.t : wh ? wh.t : maxT);
     if (HELM.list.length) { const hh = helmRay(origin, d, ch ? ch.t : wh ? wh.t : maxT); if (hh) helmShot(hh, d, w, travelled + hh.t); }
     if (ch) {
       const dist = travelled + ch.t, f = clamp((dist - w.range[0]) / (w.range[1] - w.range[0]), 0, 1);
@@ -15550,7 +15369,7 @@ function surfaceAt(p) {
   if (under && MKT.on && under.mat === 'stone') { const s = mktFloorSurface(p); if (s) return s; }
   if (under) return under.mat === 'wood' || under.mat === 'hay' ? 'wood' : under.mat === 'metal' ? 'metal' : under.mat === 'sand' || under.mat === 'dirt' ? 'dirt' : 'stone';
   if (FOR.on) return forestSurface(p);
-  if (MKT.on) return mktSurface(p);
+  if (MKT.on) return 'stone';
   const x = p[0], z = p[2], ax = Math.abs(x), az = Math.abs(z), s = Math.sign(z) || 1, lx = x * -s, lz = z * -s; // fold to the north half
   if (lx > -17 && lx < -5 && lz > -18 && lz < -10) return 'stone';      // farmhouse flagstones
   if (lx > 6 && lx < 15 && lz > -17 && lz < -11) return 'dirt';         // barn floor
@@ -18357,7 +18176,6 @@ function netRemoteShot(e, dir, raw) {
   const fwd = dirYP(e.yaw, e.aimPitch), d = dir || fwd, bk = boltK(e.weapon);
   e.lastShotT = GAME.now;
   const wh = raycast(eye, d, 200, { bullet: true }), ch = rayCharacters(eye, d, wh ? wh.t : 200, e);
-  if (MKT.on) mktGlassRay(eye, d, ch ? ch.t : wh ? wh.t : 200, false);
   let end;
   if (ch) { end = ch.p; if (!ch.ent.isPlayer) { const cp = ch.p.slice(), hd = ch.part === 'head'; fxLater(ch.t * bk, () => bloodFX(cp, d, 1, hd)); } }
   else if (wh) { end = wh.p; { const wp = wh.p.slice(), wn = wh.n.slice(), wm = wh.mat; fxLater(wh.t * bk, () => { impactFX(wp, wn, wm, d, 1); sfx(impSnd(wm), { pos: wp, vol: 0.5, ref: 2.5, roll: 1.4, sos: true }); }); } bulletRic(wh.p, wh.n, wh.mat, d, wh.t); }
@@ -20849,7 +20667,7 @@ function loop(t) {
 function tickMenu(dt) {
   MENU.t += dt;
   for (const e of ENTS) { if (e.ai) { e.ai.target = null; e.ai.spotted = false; e.ai.visible = false; updateBotMenu(e, dt); } if (e.alive) poseSoldier(e, dt); }
-  if (MKT.on) { mktTick(dt); const s = Math.sin(MENU.t * 0.045); CAM.p = [s * 21, 6.2 + Math.sin(MENU.t * 0.11) * 0.8, 37 + MK.SZ - Math.abs(s) * 4]; const lk = vsub([s * 6, 3.0, 6 + MK.SZ], CAM.p); CAM.yaw = yawOf(lk); CAM.pitch = Math.atan2(lk[1], Math.hypot(lk[0], lk[2])); CAM.roll = 0; ENV.hurt = 0; renderScene(false, dt); return; }
+  if (MKT.on) { mktTick(dt); const s = Math.sin(MENU.t * 0.045); CAM.p = [s * 17, 2.9 + Math.sin(MENU.t * 0.11) * 0.4, 31.5]; const lk = vsub([s * 7, 1.9, 8], CAM.p); CAM.yaw = yawOf(lk); CAM.pitch = Math.atan2(lk[1], Math.hypot(lk[0], lk[2])); CAM.roll = 0; ENV.hurt = 0; renderScene(false, dt); return; }
   const a = MENU.t * 0.05 + 2.2, r = FOR.on ? 9 : 24, fc = FOR.on ? [FL.mill.x, 0, FL.mill.z + 3] : [0, 0, 0];
   CAM.p = FOR.on ? [fc[0] + Math.cos(a) * r, groundH(fc[0] + Math.cos(a) * r, fc[2] + Math.sin(a) * r * 0.8) + 2.4, fc[2] + Math.sin(a) * r * 0.8] : [Math.cos(a) * r * 1.15, 10 + Math.sin(MENU.t * 0.13) * 1.5, Math.sin(a) * r * 0.8];
   const look = vsub(FOR.on ? [fc[0], groundH(fc[0], fc[2]) + 1.8, fc[2]] : [0, 2, 0], CAM.p); CAM.yaw = yawOf(look); CAM.pitch = Math.atan2(look[1], Math.hypot(look[0], look[2])); CAM.roll = 0;
@@ -20956,7 +20774,7 @@ function simulate(sec, renderEvery = 0) {
   return (performance.now() - t0) / frames;
 }
 boot().catch((e) => { if (!gpuWatch.gone) SSL.fail(e); });
-window.__AU = AU; window.__AUX = { mkBuf, mkLoop, gunSynth, GUNSND, hitSynth }; window.__G = { MKECHO, roomIR, GYRO, gyroApply, gyroTake, gyroLook, srvAsk, SRVF, cityAr, NETPUB, GX, GXV, gxMarkCanvas, gxTexData, gxBoom, gxBlast, updateFX, HITVOL, BLSND, bulletPass, bulletRic, botShoot, fireBullet, netRemoteShot, FG, fgState, m4trs, FPT, FPG, FPH, FPW, fpElbow, fpArm, fpInit, SLIDEMOVE, SLSND, slideSndTick, slideSndStop, FCAP, FPSM, DYNR, dynResTick, MCALL, matchCall, REVG, PUM, PUC, PUK, puFov, MUS, MUSMIX, musTick, SWSND, switchSnd, FIRESYNC, GUNREC, gunshotRec, netTick, lobbyRoom, NET, openNet, netRooms, rayCharacters, PLY_: () => PLY, netHostStart, netWaitTick, netFrozen, avDefault, avMake, mktTick, MKDRY, gunshot, TAILV: () => TAILV, REFL, mktReflPass, moveChar, GLIDE, mktGeometry, mktRng, ML, L, MK, MKGD, ROOMAC, MKAU, mktDoorSnd, mktHumTick, mkgCatalog, mktDrawGoods, mktLightAt, glc: () => gl, AMB: () => AMB, walkable, floorAt, aabbHit, buildNav, MKT, MKTL, DOORK, mktDoorToggle, mktReset, mktNetOut, mktNetIn, mktBreak, mktGlassRay, buildMarket, wantMap, hitMarker, AMBMIX, ambLevel, ambApply, killStreak, killSound, killOnce, KILLSND, surfaceAt, footstep, STEP_CREDITS, VOICES, BWS, audioInit, gunshot, updateAmbience, AMBf: () => AMB, AMBPK, AMB_EV, ambWar, ambSfx, ECHO, GUNMIX, HX, HXP, HXW, HXE, HGRIP: () => HGRIP, hgSave, hxInspect, hxeOpen, hxeClose, hxTick, hxDyn, hxContacts, HELM, helmKnock, helmPrep,  gunIcon, hudUpdate, dynResTick, R, DYNR, raycast, LIGHTS, spawnBolt, QB, handPenDetail, handSelfPen, hcDist, hcSDF, handUpdate, m4unit, KPOSE, HANDS, handsInit, handFK, handSolve, handSolve1, handPenetration, karHandCols, renderScene, stepRender: (dt) => { simulate(dt); DYN.length = 0; renderScene(true, 0); }, renderAt: (p, yaw, pitch) => { DYN.length = 0; CAM.p = p; CAM.yaw = yaw; CAM.pitch = pitch; CAM.roll = 0; renderScene(false, 0, true); }, ANIM, VMS, CHR, KARM, KAR, THM, MP4G, UGS, ugsVMState, ugsReloadPlan, ugsKnobHand, karQ, kFrameAt, karDraw, karBoltM, karReloadPlan, karReloadEvents, karVMState, startReload, chNew, chPose, chJoints, chClipAt, chFingers, chArmTo, chPalette, clipAt, animJoints, hitMarker, playerShoot, VMR, handMesh, HAND_POSES, HANDMESH, m4trs, m4mul, m4xf, VM_SKIN, HITSEQ, LAY, throwGrenade, NET, netJoin, netConnect, netLeave, openNet, buildSoldierMeshes, vmProject, camProject, MODELS, FX_FLASH, addWorldFlash, curAds, equipLoadout, openArmory, OPTICS, PLY_OPT: () => PLY.optics, gripHand, GRIP_THUMB, buildHandMesh, UNIF, botGrenade, endMatch, showEnd, simulate, updateBot, botSpawn, makeBot, fireBullet, die, GAME, ENTS, PLY, CAM, W, NAV, RANGE, rangeHud, chTexLoad, useMap, MAPS, FOR, FL, TERR, groundH, moveChar, IN, FX, VM, startMatch, pickSpawn, ffaSpots, FFASP, beginPlay, damageEntity, poseSoldier, R, WEAPONS, CORPSES, GRENS, explode, ARROWS, LB_BODY, LBM, LBC, LBS, LBVM, LBH, LBT, lbK, lbTipAt, lbDZ, TK, tkLine, tkLen, tkLeave, lbLHand, lbRHook, handFrame, HAND_POSES, lbSlowmo, lbPop, lbWarp, IN, VM };
+window.__AU = AU; window.__AUX = { mkBuf, mkLoop, gunSynth, GUNSND, hitSynth }; window.__G = { VSH, MKECHO, roomIR, GYRO, gyroApply, gyroTake, gyroLook, srvAsk, SRVF, cityAr, NETPUB, GX, GXV, gxMarkCanvas, gxTexData, gxBoom, gxBlast, updateFX, HITVOL, BLSND, bulletPass, bulletRic, botShoot, fireBullet, netRemoteShot, FG, fgState, m4trs, FPT, FPG, FPH, FPW, fpElbow, fpArm, fpInit, SLIDEMOVE, SLSND, slideSndTick, slideSndStop, FCAP, FPSM, DYNR, dynResTick, MCALL, matchCall, REVG, PUM, PUC, PUK, puFov, MUS, MUSMIX, musTick, SWSND, switchSnd, FIRESYNC, GUNREC, gunshotRec, netTick, lobbyRoom, NET, openNet, netRooms, rayCharacters, PLY_: () => PLY, netHostStart, netWaitTick, netFrozen, avDefault, avMake, mktTick, MKDRY, gunshot, TAILV: () => TAILV, REFL, mktReflPass, moveChar, GLIDE, mktGeometry, mktRng, ML, L, MK, MKGD, ROOMAC, MKAU, mktDoorSnd, mktHumTick, mkgCatalog, mktDrawGoods, mktLightAt, glc: () => gl, AMB: () => AMB, walkable, floorAt, aabbHit, buildNav, MKT, MKTL, DOORK, mktDoorToggle, mktReset, mktNetOut, mktNetIn, buildMarket, wantMap, hitMarker, AMBMIX, ambLevel, ambApply, killStreak, killSound, killOnce, KILLSND, surfaceAt, footstep, STEP_CREDITS, VOICES, BWS, audioInit, gunshot, updateAmbience, AMBf: () => AMB, AMBPK, AMB_EV, ambWar, ambSfx, ECHO, GUNMIX, HX, HXP, HXW, HXE, HGRIP: () => HGRIP, hgSave, hxInspect, hxeOpen, hxeClose, hxTick, hxDyn, hxContacts, HELM, helmKnock, helmPrep,  gunIcon, hudUpdate, dynResTick, R, DYNR, raycast, LIGHTS, spawnBolt, QB, handPenDetail, handSelfPen, hcDist, hcSDF, handUpdate, m4unit, KPOSE, HANDS, handsInit, handFK, handSolve, handSolve1, handPenetration, karHandCols, renderScene, stepRender: (dt) => { simulate(dt); DYN.length = 0; renderScene(true, 0); }, renderAt: (p, yaw, pitch) => { DYN.length = 0; CAM.p = p; CAM.yaw = yaw; CAM.pitch = pitch; CAM.roll = 0; renderScene(false, 0, true); }, ANIM, VMS, CHR, KARM, KAR, THM, MP4G, UGS, ugsVMState, ugsReloadPlan, ugsKnobHand, karQ, kFrameAt, karDraw, karBoltM, karReloadPlan, karReloadEvents, karVMState, startReload, chNew, chPose, chJoints, chClipAt, chFingers, chArmTo, chPalette, clipAt, animJoints, hitMarker, playerShoot, VMR, handMesh, HAND_POSES, HANDMESH, m4trs, m4mul, m4xf, VM_SKIN, HITSEQ, LAY, throwGrenade, NET, netJoin, netConnect, netLeave, openNet, buildSoldierMeshes, vmProject, camProject, MODELS, FX_FLASH, addWorldFlash, curAds, equipLoadout, openArmory, OPTICS, PLY_OPT: () => PLY.optics, gripHand, GRIP_THUMB, buildHandMesh, UNIF, botGrenade, endMatch, showEnd, simulate, updateBot, botSpawn, makeBot, fireBullet, die, GAME, ENTS, PLY, CAM, W, NAV, RANGE, rangeHud, chTexLoad, useMap, MAPS, FOR, FL, TERR, groundH, moveChar, IN, FX, VM, startMatch, pickSpawn, ffaSpots, FFASP, beginPlay, damageEntity, poseSoldier, R, WEAPONS, CORPSES, GRENS, explode, ARROWS, LB_BODY, LBM, LBC, LBS, LBVM, LBH, LBT, lbK, lbTipAt, lbDZ, TK, tkLine, tkLen, tkLeave, lbLHand, lbRHook, handFrame, HAND_POSES, lbSlowmo, lbPop, lbWarp, IN, VM };
 
 };</script>
 <script>SSL.start();</script>
