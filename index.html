@@ -541,7 +541,7 @@ body.touch #ammo .m{font-size:20px}body.touch #ammo .r{font-size:11px}
 // The page itself is small; the big data files come here one piece at a time, with a percentage, a time limit on a stalled
 // connection and retries. A phone whose download breaks off gets a message and a retry button instead of a frozen screen.
 window.SSL = (() => {
-  const FILES = /*DATA*/[["data/anim.9324157da6.json",776216],["data/ch49.42130266b6.json",2522791],["data/spc.14444af433.json",26706],["data/mp40.aa99efcd53.json",1299236],["data/pu.a18f800ac5.json",2095266],["data/nydar.805d606ad8.json",2109846],["data/snd0.a72245fa1f.json",1629712],["data/snd1.3e96d41515.json",1650782],["data/snd2.f179c31303.json",1534042],["data/snd3.f9e64b6e42.json",1624387],["data/thompson.ae6d9db6e5.json",847800]]/*END*/;
+  const FILES = /*DATA*/[["data/anim.9324157da6.json",776216],["data/ch49.42130266b6.json",2522791],["data/spc.14444af433.json",26706],["data/mp40.aa99efcd53.json",1299236],["data/pu.a18f800ac5.json",2095266],["data/nydar.805d606ad8.json",2109846],["data/snd0.a72245fa1f.json",1629712],["data/snd1.a9ac088c83.json",1339366],["data/snd2.f179c31303.json",1534042],["data/snd3.f9e64b6e42.json",1624387],["data/thompson.ae6d9db6e5.json",847800]]/*END*/;
   const S = { lite: false, bad: 0, data: null, done: false }, $ = (id) => document.getElementById(id), LS = (f) => { try { return f(localStorage); } catch (e) { return null; } };
   S.ios = /iPhone|iPod|iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
   // Did the last start on this device die half way (iOS closes a page that takes too much memory, without a word)?
@@ -19946,7 +19946,7 @@ function killSound(head) {
 function hitMarker(kill, head, limb) { HUDC.hm = 1; $('hm').classList.toggle('kill', !!kill); $('hm').classList.toggle('head', !!head); PLY.hits++;
   // red markers (headshot / kill) pop in larger and settle; a kill also lingers a little longer on screen
   HUDC.hmS = kill ? (head ? 1.5 : 1.35) : head ? 1.25 : 1; HUDC.hmR = kill ? 2.2 : head ? 3 : 4; HUDC.hmK = !!kill;
-  // hit confirm: warm 'thwack' on the body, lighter on limbs, bright crunch + helmet dink on the head,
+  // hit confirm: a dry double strike on body and limbs, bright crunch + helmet dink on the head,
   // and a heavier double 'thunk' for the kill (a headshot kill gets both)
   // played on the UI bus a beat after the shot, so the muzzle blast doesn't mask it
   // the files themselves are loud masters (denser click, peak 0.89), so HITVOL keeps them just under the UI limiter: more
@@ -19957,11 +19957,11 @@ function hitMarker(kill, head, limb) { HUDC.hm = 1; $('hm').classList.toggle('ki
   const hs = head ? sfx('hm_head', Object.assign({ alt: 'tickHead', vol: HITVOL.head, rate: rand(0.99, 1.01) }, o)) : null;
   if (hs && kill && hs._g && AU.ok) { const g = hs._g.gain, t1 = AU.ctx.currentTime + 0.09; g.setValueAtTime(g.value, t1 - 0.005); g.setTargetAtTime(g.value * KILLSND.headDip, t1 - 0.005, 0.012); }
   if (!head && !kill) {
-    // body / limb hits: the six hit alerts in order (each a touch sharper), so a burst of hits
-    // never repeats the same click; the sequence restarts after a pause in the hits
+    // body / limb hits: two quick strikes ~55 ms apart (a falling hiss into a knock, then a bright crunch), three takes in
+    // turn so a burst never repeats the same one. The knock comes 15 ms into the file, hence the shorter delay
     const t = performance.now(); if (t - HITSEQ.t > 900) HITSEQ.i = 0; HITSEQ.t = t;
-    const n = 'hmseq' + (HITSEQ.i % 6 + 1); HITSEQ.i++;
-    sfx(AU.buf[n] ? n : (limb ? 'hm_limb' : 'hm_body'), Object.assign({ alt: 'tickBody', vol: AU.buf[n] ? HITVOL.body : 1.4 }, o));
+    const n = 'hmseq' + (HITSEQ.i % 3 + 1); HITSEQ.i++;
+    sfx(AU.buf[n] ? n : (limb ? 'hm_limb' : 'hm_body'), Object.assign({ alt: 'tickBody', vol: AU.buf[n] ? HITVOL.body : 1.4 }, o, AU.buf[n] ? { delay: 0.02 } : null));
   }
   if (kill) { killSound(head); return; }
   // the world dips ~3.5 dB for an instant under the hit confirm, like a game mix ducks around feedback cues
