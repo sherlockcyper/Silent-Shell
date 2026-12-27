@@ -5912,13 +5912,20 @@ function mktHumStop() {
 // as the room's reverberation time. Class by size (and by the store's room, where we know it).
 const ROOMAC = { cls: '', want: '', since: 0, a: null, b: null, ga: null, gb: null, cur: 0, k: 1, tail: 0.35, irs: {} };
 const ROOM_CLS = {
-  closet: { rt: 0.35, hf: 6000, er: 1.0, lvl: 0.7, k: 0.75, tail: 0.15 },
-  small: { rt: 0.5, hf: 5000, er: 0.9, lvl: 0.8, k: 0.9, tail: 0.2 },
-  room: { rt: 0.75, hf: 4200, er: 0.8, lvl: 0.85, k: 1.0, tail: 0.25 },
-  tile: { rt: 1.05, hf: 7500, er: 1.0, lvl: 0.95, k: 1.25, tail: 0.25 },
-  stock: { rt: 1.2, hf: 3800, er: 0.75, lvl: 0.95, k: 1.3, tail: 0.3 },
-  hall: { rt: 1.9, hf: 3600, er: 0.6, lvl: 1.0, k: 1.6, tail: 0.42 }
+  closet: { rt: 0.35, hf: 6000, er: 1.0, lvl: 0.7, k: 0.75, tail: 0.15, soft: 6000 },
+  small: { rt: 0.5, hf: 5000, er: 0.9, lvl: 0.8, k: 0.9, tail: 0.2, soft: 5000 },
+  room: { rt: 0.75, hf: 4200, er: 0.8, lvl: 0.85, k: 1.0, tail: 0.25, soft: 4500 },
+  tile: { rt: 1.05, hf: 7500, er: 1.0, lvl: 0.95, k: 1.25, tail: 0.25, soft: 7000 },
+  stock: { rt: 1.2, hf: 3800, er: 0.75, lvl: 0.95, k: 1.3, tail: 0.3, soft: 3800 },
+  hall: { rt: 1.9, hf: 3600, er: 0.6, lvl: 1.0, k: 1.6, tail: 0.42, soft: 3500 },
+  // the supermarket (60 x 40 m, a low tin ceiling, shelves full of goods that soak the sound up): the walls answer once,
+  // softly, and it is gone in about a second. soft: reflections come back blurred and dull, as off shelves, not as clicks (Hz where their top is cut; every room has it, the harder its walls the higher)
+  shop: { rt: 1.15, hf: 3000, er: 0.85, lvl: 0.85, k: 1, tail: 0.3, soft: 3200 },
+  shopBack: { rt: 0.8, hf: 2800, er: 0.8, lvl: 0.8, k: 1, tail: 0.25, soft: 3000 }
 };
+// how much of each sound the supermarket's rooms give back (light: the report itself stays dry and in front)
+const MKECHO = { on: 1, gun: 0.14, bot: 0.18, blast: 0.24, room: { shop: 1, shopBack: 0.85, tile: 0.55, room: 0.6, small: 0.5, closet: 0.35 } };
+const mktEcho = (k) => MKECHO.on * k * (MKECHO.room[ROOMAC.cls] ?? 0.6);
 function roomAcBuild(ctx, master) {
   AU.revIn = ctx.createGain();
   const eq1 = ctx.createBiquadFilter(); eq1.type = 'lowshelf'; eq1.frequency.value = 160; eq1.gain.value = 3;   // the room's body
@@ -5939,6 +5946,12 @@ function roomIR(ctx, cls, dists) {
   for (let k = 0; k < 10; k++) er.push([rand(0.004, Math.min(0.06, C.rt * 0.08)), rand(-1, 1), rand(0.3, 0.7)]);
   for (const [t, pan, a] of er) { const i = Math.floor(t * sr); if (i >= n - 4) continue; const g = a * C.er * (Math.random() < 0.5 ? -1 : 1);
     L[i] += g * Math.sqrt(0.5 * (1 - pan)) * 1.2; Rr[i] += g * Math.sqrt(0.5 * (1 + pan)) * 1.2; L[i + 1] += g * 0.4 * Math.sqrt(0.5 * (1 - pan)); Rr[i + 1] += g * 0.4 * Math.sqrt(0.5 * (1 + pan)); }
+  for (const ch of [L, Rr]) {   // each reflection smeared over ~5 ms, its top taken off
+    const src = ch.slice(0, Math.min(n, Math.floor(sr * 0.4))), m = Math.floor(sr * 0.005), ker = Array.from({ length: 24 }, (_, i) => [Math.floor((i + Math.random()) / 24 * m), (Math.random() < 0.3 ? -1 : 1) * Math.exp(-i / 9) * 0.45]);
+    const a = 1 - Math.exp(-TAU * C.soft / sr); let y = 0;
+    ch.fill(0); for (let i = 0; i < src.length; i++) if (src[i]) for (const [d, g] of ker) if (i + d < n) ch[i + d] += src[i] * g;
+    for (let i = 0; i < Math.min(n, src.length + m); i++) { y += a * (ch[i] - y); ch[i] = y; }
+  }
   // late tail: decorrelated noise, -60 dB at rt, highs lost faster than lows, builds up over the first 15-40 ms
   const dec = 6.9 / C.rt, bu = Math.min(0.04, C.rt * 0.03);
   for (const [ch, seed] of [[L, 0], [Rr, 1]]) {
@@ -5962,7 +5975,7 @@ function roomAcProbe(indoor, hits, up, now) {
   if (indoor) {
     const ds = hits.map(h => h ? h.t : 30).sort((a, b) => a - b), med = ds[ds.length >> 1], h = up ? up.t : 3;
     const room = MKT.on && MKT.ready ? mktRoomAt(MKT.rooms, CAM.p) : null;
-    if (room) cls = room.id === 'sales' ? 'hall' : room.id === 'stock' || room.id === 'prep' ? 'stock' : room.id === 'men' || room.id === 'women' ? 'tile' : room.id === 'freezer' || room.id === 'cooler' || room.id === 'jan' ? 'closet' : 'room';
+    if (room) cls = room.id === 'sales' ? 'shop' : room.id === 'stock' || room.id === 'prep' ? 'shopBack' : room.id === 'men' || room.id === 'women' ? 'tile' : room.id === 'freezer' || room.id === 'cooler' || room.id === 'jan' ? 'closet' : 'room';
     else cls = med < 2.2 ? 'closet' : med < 3.6 ? 'small' : med < 7 || h < 3.2 ? 'room' : 'stock';
   }
   ROOMAC.k = ROOM_CLS[cls].k; ROOMAC.tail = ROOM_CLS[cls].tail;
@@ -7847,6 +7860,7 @@ function gunFallback(ctx) {
 // tail voice: every new shot fades the previous tail, so automatic fire rolls out as one continuous
 // tail after the last round instead of piling up into mush.
 const TAILV = {}, SHOTV = {};
+// dry: in the store the open-air echo and tail are off; only the store's own light echo answers (MKECHO)
 const MKDRY = { hold: 0.3, fade: 0.09 };
 // guns whose sound IS the person's own recording of the real gun. A new round cuts the shooter's previous one on its own
 // onset (time constant cut), so a burst plays round for round. vol: level against the other guns.
@@ -7863,12 +7877,12 @@ const MKDRY = { hold: 0.3, fade: 0.09 };
 // stray sound). Its echo stays at the recording's natural level; indoors the room takes over after inCut s, none in the
 // store (cut after dryCut s). rev: a faint send into the map's rolling reverb so it dies away into the map.
 const GUNREC = {
-  thompson: { vol: 0.85, cut: 0.02, rev: 0, echo: 0, revBot: 0, revIn: 0.1, tails: true, tailVol: 1, tailBot: 0.85, tailTc: 0.11, tailTcBot: 0.06, tailAt: { village: 0.015, forest: 0.014, room: 0.005, store: 0.008 } },
+  thompson: { vol: 0.85, cut: 0.02, rev: 0, echo: 0, revBot: 0, revIn: 0.18, tails: true, tailVol: 1, tailBot: 0.85, tailTc: 0.11, tailTcBot: 0.06, tailAt: { village: 0.015, forest: 0.014, room: 0.005, store: 0.008 } },
   mp40: { vol: 0.85, cut: 0.006, rev: 0.12, echo: 0, revBot: 0.14, revIn: 0.3, inCut: 0.16, inFade: 0.05, dryCut: 0.11, dryFade: 0.035 },
   // the Hawk .50 (2026-12-26, third sound; the second was muffled): a crack that keeps its top for a tenth of a second over a
   // short push, from real close recordings. Outdoors its echo is a real one, from the same library's recordings at a
   // distance (the land's answer alone); indoors the report coming back from close walls
-  hawk: { vol: 1.4, cut: 0.03, rev: 0, echo: 0, revBot: 0, revIn: 0.05, tails: true, tailVol: 1, tailBot: 0.85, tailTc: 0.12, tailTcBot: 0.07, tailAt: { village: 0, forest: 0, room: 0, store: 0 } },
+  hawk: { vol: 1.4, cut: 0.03, rev: 0, echo: 0, revBot: 0, revIn: 0.14, mk: 0.65, tails: true, tailVol: 1, tailBot: 0.85, tailTc: 0.12, tailTcBot: 0.07, tailAt: { village: 0, forest: 0, room: 0, store: 0 } },
 };
 const RECLAST = {};
 // never the same round twice in a row (a repeated sample is what makes a burst sound machine-made)
@@ -7881,8 +7895,8 @@ function recPick(snd) {
 function gunshotRec(snd, R, o, dry, ind, key) {
   const ctx = AU.ctx, bus = AU.gun, pri = o.pos ? 2 : 3, buf = recPick(snd), room = ind > 0.5;
   const at = ctx.currentTime + (o.delay || 0) + (o.pos ? sosDelay(o.pos) : 0);
-  const sv = o.pos ? sfx(snd, { buf, pos: o.pos, vol: (o.vol ?? 1) * R.vol, ref: o.ref || 6, roll: o.roll || 0.9, rev: dry ? 0 : room ? R.revIn : R.revBot, echo: 0, sos: true, delay: o.delay || 0, rate: o.rate || 1, norand: true, bus, pri })
-    : sfx(snd, { buf, vol: (o.vol ?? 1) * R.vol, rev: dry ? 0 : room ? R.revIn : R.rev, echo: dry ? 0 : R.echo, delay: o.delay || 0, rate: o.rate || 1, norand: true, bus, pri });
+  const sv = o.pos ? sfx(snd, { buf, pos: o.pos, vol: (o.vol ?? 1) * R.vol, ref: o.ref || 6, roll: o.roll || 0.9, rev: dry ? mktEcho(MKECHO.bot) * (R.mk || 1) : room ? R.revIn : R.revBot, echo: 0, sos: true, delay: o.delay || 0, rate: o.rate || 1, norand: true, bus, pri })
+    : sfx(snd, { buf, vol: (o.vol ?? 1) * R.vol, rev: dry ? mktEcho(MKECHO.gun) * (R.mk || 1) : room ? R.revIn : R.rev, echo: dry ? 0 : R.echo, delay: o.delay || 0, rate: o.rate || 1, norand: true, bus, pri });
   const q = SHOTV[key] || (SHOTV[key] = []);
   for (const v of q.splice(0)) { try { holdAt(v.g.gain, at); v.g.gain.setTargetAtTime(0, at, R.cut); v.src.stop(at + R.cut * 8); } catch (e) { } }
   const prev = TAILV[key]; if (prev && prev._g) { try { holdAt(prev._g.gain, at); const tc = !R.tails ? 0.03 : o.pos ? R.tailTcBot : R.tailTc; prev._g.gain.setTargetAtTime(0, at, tc); prev.stop(at + tc * 6); } catch (e) { } } TAILV[key] = null;
@@ -7903,8 +7917,8 @@ function gunshot(snd, o = {}) {
   const dry = !!(MKT.on && AMB && AMB.indoor), ind = dry ? 0 : AMB ? AMB.indoor : 0, key = o.key || 'player', ctx = AU.ctx;
   if (GUNREC[snd] && AU.buf[snd] && AU.lib) return gunshotRec(snd, GUNREC[snd], o, dry, ind, key);
   const bus = AU.gun, rec = snd === 'kar98' || snd === 'luger' || snd === 'webley', pri = o.pos ? 2 : 3;   // these recordings carry some echo of their own
-  const sv = o.pos ? sfx(snd, { pos: o.pos, vol: o.vol ?? 1, ref: o.ref || 6, roll: o.roll || 0.9, rev: dry ? 0 : 0.22, echo: dry ? 0 : ECHO.sendBot, sos: true, rate: o.rate || 1, norand: true, bus, pri })
-    : sfx(snd, { vol: o.vol ?? 1, rev: dry ? 0 : ind ? 0.35 : 0.04, echo: dry ? 0 : ind ? 0.25 : (rec ? ECHO.sendRec : ECHO.send), rate: o.rate || 1, norand: true, bus, pri });
+  const sv = o.pos ? sfx(snd, { pos: o.pos, vol: o.vol ?? 1, ref: o.ref || 6, roll: o.roll || 0.9, rev: dry ? mktEcho(MKECHO.bot) : 0.22, echo: dry ? 0 : ECHO.sendBot, sos: true, rate: o.rate || 1, norand: true, bus, pri })
+    : sfx(snd, { vol: o.vol ?? 1, rev: dry ? mktEcho(MKECHO.gun) : ind ? 0.35 : 0.04, echo: dry ? 0 : ind ? 0.25 : (rec ? ECHO.sendRec : ECHO.send), rate: o.rate || 1, norand: true, bus, pri });
   // automatic fire: a shooter keeps at most 3 reports (bots 2) ringing; the older ones fade under the new crack
   // (their decay is masked anyway and the tail voice carries it), so a long burst stays a few voices, not dozens
   if (sv && sv._v) { const q = SHOTV[key] || (SHOTV[key] = []); q.push(sv._v); while (q.length > (o.pos ? 2 : 3)) voiceFade(q.shift(), 0.025); }
@@ -8096,7 +8110,7 @@ function updateAmbience(dt) {
     const hits = [];
     for (let i = 0; i < ECHO.n; i++) { const a = i / ECHO.n * TAU; hits.push(raycast(CAM.p, [Math.cos(a), 0, Math.sin(a)], ECHO.range, {})); }
     echoProbe(hits, indoor, now); roomAcProbe(indoor, hits, up, now);
-    AU.revO.gain.setTargetAtTime(indoor ? 0.15 : 1, now, 0.15); AU.revI.gain.setTargetAtTime(indoor ? 1 : 0, now, 0.15);
+    AU.revO.gain.setTargetAtTime(!indoor ? 1 : MKT.on ? 0 : 0.15, now, 0.15); AU.revI.gain.setTargetAtTime(indoor ? 1 : 0, now, 0.15);
     AMB.lp.frequency.setTargetAtTime(indoor ? 900 : 18000, now, 0.2);
     AMB.indoor = indoor; revTick(now, indoor);
   }
@@ -8268,7 +8282,7 @@ function gxRoll(g, surf, v) {
 }
 function gxRollStop(g, tc) { const v = g.rv; g.rv = null; if (!v || !AU.ok) return; const t = AU.ctx.currentTime; try { v.g.gain.cancelScheduledValues(t); v.g.gain.setTargetAtTime(0, t, tc); v.src.stop(t + tc * 7); } catch (e) { } }
 function gxBoom(p, surf) {
-  const at = [p[0], p[1] + 0.4, p[2]], d = vdist(at, CAM.p), f = clamp((d - 16) / 44, 0, 1), V = GX.vol, hard = gxGroup(surf) !== 'dirt', dry = !!(MKT.on && AMB && AMB.indoor), rev = dry ? 0.1 : GX.rev, echo = dry ? 0 : GX.echo;
+  const at = [p[0], p[1] + 0.4, p[2]], d = vdist(at, CAM.p), f = clamp((d - 16) / 44, 0, 1), V = GX.vol, hard = gxGroup(surf) !== 'dirt', dry = !!(MKT.on && AMB && AMB.indoor), rev = dry ? mktEcho(MKECHO.blast) : GX.rev, echo = dry ? 0 : GX.echo;
   if (f < 1) sfx('gx_near', { buf: stepPick('gx_near'), pos: at, vol: V.near * Math.cos(f * PI / 2), ref: 9, roll: 0.75, rev, echo, sos: true, rate: rand(0.95, 1.04), norand: true, bus: AU.gun, pri: 3 });
   if (f > 0) sfx('gx_far', { buf: stepPick('gx_far'), pos: at, vol: V.far * Math.sin(f * PI / 2), ref: 20, roll: 0.8, rev, echo: 0, occl: false, sos: true, rate: rand(0.94, 1.05), norand: true, bus: AU.gun, pri: 2.5 });
   if (d < 34) { const n = hard ? 'gx_stone' : 'gx_dirt'; sfx(n, { buf: stepPick(n), pos: at, vol: V.debris, ref: 4.5, roll: 1.1, delay: hard ? 0.16 : 0.3, sos: true, rate: rand(0.92, 1.06), norand: true, rev: gxRoom() }); }
@@ -20934,7 +20948,7 @@ function simulate(sec, renderEvery = 0) {
   return (performance.now() - t0) / frames;
 }
 boot().catch((e) => { if (!gpuWatch.gone) SSL.fail(e); });
-window.__AU = AU; window.__AUX = { mkBuf, mkLoop, gunSynth, GUNSND, hitSynth }; window.__G = { GYRO, gyroApply, gyroTake, gyroLook, srvAsk, SRVF, cityAr, NETPUB, GX, GXV, gxMarkCanvas, gxTexData, gxBoom, gxBlast, updateFX, HITVOL, BLSND, bulletPass, bulletRic, botShoot, fireBullet, netRemoteShot, FG, fgState, m4trs, FPT, FPG, FPH, FPW, fpElbow, fpArm, fpInit, SLIDEMOVE, SLSND, slideSndTick, slideSndStop, FCAP, FPSM, DYNR, dynResTick, MCALL, matchCall, REVG, PUM, PUC, PUK, puFov, MUS, MUSMIX, musTick, SWSND, switchSnd, FIRESYNC, GUNREC, gunshotRec, netTick, lobbyRoom, NET, openNet, netRooms, rayCharacters, PLY_: () => PLY, netHostStart, netWaitTick, netFrozen, avDefault, avMake, mktTick, MKDRY, gunshot, TAILV: () => TAILV, REFL, mktReflPass, moveChar, GLIDE, mktGeometry, mktRng, ML, L, MK, MKGD, ROOMAC, MKAU, mktDoorSnd, mktHumTick, mkgCatalog, mktDrawGoods, mktLightAt, glc: () => gl, AMB: () => AMB, walkable, floorAt, aabbHit, buildNav, MKT, MKTL, DOORK, mktDoorToggle, mktReset, mktNetOut, mktNetIn, mktBreak, mktGlassRay, buildMarket, wantMap, hitMarker, AMBMIX, ambLevel, ambApply, killStreak, killSound, killOnce, KILLSND, surfaceAt, footstep, STEP_CREDITS, VOICES, BWS, audioInit, gunshot, updateAmbience, AMBf: () => AMB, AMBPK, AMB_EV, ambWar, ambSfx, ECHO, GUNMIX, HX, HXP, HXW, HXE, HGRIP: () => HGRIP, hgSave, hxInspect, hxeOpen, hxeClose, hxTick, hxDyn, hxContacts, HELM, helmKnock, helmPrep,  gunIcon, hudUpdate, dynResTick, R, DYNR, raycast, LIGHTS, spawnBolt, QB, handPenDetail, handSelfPen, hcDist, hcSDF, handUpdate, m4unit, KPOSE, HANDS, handsInit, handFK, handSolve, handSolve1, handPenetration, karHandCols, renderScene, stepRender: (dt) => { simulate(dt); DYN.length = 0; renderScene(true, 0); }, renderAt: (p, yaw, pitch) => { DYN.length = 0; CAM.p = p; CAM.yaw = yaw; CAM.pitch = pitch; CAM.roll = 0; renderScene(false, 0, true); }, ANIM, VMS, CHR, KARM, KAR, THM, MP4G, UGS, ugsVMState, ugsReloadPlan, ugsKnobHand, karQ, kFrameAt, karDraw, karBoltM, karReloadPlan, karReloadEvents, karVMState, startReload, chNew, chPose, chJoints, chClipAt, chFingers, chArmTo, chPalette, clipAt, animJoints, hitMarker, playerShoot, VMR, handMesh, HAND_POSES, HANDMESH, m4trs, m4mul, m4xf, VM_SKIN, HITSEQ, LAY, throwGrenade, NET, netJoin, netConnect, netLeave, openNet, buildSoldierMeshes, vmProject, camProject, MODELS, FX_FLASH, addWorldFlash, curAds, equipLoadout, openArmory, OPTICS, PLY_OPT: () => PLY.optics, gripHand, GRIP_THUMB, buildHandMesh, UNIF, botGrenade, endMatch, showEnd, simulate, updateBot, botSpawn, makeBot, fireBullet, die, GAME, ENTS, PLY, CAM, W, NAV, RANGE, rangeHud, chTexLoad, useMap, MAPS, FOR, FL, TERR, groundH, moveChar, IN, FX, VM, startMatch, pickSpawn, ffaSpots, FFASP, beginPlay, damageEntity, poseSoldier, R, WEAPONS, CORPSES, GRENS, explode, ARROWS, LB_BODY, LBM, LBC, LBS, LBVM, LBH, LBT, lbK, lbTipAt, lbDZ, TK, tkLine, tkLen, tkLeave, lbLHand, lbRHook, handFrame, HAND_POSES, lbSlowmo, lbPop, lbWarp, IN, VM };
+window.__AU = AU; window.__AUX = { mkBuf, mkLoop, gunSynth, GUNSND, hitSynth }; window.__G = { MKECHO, roomIR, GYRO, gyroApply, gyroTake, gyroLook, srvAsk, SRVF, cityAr, NETPUB, GX, GXV, gxMarkCanvas, gxTexData, gxBoom, gxBlast, updateFX, HITVOL, BLSND, bulletPass, bulletRic, botShoot, fireBullet, netRemoteShot, FG, fgState, m4trs, FPT, FPG, FPH, FPW, fpElbow, fpArm, fpInit, SLIDEMOVE, SLSND, slideSndTick, slideSndStop, FCAP, FPSM, DYNR, dynResTick, MCALL, matchCall, REVG, PUM, PUC, PUK, puFov, MUS, MUSMIX, musTick, SWSND, switchSnd, FIRESYNC, GUNREC, gunshotRec, netTick, lobbyRoom, NET, openNet, netRooms, rayCharacters, PLY_: () => PLY, netHostStart, netWaitTick, netFrozen, avDefault, avMake, mktTick, MKDRY, gunshot, TAILV: () => TAILV, REFL, mktReflPass, moveChar, GLIDE, mktGeometry, mktRng, ML, L, MK, MKGD, ROOMAC, MKAU, mktDoorSnd, mktHumTick, mkgCatalog, mktDrawGoods, mktLightAt, glc: () => gl, AMB: () => AMB, walkable, floorAt, aabbHit, buildNav, MKT, MKTL, DOORK, mktDoorToggle, mktReset, mktNetOut, mktNetIn, mktBreak, mktGlassRay, buildMarket, wantMap, hitMarker, AMBMIX, ambLevel, ambApply, killStreak, killSound, killOnce, KILLSND, surfaceAt, footstep, STEP_CREDITS, VOICES, BWS, audioInit, gunshot, updateAmbience, AMBf: () => AMB, AMBPK, AMB_EV, ambWar, ambSfx, ECHO, GUNMIX, HX, HXP, HXW, HXE, HGRIP: () => HGRIP, hgSave, hxInspect, hxeOpen, hxeClose, hxTick, hxDyn, hxContacts, HELM, helmKnock, helmPrep,  gunIcon, hudUpdate, dynResTick, R, DYNR, raycast, LIGHTS, spawnBolt, QB, handPenDetail, handSelfPen, hcDist, hcSDF, handUpdate, m4unit, KPOSE, HANDS, handsInit, handFK, handSolve, handSolve1, handPenetration, karHandCols, renderScene, stepRender: (dt) => { simulate(dt); DYN.length = 0; renderScene(true, 0); }, renderAt: (p, yaw, pitch) => { DYN.length = 0; CAM.p = p; CAM.yaw = yaw; CAM.pitch = pitch; CAM.roll = 0; renderScene(false, 0, true); }, ANIM, VMS, CHR, KARM, KAR, THM, MP4G, UGS, ugsVMState, ugsReloadPlan, ugsKnobHand, karQ, kFrameAt, karDraw, karBoltM, karReloadPlan, karReloadEvents, karVMState, startReload, chNew, chPose, chJoints, chClipAt, chFingers, chArmTo, chPalette, clipAt, animJoints, hitMarker, playerShoot, VMR, handMesh, HAND_POSES, HANDMESH, m4trs, m4mul, m4xf, VM_SKIN, HITSEQ, LAY, throwGrenade, NET, netJoin, netConnect, netLeave, openNet, buildSoldierMeshes, vmProject, camProject, MODELS, FX_FLASH, addWorldFlash, curAds, equipLoadout, openArmory, OPTICS, PLY_OPT: () => PLY.optics, gripHand, GRIP_THUMB, buildHandMesh, UNIF, botGrenade, endMatch, showEnd, simulate, updateBot, botSpawn, makeBot, fireBullet, die, GAME, ENTS, PLY, CAM, W, NAV, RANGE, rangeHud, chTexLoad, useMap, MAPS, FOR, FL, TERR, groundH, moveChar, IN, FX, VM, startMatch, pickSpawn, ffaSpots, FFASP, beginPlay, damageEntity, poseSoldier, R, WEAPONS, CORPSES, GRENS, explode, ARROWS, LB_BODY, LBM, LBC, LBS, LBVM, LBH, LBT, lbK, lbTipAt, lbDZ, TK, tkLine, tkLen, tkLeave, lbLHand, lbRHook, handFrame, HAND_POSES, lbSlowmo, lbPop, lbWarp, IN, VM };
 
 };</script>
 <script>SSL.start();</script>
