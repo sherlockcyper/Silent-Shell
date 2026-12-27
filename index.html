@@ -15731,23 +15731,27 @@ function startReload(fromShot) {
 // Hip fire is steadied so that it can be relied on up close, but it is never as steady as aiming (the person's rule,
 // 2026-12-26): with every weapon the cone, the climb, the side kick and the throw of the gun stay above their aimed values.
 // Multipliers at the hip; all of them fade into the aimed ones as the sights come up:
-//   spread the standing cone (weapon's spread[0]) · move what walking adds to it · air what a jump adds (aimed 0.35)
+//   spread the cone (weapon's spread[0]) · move what walking adds to it · air what a jump adds (aimed 0.35)
+//   calm how much closer to the middle again when standing, crouched or walking slowly (hipCalm): [cone, what walking adds]
+//   calmV the walking speeds [m/s] between which that fades out · over the cone is never less than this many times the aimed one
 //   bloom what each shot adds (aimed 1) · kick the climb of the view (aimed 0.8) · side its sideways kick (aimed 1)
 //   flip / push how far the drawn gun is thrown up and back (aimed 0.35-0.4 / 0.55-0.6) · bob its walking swing while it is fired
-const HIP_STEADY = { spread: 0.52, move: 0.5, air: 0.7, bloom: 1, kick: 0.85, side: 1.05, flip: 0.8, push: 0.85, bob: 0.7 };
+const HIP_STEADY = { spread: 0.44, move: 0.38, calm: [0.8, 0.25], calmV: [2.9, 4.6], over: 1.2, air: 0.7, bloom: 1, kick: 0.85, side: 1.05, flip: 0.8, push: 0.85, bob: 0.7 };
 const MOVE_ADS = 2;   // how fast the moving-spread fades as the sights come up ((1 - ads)^k: half aimed = a quarter)
+// 1 = the gun is held calmly: standing, crouched or walking slowly; 0 at a full walk, in the air or sliding
+const hipCalm = (b, hs) => !b.onGround || PLY.slideT > 0 ? 0 : PLY.crouch ? 1 : 1 - smooth(clamp((hs - HIP_STEADY.calmV[0]) / (HIP_STEADY.calmV[1] - HIP_STEADY.calmV[0]), 0, 1));
 function curSpread() {
   const w = wCur(), b = PLY.ent.body, hs = Math.hypot(b.v[0], b.v[2]);
   // hip fire is steadied (HIP_STEADY): a tighter cone, less spread from moving and jumping, always wider than aimed
-  const hip = 1 - PLY.ads;
+  const hip = 1 - PLY.ads, calm = hipCalm(b, hs);
   // the cone closes with the sights as they are seen to come up (eased), so a shot taken the moment they line up is a
   // sighted shot, not a half-hip one
-  let s = lerp(w.spread[0] * HIP_STEADY.spread, w.spread[1], smooth(PLY.ads));
+  let s = lerp(Math.max(w.spread[0] * HIP_STEADY.spread * lerp(1, HIP_STEADY.calm[0], calm), w.spread[1] * HIP_STEADY.over), w.spread[1], smooth(PLY.ads));
   // a slide glides without footfalls: firing from it is steadier than firing on the run.
   // Moving costs accuracy only from the hip: aimed down the sights the round goes where the sights are (the walk is
   // already in the sight picture: bob, sway, the step jolts), so walking while aimed no longer throws shots off a
   // target that is on the reticle. The cost fades out with the aim (MOVE_ADS), gone once fully aimed.
-  s += (PLY.slideT > 0 ? hs * 0.37 : hs) / 6 * (w.fire === 'bolt' ? 3.5 : 1.6) * (1 - PLY.ads * 0.6) * lerp(1, HIP_STEADY.move, hip) * Math.pow(hip, MOVE_ADS);
+  s += (PLY.slideT > 0 ? hs * 0.37 : hs) / 6 * (w.fire === 'bolt' ? 3.5 : 1.6) * (1 - PLY.ads * 0.6) * HIP_STEADY.move * lerp(1, HIP_STEADY.calm[1], calm) * Math.pow(hip, MOVE_ADS);
   if (!b.onGround) s += 4 * lerp(HIP_STEADY.air, 0.35, PLY.ads);
   if (PLY.crouch && b.onGround) s *= 0.75;
   s += PLY.bloom * lerp(1, HIP_STEADY.bloom, hip);
