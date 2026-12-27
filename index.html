@@ -428,7 +428,7 @@ body.touch #ammo .m{font-size:20px}body.touch #ammo .r{font-size:11px}
     <div class="sec"><h3>فيزياء اليد والأصابع <small style="font-weight:400;color:var(--dim)">(تفقد السلاح: I)</small></h3><div class="chips" id="hfxS"></div></div>
     <div class="sec"><h3>حد الفريمات <small style="font-weight:400;color:var(--dim)">(الأقل = حرارة أخف وبطارية أطول)</small></h3><div class="chips" id="capS"></div><div class="capN" id="capN"></div></div>
     <div class="sec"><h3>عداد الفريمات <small style="font-weight:400;color:var(--dim)">(F3 أثناء اللعب)</small></h3><div class="chips" id="fpsS"></div></div>
-    <div class="sec"><h3>الدقة التلقائية <small style="font-weight:400;color:var(--dim)">(تخفّض الدقة قليلاً عند الضغط لتبقى الحركة سلسة)</small></h3><div class="chips" id="arS"></div></div>
+    <div class="sec"><h3>الدقة التلقائية <small style="font-weight:400;color:var(--dim)">(متوقفة ما لم تشغّلها: تخفّض الدقة عند الضغط لتبقى الحركة سلسة، ولا تعمل أونلاين)</small></h3><div class="chips" id="arS"></div></div>
     <div class="sec" id="laySec"><h3>أزرار اللمس</h3><button class="chip" id="mLay">تخصيص الأزرار <small>المكان · الحجم · الإخفاء</small></button></div>
     <button id="go">ابدأ المعركة</button>
     <div class="help" id="help"></div>
@@ -19599,7 +19599,7 @@ const $ = (id) => document.getElementById(id);
 const IS_TOUCH = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0 && matchMedia('(pointer:coarse)').matches);
 let HUDC = {};
 function showScr(id) { for (const s of ['load', 'menu', 'pause', 'end', 'arm', 'net', 'wroom']) $(s).classList.toggle('on', s === id); resUI(); }
-function loadSettings() { try { const s = JSON.parse(localStorage.getItem('fl44') || '{}'); Object.assign(GAME.opts, s); } catch (e) { } capPhone(); }
+function loadSettings() { try { const s = JSON.parse(localStorage.getItem('fl44') || '{}'); Object.assign(GAME.opts, s); } catch (e) { } optsOnce(); }
 function saveSettings() { GAME.opts._ts = Date.now(); try { localStorage.setItem('fl44', JSON.stringify(GAME.opts)); } catch (e) { } cloudSave(); }
 function chips(el, items, key, fmt) {
   el.innerHTML = '';
@@ -19704,7 +19704,7 @@ function buildMenu() {
   chips($('hlmS'), [['on', 'تشغيل'], ['off', 'إيقاف']], 'helmDrop');
   if (!GAME.opts.handFx) GAME.opts.handFx = 'full';
   chips($('hfxS'), [['full', 'كاملة'], ['lite', 'خفيفة'], ['off', 'إيقاف']], 'handFx');
-  if (!GAME.opts.autoRes) GAME.opts.autoRes = 'on';
+  if (!GAME.opts.autoRes) GAME.opts.autoRes = 'off';
   chips($('arS'), [['on', 'تشغيل'], ['off', 'إيقاف']], 'autoRes');
   chips($('aaS'), [['off', 'إيقاف'], ['light', 'خفيفة'], ['med', 'متوسطة']], 'aimAssist');
   const sens = $('sens'), sv = $('sensV'); sens.value = GAME.opts.sens; sv.textContent = (+GAME.opts.sens).toFixed(2);
@@ -20607,9 +20607,9 @@ function cloudMerge(c) {
   if (!c || !CLOUD.doc) return false;
   const lts = +GAME.opts._ts || 0;
   if (c.opts && c.ts > lts) {
-    const keep = JSON.parse(JSON.stringify(c.opts)); Object.assign(GAME.opts, keep); GAME.opts.optics = GAME.opts.optics || {};
+    const keep = JSON.parse(JSON.stringify(c.opts)); Object.assign(GAME.opts, { capPh: 0, arOff: 0 }, keep); GAME.opts.optics = GAME.opts.optics || {}; optsOnce();
     try { localStorage.setItem('fl44', JSON.stringify(GAME.opts)); } catch (e) { }
-    CLOUD.sent = JSON.stringify(GAME.opts); capPhone(); return true;
+    CLOUD.sent = JSON.stringify(GAME.opts); return true;
   }
   if (lts > c.ts) cloudSave(0);   // this device has newer settings (or the account has none yet)
   return false;
@@ -20703,6 +20703,10 @@ let last = performance.now(), fpsAcc = 0, fpsN = 0;
 // refresh nearest to its ideal time, so the average is the chosen rate and no gap is off by more than one refresh.
 const FCAP = { hz: 0, v: 1000 / 60, seen: false, next: 0, prev: 0, buf: new Float32Array(60), n: 0, note: '' };
 const CAP_ITEMS = [['30', '30'], ['60', '60'], ['90', '90'], ['off', 'غير محدود']];
+// automatic resolution is off everywhere until the player turns it on (the person's wish, 2026-12-27). Settings saved before
+// that hold the old default 'on', so it is switched off once; 'on' chosen after that stays
+function arOnce() { const o = GAME.opts; if (o.arOff) return; o.arOff = 1; o.autoRes = 'off'; }
+function optsOnce() { capPhone(); arOnce(); }
 // phones start at 60: an even picture on 60, 90 and 120 Hz screens and much less heat. Once only, so 'unlimited' chosen later stays
 function capPhone() { const o = GAME.opts; if (!IS_TOUCH || o.capPh) return; o.capPh = 1; if (!(+o.fpsCap > 0)) o.fpsCap = '60'; }
 function capChips() {
