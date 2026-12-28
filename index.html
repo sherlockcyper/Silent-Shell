@@ -10,9 +10,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<meta name="claude:search" content="A browser first-person shooter set in World War II, in Arabic. The player fights AI soldiers or other players in free-for-all matches with rifles such as the Kar98k, Garand, Thompson and MP40 or an English longbow, with detailed reloads and scopes. Dark, cinematic 3D battlefield with touch controls for phones. Also called a WWII FPS or war shooter game.">
+<meta name="claude:search" content="A browser first-person shooter set in World War II, in Arabic. The player fights AI soldiers or other players in free-for-all matches with rifles such as the Kar98k, Garand, Thompson and MP40 or an English longbow, with detailed reloads and scopes. Main page: the chosen soldier beside a campfire in a night forest, with side sections for modes, online, weapons, character and settings. Dark, cinematic 3D battlefield with touch controls for phones. Also called a WWII FPS or war shooter game.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Black+Ops+One&family=Cairo:wght@400;600;800&family=Lalezar&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Black+Ops+One&family=Alexandria:wght@500;700&family=Cairo:wght@400;600;700;800&family=Lalezar&family=Oswald:wght@500;600&display=swap" rel="stylesheet">
 <style>
 /* VOICE: grim, cinematic WWII field-manual; IDEA: a 1944 army field dossier stamped over the live battlefield;
    PICTURE: the 3D village itself behind every screen; COLOUR: olive-black, khaki paper, stencil red, brass amber;
@@ -26,67 +26,160 @@ body.playing #c{cursor:none}
 .scr{position:fixed;inset:0;display:none;z-index:20}
 .scr.on{display:flex}
 button{font:inherit;color:inherit;cursor:pointer}
+/* ---------- the look of every screen (menu, loading, cards) ----------
+   A camp at night: the scene itself is the picture; the interface is thin, dark glass at one side of it, lit by the fire's amber. */
+.scr{--ink:#f1e9dc;--khaki:#d9cdb8;--brass:#f2a24a;--red:#c9472b;--dim:rgba(241,233,220,.60);--line:rgba(255,226,190,.14);--glass:rgba(13,11,10,.80);--ds:'Alexandria',Cairo,Tahoma,sans-serif;--lt:'Oswald',Cairo,Impact,sans-serif}
+.scr button:focus-visible,.scr input:focus-visible,.scr summary:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
 /* ---------- loading ---------- */
-#load{background:radial-gradient(ellipse at 50% 40%,#2b2e22,#0c0d09);align-items:center;justify-content:center;flex-direction:column;gap:14px}
-#load h1{font:400 clamp(44px,calc(9*var(--vw)),88px)/1 Lalezar,Cairo,sans-serif;margin:0;color:var(--ink);text-shadow:0 3px 0 #000}
-#load h1 b{color:var(--red);font-weight:400}
-#loadTap{display:none;font-size:13px;color:var(--dim);animation:ldp 1.6s ease-in-out infinite}
+#load{background:#0b0908;z-index:30;overflow:hidden}
+#ldArt{position:absolute;inset:0;overflow:hidden;background:#0b0908 url(data:image/webp;base64,UklGRqAAAABXRUJQVlA4IJQAAADQBQCdASogABIAPrVEn0mnI6MhMBgMAOAWiWQAnTNHPjCAATd1M9X2IsBgSc4t7BzHpym+tfOQAP70LWUbAp2pPLTBICif2kVJyBDA+03spkshi2FpnYSuLOFIXJ45qbqyY8Sx+2M75JOeEbEz4ScAS2jR3X9JRP0K0gHk/8fzY64II9kETezPlFDzKLV4f0j8AAAA) 50% 45%/cover no-repeat}
+#ldArt img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 45%;opacity:0;transition:opacity .5s;transform:scale(1.02);animation:ldz 26s ease-out both}
+#ldArt img.in{opacity:1}
+@keyframes ldz{from{transform:scale(1.02)}to{transform:scale(1.12)}}
+@media (prefers-reduced-motion:reduce){#ldArt img{animation:none}}
+.ldG{position:absolute;inset:0;background:linear-gradient(0deg,rgba(8,7,6,.94) 0%,rgba(8,7,6,.62) 26%,rgba(8,7,6,0) 58%),linear-gradient(270deg,rgba(8,7,6,.55),rgba(8,7,6,0) 55%)}
+.ldLogo{position:absolute;top:clamp(14px,calc(4*var(--vh)),40px);left:clamp(18px,calc(3.4*var(--vw)),56px);font:500 clamp(15px,calc(1.7*var(--vw)),24px)/1 var(--lt);letter-spacing:.34em;color:#fff;text-shadow:0 1px 8px #000}
+.ldLogo b{font-weight:500;color:var(--brass)}
+.ldB{position:absolute;inset-inline:clamp(18px,calc(3.4*var(--vw)),56px);bottom:clamp(20px,calc(6*var(--vh)),58px);text-align:right;text-shadow:0 1px 10px rgba(0,0,0,.8)}
+.ldK{font:600 clamp(12px,calc(1.25*var(--vw)),16px)/1.4 Cairo,sans-serif;color:var(--brass)}.ldK:empty,.ldT:empty,.ldP:empty,.ldD:empty,.ldTip:empty{display:none}
+.ldT{margin:2px 0 4px;font:700 clamp(28px,calc(5*var(--vw)),66px)/1.18 var(--ds);color:#fff}
+.ldP{font:500 clamp(11px,calc(1.15*var(--vw)),15px)/1.4 var(--lt);letter-spacing:.2em;color:var(--khaki);direction:ltr;text-align:right}
+.ldD{margin:8px 0 0;max-width:56ch;font-size:clamp(12.5px,calc(1.2*var(--vw)),16px);line-height:1.75;color:var(--ink)}
+.ldTip{margin:10px 0 0;max-width:62ch;font-size:clamp(12px,calc(1.1*var(--vw)),14.5px);line-height:1.7;color:var(--dim)}.ldTip b{color:var(--brass);font-weight:700}
+.ldR{display:flex;flex-wrap:wrap;gap:2px 18px;align-items:baseline;margin-top:10px}
+#loadTxt{color:var(--dim);font-size:13px;font-variant-numeric:tabular-nums}
+#loadTap{display:none;font-size:13px;color:var(--ink);animation:ldp 1.8s ease-in-out infinite}
 #load.tch #loadTap{display:block}
-#loadGo{display:none;margin-top:6px;background:var(--red);border:0;border-radius:3px;padding:14px 26px;font:400 26px/1 Lalezar,Cairo,sans-serif;color:#fff;box-shadow:0 4px 0 #6d1712;min-height:56px;animation:ldp 1.6s ease-in-out infinite}
-#iosHint{display:none;max-width:min(520px,92%);background:#0d0e0acc;border:1px solid #c9b98c55;border-radius:4px;padding:10px 14px;font-size:13.5px;line-height:1.65;color:var(--ink);text-align:right}
+@keyframes ldp{50%{opacity:.55}}
+#load .bar{position:absolute;left:0;right:0;bottom:0;width:auto;height:3px;border:0;background:rgba(255,255,255,.10)}
+.bar i{display:block;height:100%;width:0;background:var(--brass);transition:width .25s}
+#load .bar i{box-shadow:0 0 12px rgba(242,150,60,.8)}
+.ldC{position:absolute;inset:0;display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;pointer-events:none}.ldC>*{pointer-events:auto}
+#loadGo{display:none;border:0;border-radius:4px;padding:0 38px;min-height:58px;font:700 20px/1 var(--ds);color:#1d1006;background:linear-gradient(180deg,#ffc077,#e88a2e);box-shadow:0 8px 34px rgba(240,140,50,.35)}
+#load.gate #loadGo{display:block}#load.gate #loadTap{display:none}
+#load.err .ldB,#load.ios .ldB{visibility:hidden}
+#iosHint{display:none;max-width:min(520px,92%);background:rgba(13,11,10,.92);border:1px solid var(--line);border-radius:6px;padding:10px 14px;font-size:13.5px;line-height:1.65;color:var(--ink);text-align:right}
 #iosHint b{color:var(--brass);font-weight:800}#iosHint ol{margin:4px 0 0;padding-inline-start:20px}#iosHint svg{width:15px;height:15px;vertical-align:-2px;fill:none;stroke:#4da3ff;stroke-width:2}
 #iosHint a{color:var(--brass)}#iosNo{display:block;margin:6px auto 0;background:none;border:0;color:var(--dim);font:600 12px Cairo;text-decoration:underline}
-#load.ios #iosHint{display:block}
-#load.ios{gap:8px}#load.ios h1{font-size:clamp(30px,calc(5*var(--vw)),56px)}#load.ios #loadGo{padding:10px 22px;min-height:44px;font-size:22px;margin-top:0}
-@media (max-height:420px){#iosHint{font-size:12.5px;line-height:1.5;padding:8px 12px}}
-#load.gate #loadGo{display:block}#load.gate #loadTap,#load.gate .bar{display:none}
-@keyframes ldp{50%{opacity:.55}}
-.bar{width:min(340px,calc(70*var(--vw)));height:6px;background:#00000080;border:1px solid #c9b98c55}
-.bar i{display:block;height:100%;width:0;background:var(--brass);transition:width .2s}
-#loadTxt{color:var(--dim);font-size:14px;font-variant-numeric:tabular-nums}
-#loadMsg{display:none;flex-direction:column;align-items:center;gap:10px;max-width:92%;text-align:center;font-size:16px}
+#load.ios #iosHint{display:block}#load.ios #loadGo{min-height:46px;font-size:17px}
+@media (max-height:420px){#iosHint{font-size:12.5px;line-height:1.5;padding:8px 12px}.ldD{display:none}.ldTip{margin-top:6px}}
+#loadMsg{display:none;flex-direction:column;align-items:center;gap:10px;max-width:92%;text-align:center;font-size:16px;background:rgba(13,11,10,.86);padding:18px 24px;border-radius:6px;border:1px solid var(--line)}
 #load.err #loadMsg{display:flex}#load.err #loadTap{display:none}
-#loadRe{background:var(--red);border:0;border-radius:3px;padding:8px 24px;min-height:46px;font:400 21px/1 Lalezar,Cairo,sans-serif;color:#fff;box-shadow:0 3px 0 #6d1712}
+#loadRe{border:0;border-radius:4px;padding:0 26px;min-height:46px;font:700 16px/1 var(--ds);color:#1d1006;background:var(--brass)}
 #loadWhy{color:var(--dim);font-size:12px;overflow-wrap:anywhere}
-/* ---------- menu ---------- */
-#menu{background:linear-gradient(90deg,rgba(10,11,7,.96) 0%,rgba(10,11,7,.9) 40%,rgba(8,9,6,.35) 62%,rgba(8,9,6,.08) 100%);overflow:hidden}
-#menu .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,min(560px,calc(52*var(--vw))));width:100%;height:100%}
-#menu .hero{display:flex;flex-direction:column;justify-content:flex-end;padding:clamp(18px,calc(4*var(--vw)),56px);gap:6px}
-.title{font:400 clamp(46px,calc(8*var(--vw)),110px)/.95 Lalezar,Cairo,sans-serif;margin:0;text-shadow:0 4px 0 rgba(0,0,0,.6),0 0 40px rgba(0,0,0,.6)}
-.title b{color:var(--red);font-weight:400}
-.sub{font-family:'Black Ops One',sans-serif;color:var(--khaki);letter-spacing:.18em;font-size:clamp(12px,calc(1.4*var(--vw)),16px);direction:ltr;text-align:right}
-.tagline{max-width:34em;color:var(--dim);font-size:15px;text-shadow:0 1px 2px #000}
-#menu .panel{overflow-y:auto;padding:clamp(14px,calc(2.6*var(--vw)),34px);display:flex;flex-direction:column;gap:16px;scrollbar-width:thin}
-.sec h3{margin:0 0 8px;font:800 13px/1 Cairo,sans-serif;color:var(--khaki);display:flex;align-items:center;gap:8px}
-.sec h3::after{content:"";flex:1;height:1px;background:#c9b98c40}
+/* ---------- main page ---------- */
+#menu{--gap:clamp(8px,calc(1.2*var(--vw)),18px);--rail:clamp(64px,calc(8.6*var(--vw)),104px);--pan:min(440px,calc(47*var(--vw)));overflow:hidden}
+.mShade{position:absolute;inset:0;pointer-events:none;background:linear-gradient(270deg,rgba(8,7,6,.72) 0,rgba(8,7,6,.34) 14%,rgba(8,7,6,0) 34%),linear-gradient(180deg,rgba(8,7,6,.42),rgba(8,7,6,0) 24%)}
+#mStage{position:absolute;inset:0;touch-action:none}
+.mHead{position:absolute;top:clamp(12px,calc(3.6*var(--vh)),34px);left:clamp(16px,calc(3*var(--vw)),48px);display:flex;flex-direction:column;align-items:flex-end;gap:8px;pointer-events:none}
+.mLogo{margin:0;font:600 clamp(24px,calc(3.9*var(--vw)),54px)/1 var(--lt);letter-spacing:.16em;color:#fff;text-shadow:0 2px 18px rgba(0,0,0,.75)}
+.mLogo b{font-weight:600;color:var(--brass)}
+#musB{pointer-events:auto;display:inline-flex;align-items:center;gap:7px;min-height:34px;padding:4px 12px;border:1px solid var(--line);border-radius:4px;background:rgba(13,11,10,.45);font-size:12.5px;font-weight:600}
+#musB svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}#musB .x{display:none}#musB.off{opacity:.6}#musB.off .x{display:inline}
+/* the small sections, all on one side */
+.mRail{position:absolute;top:var(--gap);bottom:var(--gap);right:var(--gap);width:var(--rail);display:flex;flex-direction:column;justify-content:center;gap:clamp(3px,calc(.9*var(--vh)),8px)}
+.mRail button{flex:0 1 clamp(40px,calc(11.6*var(--vh)),82px);min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(1px,calc(.5*var(--vh)),6px);border:1px solid var(--line);border-radius:5px;background:rgba(15,13,11,.62);color:var(--ink);font:600 clamp(10.5px,calc(1.05*var(--vw)),13.5px)/1.15 Cairo,sans-serif;padding:2px 3px;transition:background .15s,border-color .15s,color .15s}
+.mRail svg{width:clamp(17px,calc(4.6*var(--vh)),28px);height:clamp(17px,calc(4.6*var(--vh)),28px);fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex:none}
+@media (hover:hover){.mRail button:hover{background:rgba(48,34,22,.78);border-color:rgba(255,190,120,.4)}}
+.mRail button.on{background:linear-gradient(180deg,#ffbd70,#e58a30);border-color:#ffc988;color:#1d1006}
+/* start: always in reach while no section is open */
+.mPlay{position:absolute;right:calc(var(--rail) + var(--gap)*2);bottom:clamp(14px,calc(4.6*var(--vh)),42px);width:min(320px,calc(27*var(--vw)));display:flex;flex-direction:column;gap:8px;transition:opacity .18s}
+#menu.open .mPlay{opacity:0;pointer-events:none;visibility:hidden}
+.mSel{border:0;background:none;padding:2px 0;text-align:right;display:flex;flex-direction:column;gap:1px;text-shadow:0 1px 8px #000}
+.mSel b{font:700 clamp(16px,calc(2*var(--vw)),24px)/1.3 var(--ds)}.mSel span{font-size:clamp(12px,calc(1.2*var(--vw)),14.5px);color:var(--khaki);line-height:1.5}
+.mGoB,#go{width:100%;border:0;border-radius:5px;min-height:clamp(46px,calc(9*var(--vh)),62px);padding:0 18px;font:700 clamp(17px,calc(1.8*var(--vw)),22px)/1 var(--ds);color:#1d1006;background:linear-gradient(180deg,#ffc077,#e88a2e);box-shadow:0 6px 30px rgba(240,140,50,.28);text-shadow:none}
+.mGoB:active,#go:active{filter:brightness(.92)}
+.resB{display:none;align-items:center;gap:10px;border:1px solid rgba(255,190,120,.35);border-radius:5px;background:rgba(20,16,12,.82);padding:9px 12px;margin-bottom:4px}
+.resB.on{display:flex}.resB div{flex:1;min-width:0}.resB b{display:block;font:700 14px/1.5 Cairo,sans-serif;color:var(--ink)}.resB small{display:block;font:600 12px/1.5 Cairo,sans-serif;color:var(--dim)}
+.resB .btn{background:var(--brass);border:0;border-radius:4px;color:#1d1006;font-weight:700;width:auto;margin:0;padding:8px 14px;min-height:40px;white-space:nowrap}.resB .x{background:none;border:0;color:var(--dim);font-size:17px;min-width:32px;min-height:40px;padding:0;cursor:pointer}
+/* the open section */
+.mPanel{position:absolute;top:var(--gap);bottom:var(--gap);right:calc(var(--rail) + var(--gap)*2);width:var(--pan);display:flex;flex-direction:column;background:var(--glass);border:1px solid var(--line);border-radius:6px;visibility:hidden;opacity:0;transform:translateX(18px);transition:opacity .2s,transform .2s,visibility 0s .2s;overflow:hidden}
+#menu.open .mPanel{visibility:visible;opacity:1;transform:none;transition:opacity .2s,transform .2s}
+@media (prefers-reduced-motion:reduce){.mPanel,.mPlay{transition:none!important}}
+.mPH{display:flex;align-items:center;justify-content:space-between;padding:clamp(6px,calc(1.6*var(--vh)),14px) 16px clamp(4px,calc(1.2*var(--vh)),10px);border-bottom:1px solid var(--line)}
+.mPH h2{margin:0;font:700 clamp(17px,calc(2*var(--vw)),23px)/1.4 var(--ds)}
+#mPX{width:40px;height:36px;margin-inline-end:-8px;border:0;background:none;color:var(--dim)}#mPX svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.mPB{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:14px 16px;scrollbar-width:thin;scrollbar-color:rgba(255,226,190,.25) transparent;touch-action:pan-y;-webkit-overflow-scrolling:touch}
+.pg{display:none;flex-direction:column;gap:16px}.pg.on{display:flex}
+.mPF{display:none;padding:10px 16px 12px;border-top:1px solid var(--line)}.mPF.on{display:block}
+.mNote{margin:0;font-size:12.5px;line-height:1.75;color:var(--dim)}.mNote:empty{display:none}
+.mGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 16px}
+.sec h3{margin:0 0 7px;font:700 13px/1.4 Cairo,sans-serif;color:var(--khaki)}
+.sec h3 small{font-weight:400;font-size:11.5px;color:var(--dim);margin-inline-start:4px}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
-.chip{border:1px solid #c9b98c55;background:#ffffff08;border-radius:3px;padding:8px 12px;min-height:40px;font-size:14px;font-weight:600}
-.chip.on{background:var(--khaki);color:#17190f;border-color:var(--khaki)}
+.chip{border:1px solid var(--line,#c9b98c55);background:rgba(255,240,220,.05);border-radius:4px;padding:6px 12px;min-height:38px;font-size:13.5px;font-weight:600}
+.chip.on{background:var(--brass);color:#1d1006;border-color:var(--brass)}
 .chip[disabled]{opacity:.38;cursor:default}
 .chip small{font-weight:400;opacity:.75;margin-inline-start:4px}
-.guns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.gun{text-align:right;border:1px solid #c9b98c40;background:linear-gradient(160deg,#2a2e2199,#14160f99);padding:10px 12px;border-radius:3px;display:flex;flex-direction:column;gap:4px}
-.gun.on{border-color:var(--brass);box-shadow:inset 0 0 0 1px var(--brass)}
-.gun b{font-size:15px}.gun .cl{font-size:12px;color:var(--dim)}
-.gun .st{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 8px;font-size:11px;color:var(--dim);align-items:center;margin-top:4px}
-.gun .st i{height:4px;background:#ffffff18;position:relative;display:block}.gun .st i u{position:absolute;inset:0 auto 0 0;background:var(--khaki)}
-.row2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
-#musB{display:inline-flex;align-self:flex-start;width:max-content;align-items:center;gap:7px;margin-top:12px}#musB svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}#musB .x{display:none}#musB.off{opacity:.6}#musB.off .x{display:inline}
+.chip.on small{color:inherit!important;opacity:.8}
 .rng{display:flex;align-items:center;gap:10px}
-.rng input{flex:1;accent-color:var(--brass);height:28px}
-.rng span{width:3.2em;text-align:center}
-#go{margin-top:4px;background:var(--red);border:0;border-radius:3px;padding:14px 18px;font:400 26px/1 Lalezar,Cairo,sans-serif;color:#fff;box-shadow:0 4px 0 #6d1712;min-height:56px}
-#go:active{transform:translateY(2px);box-shadow:0 2px 0 #6d1712}
-.help{font-size:12.5px;color:var(--dim);line-height:1.7}
-.help kbd{font:600 11px Cairo;border:1px solid #c9b98c66;border-radius:3px;padding:0 5px;color:var(--ink)}
-@media (max-width:760px),(max-height:520px){
-  #menu .wrap{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr)}
-  .title{font-size:clamp(34px,calc(7*var(--vw)),64px)} .tagline{display:none}
-  #menu .panel{gap:10px;padding:12px} .chip{padding:6px 10px;min-height:36px;font-size:13px}
-  .gun .st{display:none} .gun{padding:7px 10px}
+.rng input{flex:1;accent-color:var(--brass);height:30px}
+.rng span{width:3.4em;text-align:center}
+.scr .num{font-family:var(--lt);font-weight:500}
+/* cards of the modes */
+.mCards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.mCards.one{grid-template-columns:1fr}
+.mCard{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 11px;align-items:center;text-align:right;border:1px solid var(--line);border-radius:5px;background:rgba(255,240,220,.05);padding:9px 11px;min-height:58px}
+.mCard svg{grid-row:1/3;width:26px;height:26px;fill:none;stroke:var(--brass);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.mCard b{font:700 14px/1.4 Cairo,sans-serif;align-self:end}.mCard small{font-size:11.5px;line-height:1.45;color:var(--dim);align-self:start}
+.mCard.on{border-color:var(--brass);background:rgba(242,162,74,.16)}
+.mCards.one .mCard{padding:15px 14px}.mCards.one .mCard b{font-size:16px}.mCards.one .mCard small{font-size:12.5px;line-height:1.7}.mCards.one .mCard svg{width:34px;height:34px}
+.mMaps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.mMap{position:relative;border:1px solid var(--line);border-radius:5px;padding:0;overflow:hidden;aspect-ratio:16/11;background:#191512 50%/cover no-repeat}
+.mMap::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,rgba(8,7,6,.88),rgba(8,7,6,.06) 62%)}
+.mMap b{position:absolute;z-index:1;inset:auto 7px 5px;font:700 12px/1.35 Cairo,sans-serif;text-align:right}
+.mMap.on{border-color:var(--brass);box-shadow:0 0 0 1px var(--brass)}
+/* weapon cards */
+.guns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.gun{text-align:right;border:1px solid var(--line,#c9b98c40);background:rgba(255,240,220,.05);padding:9px 11px;border-radius:5px;display:flex;flex-direction:column;gap:3px}
+.gun.on{border-color:var(--brass);background:rgba(242,162,74,.16)}
+.gun img{height:30px;max-width:100%;object-fit:contain;object-position:right;align-self:flex-start;opacity:.9;margin-bottom:3px}
+.gun b{font-size:14.5px}.gun .cl{font-size:12px;color:var(--dim)}
+.gun .st{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 8px;font-size:11px;color:var(--dim);align-items:center;margin-top:4px}
+.gun .st i{height:3px;background:#ffffff18;position:relative;display:block}.gun .st i u{position:absolute;inset:0 auto 0 0;background:var(--khaki)}
+.row2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+/* weapon browser */
+.aList{display:flex;gap:6px;overflow-x:auto;margin:0 -16px;padding:0 16px 4px;scrollbar-width:none;touch-action:pan-x}
+.aList::-webkit-scrollbar{display:none}
+.aList button{flex:0 0 auto;width:92px;height:54px;border:1px solid var(--line);border-radius:5px;background:rgba(255,240,220,.05);padding:5px 6px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;font:600 11px/1.2 Cairo,sans-serif;color:var(--dim)}
+.aList img,.aList svg{height:22px;max-width:78px;object-fit:contain;opacity:.88}
+.aList button.on{border-color:var(--brass);background:rgba(242,162,74,.16);color:var(--ink)}
+.aInfo{display:flex;flex-direction:column;gap:12px}
+.aInfo h3{margin:0;font:700 clamp(20px,calc(2.4*var(--vw)),28px)/1.3 var(--ds)}
+.aEn{font:500 12px/1.3 var(--lt);letter-spacing:.18em;color:var(--brass);direction:ltr;text-align:right}
+.aInfo p{margin:0;font-size:13px;line-height:1.85;color:var(--ink)}
+.aBars{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:7px 12px;align-items:center;font-size:12.5px}
+.aBars span{color:var(--khaki)}.aBars i{height:4px;border-radius:2px;background:rgba(255,240,220,.12);display:block;position:relative;overflow:hidden}.aBars i u{position:absolute;inset:0 0 0 auto;background:var(--brass)}
+.aBars b{font:500 14px/1 var(--lt);min-width:3.2em;text-align:left;direction:ltr}
+.aFacts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:5px;overflow:hidden}
+.aFacts div{background:#15120f;padding:8px 11px;font-size:12px;color:var(--dim)}.aFacts b{display:block;font:600 15px/1.5 Cairo,sans-serif;color:var(--ink)}
+.mHint{position:absolute;bottom:calc(var(--gap) + 4px);left:0;transform:translateX(-50%);font-size:12.5px;color:var(--dim);text-shadow:0 1px 6px #000;pointer-events:none;opacity:0;transition:opacity .3s;white-space:nowrap}.mHint.on{opacity:1}
+/* characters */
+.cList{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.cCard{position:relative;border:1px solid var(--line);border-radius:6px;padding:0;overflow:hidden;background:radial-gradient(ellipse at 50% 35%,#3a2a1d,#14100d 75%);text-align:right;display:flex;flex-direction:column}
+.cCard img,.cCard .ph{width:100%;aspect-ratio:15/17;object-fit:cover;display:block}
+.cCard div{padding:8px 11px 10px;background:rgba(10,8,7,.72)}.cCard b{display:block;font:700 15px/1.4 var(--ds)}.cCard small{display:block;font-size:12px;line-height:1.6;color:var(--dim)}
+.cCard.on{border-color:var(--brass);box-shadow:0 0 0 1px var(--brass)}
+.cCard.on::before{content:"مختارة";position:absolute;top:8px;right:8px;background:var(--brass);color:#1d1006;font:700 11px/1 Cairo;padding:5px 8px;border-radius:3px}
+/* settings */
+.mTabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;border-bottom:1px solid var(--line);margin-top:-6px}
+.mTabs button{border:0;border-bottom:2px solid transparent;background:none;min-height:38px;padding:0 4px;font:600 13px/1.2 Cairo,sans-serif;color:var(--dim)}.mTabs button.on{color:var(--ink);border-color:var(--brass)}
+.sg{display:none;flex-direction:column;gap:16px}.sg.on{display:flex}
+/* help */
+.help{font-size:13px;color:var(--ink);line-height:1.7;display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 14px}
+.help>*{padding:8px 0;border-bottom:1px solid var(--line)}.help dt,.help .k{font-weight:700;color:var(--khaki);white-space:nowrap}.help .v{color:var(--ink)}
+.help kbd{font:500 12px var(--lt);border:1px solid var(--line);border-radius:3px;padding:1px 7px;color:var(--ink);background:rgba(255,240,220,.06)}
+.cred{font-size:12px;color:var(--dim)}.cred summary{cursor:pointer;min-height:32px}.cred p{margin:4px 0;line-height:1.7;text-align:left}
+body.mExplore #menu .noExp,body.mRange #menu .noRng,body:not(.mRange) #menu .onRng{display:none}
+@media (max-height:480px){
+  .mPB{padding:10px 13px}.pg,.sg{gap:12px}.chip{padding:4px 10px;min-height:36px;font-size:13px}.gun .st{display:none}.gun{padding:7px 9px}.mCard{min-height:50px;padding:6px 9px}.mCard svg{width:22px;height:22px}
+  .mPF{padding:7px 13px 8px}#go{min-height:42px}.help>*{padding:6px 0}.mRail button{border-radius:4px}#musB span{display:none}#musB{padding:4px 9px}
 }
-@media (max-width:560px) and (orientation:portrait){
-  html:not(.prot) #menu .wrap{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)} html:not(.prot) #menu .hero{padding:16px 16px 0} html:not(.prot) #menu{background:rgba(10,11,7,.85)}
+html.prot .gun .st{display:none}
+@media (max-width:640px) and (orientation:portrait){
+  html:not(.prot) .mRail{top:auto;left:var(--gap);width:auto;flex-direction:row}html:not(.prot) .mRail button{flex:1 1 0;height:58px}
+  html:not(.prot) .mPanel{right:var(--gap);left:var(--gap);width:auto;top:34%;bottom:calc(66px + var(--gap)*2)}
+  html:not(.prot) .mPlay{right:var(--gap);left:var(--gap);width:auto;bottom:calc(66px + var(--gap)*3)}
+  html:not(.prot) .mShade{background:linear-gradient(0deg,rgba(8,7,6,.8),rgba(8,7,6,0) 45%)}
 }
 /* ---------- HUD ---------- */
 #hud{position:fixed;inset:0;pointer-events:none;z-index:10;display:none}
@@ -144,9 +237,6 @@ body.netOn #ping{display:flex}body.netOn #fpsC{left:80px}body.touch.netOn #fpsC{
 #nhold.on{display:grid}#nhold b{font:800 16px/1.4 Cairo,sans-serif}#nhold small{grid-column:1/3;font:600 12px/1.5 Cairo,sans-serif;color:var(--dim)}
 #nhold i{width:16px;height:16px;border-radius:50%;border:2.5px solid #ff8a7244;border-top-color:#ff8a72;animation:nhs .9s linear infinite}@keyframes nhs{to{transform:rotate(360deg)}}
 .wp.away{opacity:.5}#board td .pg{opacity:.65;font-size:.8em;margin-inline-start:6px}
-.resB{display:none;align-items:center;gap:10px;border:1px solid #9cae6a;background:#9cae6a22;padding:10px 12px;margin-bottom:12px}
-.resB.on{display:flex}.resB div{flex:1;min-width:0}.resB b{display:block;font:800 15px/1.4 Cairo,sans-serif;color:#f3e8c8}.resB small{display:block;font:600 12px/1.5 Cairo,sans-serif;color:var(--dim)}
-.resB .btn{background:#6f8440;border-color:#9cae6a;color:#fff;width:auto;margin:0;padding:8px 16px;white-space:nowrap}.resB .x{background:none;border:0;color:var(--dim);font-size:18px;padding:4px 6px;cursor:pointer}
 #feed div.note{color:#d8cfae;font-style:italic}
 #board tr.me td{color:#f3e8b8}
 #endSub{white-space:pre-line;line-height:1.6}
@@ -264,11 +354,18 @@ body.touch #fpsC{top:94px;left:9px}
 #board table{width:100%;border-collapse:collapse;font-size:14px}#board td,#board th{padding:5px 8px;text-align:right}#board th{color:var(--khaki);font-size:12px;border-bottom:1px solid #c9b98c40}
 #board td.n{text-align:left}
 /* ---------- pause & end ---------- */
-.modal{background:rgba(8,9,6,.78);align-items:center;justify-content:center}
-.card{background:linear-gradient(170deg,#262a1e,#14160f);border:1px solid #c9b98c55;padding:clamp(18px,calc(3*var(--vw)),30px);width:min(440px,calc(92*var(--vw)));display:flex;flex-direction:column;gap:12px;max-height:calc(94*var(--vh));overflow:auto}
-.card h2{margin:0;font:400 clamp(34px,calc(5*var(--vw)),48px)/1 Lalezar,Cairo}
-.card .btn{border:1px solid #c9b98c66;background:#ffffff0a;padding:12px;border-radius:3px;font-weight:800;min-height:48px}
-.card .btn.pri{background:var(--red);border-color:var(--red);color:#fff}
+.modal{background:rgba(8,7,6,.66);align-items:center;justify-content:center}
+.card{background:rgba(15,13,11,.93);border:1px solid var(--line);border-radius:8px;padding:clamp(16px,calc(2.4*var(--vw)),26px);width:min(440px,calc(92*var(--vw)));display:flex;flex-direction:column;gap:13px;max-height:calc(95*var(--vh));overflow:auto;scrollbar-width:thin;scrollbar-color:rgba(255,226,190,.25) transparent}
+.card h2{margin:0;font:700 clamp(22px,calc(3*var(--vw)),32px)/1.3 var(--ds)}
+.card .btn{border:1px solid var(--line);background:rgba(255,240,220,.06);padding:10px 14px;border-radius:5px;font-weight:700;min-height:46px}
+.card .btn.pri{background:linear-gradient(180deg,#ffc077,#e88a2e);border-color:transparent;color:#1d1006}
+/* online screens stand at the side of the camp like the menu's own sections */
+#net,#wroom{background:linear-gradient(270deg,rgba(8,7,6,.72),rgba(8,7,6,.2) 60%,rgba(8,7,6,0));justify-content:flex-start;align-items:stretch;padding:clamp(8px,calc(1.2*var(--vw)),18px)}
+#net .card,#wroom .card{width:min(600px,calc(58*var(--vw)));max-height:none;background:var(--glass)}
+.nbox{border-color:var(--line)!important;border-radius:6px!important;background:rgba(255,240,220,.04)!important}.nst{color:var(--khaki)!important}.nst.bad{color:#ff8a72!important}
+.inp{border-color:var(--line)!important;border-radius:5px!important}.room,.wp{border-color:var(--line)!important;border-radius:5px!important}
+#wroom .netb{background:linear-gradient(rgba(15,13,11,0),rgba(15,13,11,.96) 30%)!important}
+@media (max-width:640px) and (orientation:portrait){html:not(.prot) #net .card,html:not(.prot) #wroom .card{width:100%}}
 .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;text-align:center}
 .stats div{background:#00000055;padding:8px 4px;border-radius:2px}.stats .num{display:block;font-size:26px}.stats small{color:var(--dim);font-size:11px}
 #endTitle.win{color:#cfe0a8}#endTitle.lose{color:#ff8a72}
@@ -325,7 +422,6 @@ body.touch #feed div:nth-child(n+4){display:none}
 body.touch #bPause{left:136px;top:8px;bottom:auto;transform:none}
 body.touch #bFire2{top:30vmin}
 body.touch #hint{top:auto;bottom:16vmin}
-#go{position:sticky;bottom:0;z-index:2}
 .chips.opts .chip{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:right}
 .chips.opts .chip small{font-weight:400;font-size:11px;color:var(--dim)}
 .card.wide{width:min(640px,calc(94*var(--vw)))}
@@ -380,60 +476,98 @@ body.touch #ammo .m{font-size:20px}body.touch #ammo .r{font-size:11px}
 <body>
 <canvas id="c"></canvas>
 <!-- loading -->
-<div id="load" class="scr on"><h1 dir="ltr">SILENT <b class="num">SHELL</b></h1><div class="bar"><i id="loadBar"></i></div><div id="loadTxt">تجهيز ساحة المعركة…</div><div id="loadTap">المس الشاشة للعب بملء الشاشة والوضع الأفقي</div><div id="iosHint" dir="rtl"><b>ملء الشاشة على الآيفون</b>: متصفح الآيفون لا يسمح لأي موقع بإخفاء شريطه، لكن أيقونة على الشاشة الرئيسية تفتح اللعبة كاملة بلا شريط:<ol><li id="iosSite">افتح اللعبة في Safari من الموقع: <a href="https://sherlockcyper.github.io/Silent-Shell/" target="_blank" rel="noopener" dir="ltr">sherlockcyper.github.io/Silent-Shell</a></li><li>اضغط زر المشاركة <svg viewBox="0 0 24 24"><path d="M12 3v12M8 7l4-4 4 4M6 11H5v10h14V11h-1"/></svg> ثم «إضافة إلى الشاشة الرئيسية»</li><li>افتح Silent Shell من أيقونتها، وستعمل بملء الشاشة دائماً</li></ol><button id="iosNo">لا تُظهر هذا مجدداً</button></div><button id="loadGo">ادخل المعركة ▶</button><div id="loadMsg" dir="rtl" role="alert"><b id="loadErr"></b><button id="loadRe">إعادة المحاولة</button><small id="loadWhy"></small></div></div>
+<div id="load" class="scr on boot"><div id="ldArt" aria-hidden="true"><img id="ldImg" alt="" src="menu/load_camp.65789ec5.webp" decoding="async"></div><div class="ldG" aria-hidden="true"></div>
+<div class="ldLogo" dir="ltr">SILENT <b>SHELL</b></div>
+<div class="ldB"><div class="ldK" id="ldK"></div><h1 class="ldT" id="ldT"></h1><div class="ldP" id="ldP"></div><p class="ldD" id="ldD"></p><p class="ldTip" id="ldTip"></p>
+<div class="ldR"><div id="loadTxt">تجهيز ساحة المعركة…</div><div id="loadTap">المس الشاشة للعب بملء الشاشة والوضع الأفقي</div></div></div>
+<div class="ldC"><div id="iosHint" dir="rtl"><b>ملء الشاشة على الآيفون</b>: متصفح الآيفون لا يسمح لأي موقع بإخفاء شريطه، لكن أيقونة على الشاشة الرئيسية تفتح اللعبة كاملة بلا شريط:<ol><li id="iosSite">افتح اللعبة في Safari من الموقع: <a href="https://sherlockcyper.github.io/Silent-Shell/" target="_blank" rel="noopener" dir="ltr">sherlockcyper.github.io/Silent-Shell</a></li><li>اضغط زر المشاركة <svg viewBox="0 0 24 24"><path d="M12 3v12M8 7l4-4 4 4M6 11H5v10h14V11h-1"/></svg> ثم «إضافة إلى الشاشة الرئيسية»</li><li>افتح Silent Shell من أيقونتها، وستعمل بملء الشاشة دائماً</li></ol><button id="iosNo">لا تُظهر هذا مجدداً</button></div><button id="loadGo">ادخل اللعبة</button><div id="loadMsg" dir="rtl" role="alert"><b id="loadErr"></b><button id="loadRe">إعادة المحاولة</button><small id="loadWhy"></small></div></div>
+<div class="bar"><i id="loadBar"></i></div></div>
 <!-- menu -->
-<div id="menu" class="scr"><div class="wrap">
-  <div class="hero">
-    <div class="sub">SAINT-LAURENT · NORMANDIE · JUIN 1944</div>
-    <h1 class="title" dir="ltr">SILENT <b class="num">SHELL</b></h1>
-    <div class="tagline">قرية نورماندية مدمّرة بعد الإنزال. منزلان متقابلان، دبابة شيرمان تحترق في الشارع، وجندي ألماني يتربّص بك. اقتل قبل أن تُقتل.</div>
-    <button class="chip" id="musB" type="button" aria-label="موسيقى الصفحة الرئيسية"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.6"/><circle cx="17.5" cy="16" r="2.6"/><path class="x" d="M3 3l18 18"/></svg>الموسيقى</button>
-  </div>
-  <div class="panel">
+<div id="menu" class="scr">
+  <div class="mShade" aria-hidden="true"></div>
+  <div id="mStage" aria-hidden="true"></div>
+  <header class="mHead">
+    <h1 class="mLogo" dir="ltr">SILENT <b>SHELL</b></h1>
+    <button id="musB" type="button" aria-label="موسيقى الصفحة الرئيسية"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.6"/><circle cx="17.5" cy="16" r="2.6"/><path class="x" d="M3 3l18 18"/></svg><span>الموسيقى</span></button>
+  </header>
+  <div class="mPlay" id="mPlay">
     <div class="resB" id="resM"></div>
-    <div class="sec"><h3>الطور</h3><div class="chips" id="modes"></div></div>
-    <div class="sec"><h3>الخريطة <small style="font-weight:400;color:var(--dim)">(للمواجهة والكل ضد الكل والاستكشاف الحر)</small></h3><div class="chips" id="mapS"></div></div>
-    <div class="sec"><h3>السلاح الأساسي <small style="font-weight:400;color:var(--dim)">+ مسدس وقنبلتان</small></h3><div class="guns" id="guns"></div></div>
-    <div class="sec"><h3>المنظار</h3><div class="chips opts" id="optics"></div></div>
-    <div class="sec"><h3>المسدس</h3><div class="chips opts" id="pisS"></div></div>
-    <div class="sec" id="optPisSec"><h3>منظار المسدس</h3><div class="chips opts" id="optPis"></div></div>
-    <div class="row2">
-      <div class="sec"><h3>صحة اللاعب</h3><div class="chips" id="hpP"></div></div>
-      <div class="sec noExp"><h3>صحة الأعداء</h3><div class="chips" id="hpE"></div></div>
-    </div>
-    <div class="row2 noExp">
-      <div class="sec"><h3>مستوى العدو</h3><div class="chips" id="diffs"></div></div>
-      <div class="sec"><h3 id="enemH">عدد الأعداء</h3><div class="chips" id="enem"></div></div>
-    </div>
-    <div class="row2 noExp">
-      <div class="sec"><h3>حد القتل</h3><div class="chips" id="lims"></div></div>
-      <div class="sec"><h3>الوقت</h3><div class="chips" id="times"></div></div>
-    </div>
-    <div class="row2">
-      <div class="sec"><h3>حساسية التصويب</h3><div class="rng"><input id="sens" type="range" min="0.3" max="2.5" step="0.05" value="1"><span class="num" id="sensV">1.00</span></div></div>
-      <div class="sec"><h3>جودة الرسوم</h3><div class="chips" id="qual"></div></div>
-      <div class="sec"><h3>دقة الجنود</h3><div class="chips" id="chq"></div></div>
-    </div>
-    <div class="sec"><h3>حساسية التصويب بالمهداف <small style="font-weight:400;color:var(--dim)">(100% = نفس سرعة النظر العادي)</small></h3><div class="rng"><input id="adsSens" type="range" min="0.5" max="1.5" step="0.05" value="1"><span class="num" id="adsSensV">100%</span></div></div>
-    <div class="sec" id="gyS"></div>
-    <div class="sec"><h3>موسيقى الصفحة الرئيسية</h3><div class="rng"><input id="mvol" type="range" min="0" max="1.5" step="0.05" value="1"><span class="num" id="mvolV">100</span></div></div>
-    <div class="sec"><h3>مساعدة التصويب <small style="font-weight:400;color:var(--dim)">(تعمل أثناء التصويب فقط)</small></h3><div class="chips" id="aaS"></div></div>
-    <div class="sec"><h3>تأثير الرصاص</h3><div class="chips" id="trcS"></div></div>
-    <div class="sec"><h3>دخان الرصاصة</h3><div class="chips" id="smkS"></div></div>
-    <div class="sec"><h3>بقاء الجثث</h3><div class="chips" id="corS"></div></div>
-    <div class="sec"><h3>لقطة القوس البطيئة</h3><div class="chips" id="lbS"></div></div>
-    <div class="sec"><h3>ميلان القوس على الشاشة</h3><div class="chips" id="lbCantS"></div></div>
-    <div class="sec"><h3>أصوات القوس</h3><div class="chips" id="lbSndS"></div></div>
-    <div class="sec"><h3>سقوط الخوذة <small style="font-weight:400;color:var(--dim)">(عند إصابة الرأس)</small></h3><div class="chips" id="hlmS"></div></div>
-    <div class="sec"><h3>فيزياء اليد والأصابع <small style="font-weight:400;color:var(--dim)">(تفقد السلاح: I)</small></h3><div class="chips" id="hfxS"></div></div>
-    <div class="sec"><h3>حد الفريمات <small style="font-weight:400;color:var(--dim)">(الأقل = حرارة أخف وبطارية أطول)</small></h3><div class="chips" id="capS"></div><div class="capN" id="capN"></div></div>
-    <div class="sec"><h3>عداد الفريمات <small style="font-weight:400;color:var(--dim)">(F3 أثناء اللعب)</small></h3><div class="chips" id="fpsS"></div></div>
-    <div class="sec"><h3>الدقة التلقائية <small style="font-weight:400;color:var(--dim)">(متوقفة ما لم تشغّلها: تخفّض الدقة عند الضغط لتبقى الحركة سلسة، ولا تعمل أونلاين)</small></h3><div class="chips" id="arS"></div></div>
-    <div class="sec" id="laySec"><h3>أزرار اللمس</h3><button class="chip" id="mLay">تخصيص الأزرار <small>المكان · الحجم · الإخفاء</small></button></div>
-    <button id="go">ابدأ المعركة</button>
-    <div class="help" id="help"></div>
+    <button class="mSel" id="mSel" type="button"><b id="mSelM"></b><span id="mSelP"></span></button>
+    <button id="mGo" class="mGoB" type="button">ابدأ المعركة</button>
   </div>
-</div></div>
+  <nav class="mRail" id="mRail" aria-label="أقسام القائمة"></nav>
+  <aside class="mPanel" id="mPanel" aria-hidden="true">
+    <div class="mPH"><h2 id="mPT"></h2><button id="mPX" type="button" aria-label="إغلاق"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="mPB" id="mPB">
+      <!-- offline modes -->
+      <section class="pg" data-p="off">
+        <div class="sec"><h3>طور اللعب</h3><div class="mCards" id="modes"></div></div>
+        <div class="sec noRng"><h3>الخريطة</h3><div class="mMaps" id="mapS"></div><p class="mNote" id="mapTxt"></p></div>
+        <p class="mNote onRng">ساحة التدريب في حقول قرية سان-لوران، وفيها دميتان لتجربة كل سلاح ومنظار.</p>
+        <div class="mGrid noRng">
+          <div class="sec noExp"><h3>مستوى العدو</h3><div class="chips" id="diffs"></div></div>
+          <div class="sec noExp"><h3 id="enemH">عدد الأعداء</h3><div class="chips" id="enem"></div></div>
+          <div class="sec"><h3>صحتك</h3><div class="chips" id="hpP"></div></div>
+          <div class="sec noExp"><h3>صحة الأعداء</h3><div class="chips" id="hpE"></div></div>
+          <div class="sec noExp"><h3>حد القتل</h3><div class="chips" id="lims"></div></div>
+          <div class="sec noExp"><h3>وقت المباراة</h3><div class="chips" id="times"></div></div>
+        </div>
+      </section>
+      <!-- online -->
+      <section class="pg" data-p="net"><div class="mCards one" id="modesNet"></div><p class="mNote">تلعب أونلاين بالشخصية والسلاح اللذين اخترتهما هنا. إذا انقطع اتصالك تعود إلى مباراتك تلقائياً.</p></section>
+      <!-- loadout -->
+      <section class="pg" data-p="kit">
+        <div class="sec"><h3>السلاح الأساسي</h3><div class="guns" id="guns"></div></div>
+        <div class="sec"><h3>المنظار</h3><div class="chips opts" id="optics"></div></div>
+        <div class="sec"><h3>المسدس</h3><div class="chips opts" id="pisS"></div></div>
+        <div class="sec" id="optPisSec"><h3>منظار المسدس</h3><div class="chips opts" id="optPis"></div></div>
+        <p class="mNote">مع كل عتاد قنبلتان يدويتان.</p>
+      </section>
+      <!-- weapon browser -->
+      <section class="pg" data-p="arms"><div class="aList" id="aList"></div><div class="aInfo" id="aInfo"></div></section>
+      <!-- character -->
+      <section class="pg" data-p="char"><div class="cList" id="cList"></div></section>
+      <!-- settings -->
+      <section class="pg" data-p="set">
+        <div class="mTabs" id="sTabs" role="tablist"></div>
+        <div class="sg" data-g="ctl">
+          <div class="sec"><h3>حساسية النظر</h3><div class="rng"><input id="sens" type="range" min="0.3" max="2.5" step="0.05" value="1" aria-label="حساسية النظر"><span class="num" id="sensV">1.00</span></div></div>
+          <div class="sec"><h3>حساسية التصويب بالمهداف <small>100% = نفس سرعة النظر العادي</small></h3><div class="rng"><input id="adsSens" type="range" min="0.5" max="1.5" step="0.05" value="1" aria-label="حساسية التصويب بالمهداف"><span class="num" id="adsSensV">100%</span></div></div>
+          <div class="sec"><h3>مساعدة التصويب <small>تعمل أثناء التصويب فقط</small></h3><div class="chips" id="aaS"></div></div>
+          <div class="sec" id="gyS"></div>
+          <div class="sec" id="laySec"><h3>أزرار اللمس</h3><button class="chip" id="mLay">تخصيص الأزرار <small>المكان · الحجم · الإخفاء</small></button></div>
+        </div>
+        <div class="sg" data-g="gfx">
+          <div class="sec"><h3>جودة الرسوم</h3><div class="chips" id="qual"></div></div>
+          <div class="sec" id="cineSec"><h3>اللمسة السينمائية <small>توهج الضوء وتدرج الألوان</small></h3><div class="chips" id="cineS"></div></div>
+          <div class="sec"><h3>دقة الشخصيات</h3><div class="chips" id="chq"></div></div>
+          <div class="sec"><h3>حد الإطارات <small>الأقل = حرارة أخف وبطارية أطول</small></h3><div class="chips" id="capS"></div><div class="capN" id="capN"></div></div>
+          <div class="sec"><h3>عداد الإطارات <small>F3 أثناء اللعب</small></h3><div class="chips" id="fpsS"></div></div>
+          <div class="sec"><h3>الدقة التلقائية <small>تخفض الدقة عند الضغط لتبقى الحركة سلسة، ولا تعمل أونلاين</small></h3><div class="chips" id="arS"></div></div>
+        </div>
+        <div class="sg" data-g="snd">
+          <div class="sec"><h3>مستوى الصوت</h3><div class="rng"><input id="mVol" type="range" min="0" max="1" step="0.05" aria-label="مستوى الصوت"><span class="num" id="mVolV"></span></div></div>
+          <div class="sec"><h3>صوت إطلاق النار</h3><div class="rng"><input id="mGvol" type="range" min="0.4" max="1.6" step="0.05" aria-label="صوت إطلاق النار"><span class="num" id="mGvolV"></span></div></div>
+          <div class="sec"><h3>صوت البيئة المحيطة</h3><div class="rng"><input id="mAvol" type="range" min="0" max="2" step="0.05" aria-label="صوت البيئة المحيطة"><span class="num" id="mAvolV"></span></div></div>
+          <div class="sec"><h3>موسيقى الصفحة الرئيسية</h3><div class="rng"><input id="mvol" type="range" min="0" max="1.5" step="0.05" value="1" aria-label="موسيقى الصفحة الرئيسية"><span class="num" id="mvolV">100</span></div></div>
+          <div class="sec"><h3>أصوات القوس</h3><div class="chips" id="lbSndS"></div></div>
+        </div>
+        <div class="sg" data-g="fx">
+          <div class="sec"><h3>أثر الرصاص</h3><div class="chips" id="trcS"></div></div>
+          <div class="sec"><h3>دخان الرصاصة</h3><div class="chips" id="smkS"></div></div>
+          <div class="sec"><h3>بقاء الجثث</h3><div class="chips" id="corS"></div></div>
+          <div class="sec"><h3>سقوط الخوذة <small>عند إصابة الرأس</small></h3><div class="chips" id="hlmS"></div></div>
+          <div class="sec"><h3>فيزياء اليد والأصابع <small>تفقد السلاح: I</small></h3><div class="chips" id="hfxS"></div></div>
+          <div class="sec"><h3>لقطة القوس البطيئة</h3><div class="chips" id="lbS"></div></div>
+          <div class="sec"><h3>ميلان القوس على الشاشة</h3><div class="chips" id="lbCantS"></div></div>
+        </div>
+      </section>
+      <!-- how to play -->
+      <section class="pg" data-p="how"><div class="help" id="help"></div><details class="cred"><summary>مصادر الصفحة الرئيسية</summary><p dir="ltr">Tiling Bark Textures by Pompei2, CC BY 3.0 (opengameart.org). Photogrammetric Forest Ground 03 by Yughues, CC0. Treestump Photogrammetry by Tobiesen, CC0. Changed: relit and rendered in Blender Cycles. Fireplace Sound loop by PagDev, CC0. Crickets Ambient Noise by wolfgang, CC0. Changed: mixed into one loop.</p></details></section>
+    </div>
+    <div class="mPF" id="mPF"><button id="go" type="button">ابدأ المعركة</button></div>
+  </aside>
+</div>
 <!-- HUD -->
 <div id="hud">
   <div id="sup"></div><div id="vig"></div><div id="flash"></div>
@@ -4421,17 +4555,12 @@ async function useMap(name, prog) {
 // the map a match is played on: the forest for fights against the AI if chosen; the range and online rooms keep the village
 const wantMap = () => GAME.mode === 'online' ? netMapKey(NET.cfg && NET.cfg.map) : (GAME.mode === 'pvp' || GAME.mode === 'ffa' || GAME.mode === 'explore') ? (GAME.opts.map === 'hurtgen' ? 'hurtgen' : GAME.opts.map === 'market' ? 'market' : 'village') : 'village';
 async function switchMapThen(name, cb) {
-  showScr('load'); SSL.risk(); const bar = $('loadBar'), txt = $('loadTxt'); MAPS.busy = true;
+  if (!LDS.on) loadShow(name); SSL.risk(); const bar = $('loadBar'), txt = $('loadTxt'); MAPS.busy = true;
   try { await useMap(name, (p, t) => { bar.style.width = Math.round(p * 100) + '%'; if (t) txt.textContent = t; }); }
   catch (e) { console.warn('map', e); txt.textContent = 'تعذّر تحميل الخريطة: ' + (e && e.message); await new Promise(r => setTimeout(r, 1800)); GAME.opts.map = 'village'; await useMap('village'); }
-  MAPS.busy = false; cb();
+  MAPS.busy = false; if (GAME.state === 'menu') await loadHold(); LDS.on = false; cb();
 }
-function mapMenuText() {
-  const m = GAME.opts.map === 'market' || GAME.opts.map === 'hurtgen' ? GAME.opts.map : MAPS.cur, f = m === 'hurtgen', mk = m === 'market', sub = document.querySelector('#menu .hero .sub'), tg = document.querySelector('#menu .hero .tagline');
-  if (sub) sub.textContent = mk ? 'LIBERTY SUPER MARKET · OHIO · JULY 1944' : f ? 'HÜRTGENWALD · ALLEMAGNE · NOVEMBRE 1944' : 'SAINT-LAURENT · NORMANDIE · JUIN 1944';
-  if (tg && !tg.dataset.v) tg.dataset.v = tg.textContent;
-  if (tg) tg.textContent = mk ? 'سوبر ماركت أمريكي كبير من زمن الحرب: ممرات رفوف وعدادات وثلاجات، مخزن، غرفة جزار وثلاجة تجميد، غرفة عمال وحمامات. الأبواب الداخلية تُفتح وتُغلق، والقتال كله داخل المتجر.' : f ? 'غابة صنوبر كثيفة على حدود ألمانيا مزّقتها المدفعية، يغطيها ضباب الصباح. منشرة مهجورة يدور دولابها في الجدول، وخنادق وحفر قذائف بين جذوع الأشجار المحطّمة.' : tg.dataset.v;
-}
+
 // the forest's little map: its road, stream, clearings and buildings
 function drawForestMinimap(c) {
   c.fillStyle = 'rgba(30,40,28,0.92)'; c.fillRect(0, 0, 300, 208);
@@ -19975,7 +20104,7 @@ function netDeepLink() {
 const $ = (id) => document.getElementById(id);
 const IS_TOUCH = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0 && matchMedia('(pointer:coarse)').matches);
 let HUDC = {};
-function showScr(id) { for (const s of ['load', 'menu', 'pause', 'end', 'arm', 'net', 'wroom']) $(s).classList.toggle('on', s === id); resUI(); }
+function showScr(id) { for (const s of ['load', 'menu', 'pause', 'end', 'arm', 'net', 'wroom']) $(s).classList.toggle('on', s === id); resUI(); campLayout(); }
 function loadSettings() { try { const s = JSON.parse(localStorage.getItem('fl44') || '{}'); Object.assign(GAME.opts, s); } catch (e) { } optsOnce(); }
 function saveSettings() { GAME.opts._ts = Date.now(); try { localStorage.setItem('fl44', JSON.stringify(GAME.opts)); } catch (e) { } cloudSave(); }
 function chips(el, items, key, fmt) {
@@ -19992,6 +20121,7 @@ function gunGrid(el, cur, onPick) {
   const stat = (w) => [['الضرر', w.dmg[0] / 110], ['المعدل', Math.min(1, w.rpm / 720)], ['المدى', w.range[1] / 80], ['الحركة', w.move]];
   for (const k of PRIMARIES) {
     const w = WEAPONS[k], b = document.createElement('button'); b.className = 'gun' + (cur === k ? ' on' : '');
+    const ic = GAME.state === 'play' ? null : gunIcon(k, 'iron'); if (ic) { const im = document.createElement('img'); im.alt = ''; im.src = ic; b.append(im); }
     const bold = document.createElement('b'); bold.textContent = w.ar; const cl = document.createElement('span'); cl.className = 'cl'; cl.textContent = w.cls + ' · ' + (w.inf ? 'سهام لا تنفد' : w.mag + (w.mag < 11 ? ' طلقات' : ' طلقة'));
     const st = document.createElement('div'); st.className = 'st';
     for (const [n, v] of stat(w)) { const s = document.createElement('span'); s.textContent = n; const i = document.createElement('i'); const u = document.createElement('u'); u.style.width = Math.round(clamp(v, 0.05, 1) * 100) + '%'; i.appendChild(u); st.append(s, i); }
@@ -20009,7 +20139,7 @@ function opticChips(el, wk, cur, onPick) {
 // sidearm choice: the Webley Mk VI revolver or the Colt M1911
 function pistolChips(el, cur, onPick) {
   el.innerHTML = '';
-  for (const [k, d] of [['webley', '.455 · ستّ طلقات · ضربة ثقيلة وارتداد قوي'], ['colt', '.45 ACP · سبع طلقات · أسرع إطلاقاً وتلقيماً']]) {
+  for (const [k, d] of [['webley', '.455 · ستّ طلقات · ضربة ثقيلة وارتداد قوي'], ['colt', '9 ملم · ثماني طلقات · أسرع إطلاقاً وتلقيماً']]) {
     const b = document.createElement('button'); b.className = 'chip' + (k === cur ? ' on' : '');
     const t = document.createElement('span'); t.textContent = WEAPONS[k].ar; const s = document.createElement('small'); s.textContent = d;
     b.append(t, s); b.onclick = () => onPick(k); el.appendChild(b);
@@ -20053,7 +20183,7 @@ function buildMenu() {
     pistolChips($('pisS'), sk, (k) => { GAME.opts.sidearm = k; saveSettings(); pickMenu(); });
     opticChips($('optPis'), sk, GAME.opts.optics[sk], (o) => { GAME.opts.optics[sk] = o; saveSettings(); pickMenu(); });
     $('optPisSec').style.display = (WEAPON_OPTICS[sk] || ['iron']).length > 1 ? '' : 'none'; };
-  pickMenu();
+  MUI.kit = pickMenu; menuShell(); if (MUI.p === 'kit') pickMenu();
   chips($('hpP'), [[100, '100'], [150, '150'], [200, '200'], [300, '300']], 'hpP');
   chips($('hpE'), [[100, '100'], [150, '150'], [200, '200']], 'hpE');
   chips($('diffs'), Object.keys(DIFF).map(k => [k, DIFF[k].ar]), 'diff');
@@ -20062,7 +20192,9 @@ function buildMenu() {
   chips($('times'), [[300, '5 د'], [600, '10 د'], [900, '15 د']], 'time');
   chips($('qual'), [['low', 'منخفضة'], ['med', 'متوسطة'], ['high', 'عالية']], 'quality');
   if (GAME.opts.map !== 'hurtgen' && GAME.opts.map !== 'market') GAME.opts.map = 'village';
-  chips($('mapS'), [['village', 'قرية سان-لوران'], ['hurtgen', 'غابة هورتغن'], ['market', 'سوبر ماركت ليبرتي']], 'map'); mapMenuText();
+  mapCards(); soundSliders();
+  $('diffs').addEventListener('click', mapMenuText); $('enem').addEventListener('click', mapMenuText);
+  { const has = typeof HDRF !== 'undefined'; $('cineSec').style.display = has ? '' : 'none'; if (has) { if (!['on', 'off'].includes(GAME.opts.cine)) GAME.opts.cine = 'auto'; chips($('cineS'), [['auto', 'تلقائي'], ['on', 'تشغيل'], ['off', 'إيقاف']], 'cine'); } }
   if (!CH_TEXQ[GAME.opts.chq]) GAME.opts.chq = 'hd';
   chips($('chq'), [['std', 'عادية'], ['hd', 'عالية 2K'], ['orig', 'الأصلية 4K']], 'chq');
   chips($('trcS'), [['bf', 'طلقات مضيئة'], ['classic', 'كلاسيكي'], ['off', 'إيقاف']], 'tracers');
@@ -20089,24 +20221,8 @@ function buildMenu() {
   musUI();
   const asl = $('adsSens'), asv = $('adsSensV'); asl.value = GAME.opts.adsSens ?? 1; asv.textContent = Math.round((GAME.opts.adsSens ?? 1) * 100) + '%';
   asl.oninput = () => { GAME.opts.adsSens = +asl.value; asv.textContent = Math.round(asl.value * 100) + '%'; saveSettings(); };
-  $('help').innerHTML = IS_TOUCH
-    ? 'اللمس: اسحب يساراً للحركة · ارفع العصا للأعلى فوق خط «ركض» لتعدو (أو زر <b>ركض</b>) · اسحب يميناً للنظر · زر <b>نار</b> للإطلاق فقط (وجّه بإصبع آخر) · <b>انحناء</b> أثناء العدو = انزلاق (وجّهه بالعصا، واسحب للخلف للفرملة، وانحناء ثانيةً للنهوض) · <b>قفز</b> أمام حاجز منخفض = تسلّق · زر <b>السلاح</b> لتغيير السلاح والمنظار أثناء القتال.'
-    : 'الحركة <kbd>W A S D</kbd> · عدو <kbd>Shift</kbd> (وحبس النفس بالمنظار) · قفز/تسلّق <kbd>Space</kbd> · انحناء/انزلاق <kbd>C</kbd> · تلقيم <kbd>R</kbd> · تبديل <kbd>Q</kbd> <kbd>1</kbd> <kbd>2</kbd> · تغيير السلاح والمنظار <kbd>B</kbd> · قنبلة <kbd>G</kbd> · النتائج <kbd>Tab</kbd> · تصويب بالزر الأيمن.';
-  // modes: team fight or free-for-all against the AI, or online against real players
-  const modes = $('modes'), drawModes = () => {
-    modes.textContent = '';
-    for (const [v, t, sub] of [['pvp', 'مواجهة PvP', 'ضد الذكاء الاصطناعي'], ['ffa', 'الكل ضد الكل', 'ضد الذكاء الاصطناعي'], ['range', 'ساحة التدريب', 'دميتان للتجربة'], ['explore', 'استكشاف حر', 'الخريطة بلا أعداء'], ['quick', 'أونلاين عشوائي', 'ضد لاعبين حقيقيين'], ['room', 'إنشاء غرفة', 'مع أصدقائك برمز']]) {
-      const b = document.createElement('button'); b.className = 'chip' + (v === 'quick' || v === 'room' ? ' net' : (GAME.opts.mode || 'pvp') === v ? ' on' : '');
-      b.textContent = t; const sm = document.createElement('small'); sm.textContent = sub; b.appendChild(sm);
-      b.onclick = () => { if (v === 'quick' || v === 'room') { openNet(v); return; } GAME.opts.mode = v; saveSettings(); drawModes(); };
-      modes.appendChild(b);
-    }
-    document.body.classList.toggle('mExplore', GAME.opts.mode === 'explore');
-    const go = $('go'); if (go && go.children.length === 0) { if (!go.dataset.t) go.dataset.t = go.textContent; go.textContent = GAME.opts.mode === 'explore' ? 'ابدأ الاستكشاف' : go.dataset.t; }
-    $('enemH').textContent = GAME.opts.mode === 'ffa' ? 'عدد الجنود الآخرين' : 'عدد الأعداء';
-  };
-  drawModes();
-  $('go').onclick = () => { GAME.mode = GAME.opts.mode === 'ffa' ? 'ffa' : GAME.opts.mode === 'range' ? 'range' : GAME.opts.mode === 'explore' ? 'explore' : 'pvp'; beginPlay(true); };
+  helpList(); modeCards();
+  $('mGo').onclick = $('go').onclick = () => { GAME.mode = GAME.opts.mode === 'ffa' ? 'ffa' : GAME.opts.mode === 'range' ? 'range' : GAME.opts.mode === 'explore' ? 'explore' : 'pvp'; beginPlay(true); };
   setTimeout(() => netConnect(), 1500);   // fill the room list early (no-op outside claude.ai)
 }
 function applyQuality() {
@@ -20636,7 +20752,18 @@ function initTouch() {
   };
   T.addEventListener('touchend', end); T.addEventListener('touchcancel', end);
 }
+// a match opened from the menu: first the picture of the place it is played in
+async function loadEnter() {
+  if (LDS.on) return;
+  audioInit(); IN.sens = GAME.opts.sens; if (IS_TOUCH) reqFS(); else lockPointer();   // while the tap still counts for the browser
+  loadShow(wantMap()); await new Promise(r => requestAnimationFrame(() => setTimeout(r, 40)));
+  if (wantMap() !== MAPS.cur) await new Promise(r => switchMapThen(wantMap(), r)); else await loadHold();
+  LDS.on = false;
+  if (GAME.mode === 'online' && !NET.active) { if (document.pointerLockElement) document.exitPointerLock(); showScr('menu'); return; }   // the room went away meanwhile
+  if (IS_TOUCH) campFree(); LDS.go = true; try { beginPlay(true); } finally { LDS.go = false; }
+}
 function beginPlay(fresh) {
+  if (fresh && GAME.state === 'menu' && !LDS.go && !window.__noLoop) { loadEnter(); return; }
   if (fresh && wantMap() !== MAPS.cur) { switchMapThen(wantMap(), () => beginPlay(fresh)); return; }
   audioInit(); IN.sens = GAME.opts.sens;
   if (fresh) startMatch();
@@ -21020,6 +21147,486 @@ function cloudSave(delay = 1200) {
 // a save made while the page is closing still reaches the account
 window.addEventListener('pagehide', () => { if (CLOUD.timer) cloudSave(0); });
 
+// ---- 15d_camp.js ----
+// ===== The menu's scene: the chosen character at a campfire, at night, deep in a spruce wood =====
+// The wood, the tent and the camp are a path-traced picture (Blender/Cycles, sources in the project files, menu-camp/), kept
+// apart by light: the fire from three places, the glowing embers, the moon. Light adds up, so the shader mixes them again on
+// every frame by what the flames are doing, and the light and the shadows in the wood really move with the fire. The flames
+// are a fluid simulation seen from the front (96 frames that loop); its brightness and its middle drive that light.
+// A depth picture goes with it: the character stands inside the scene (hidden by what is in front, his shadow falls on the
+// ground and the trees) and the eye can drift a little. The character and the weapon are the game's own models, drawn by the
+// game's own shaders under the fire's light, so new models and new shaders show up here by themselves.
+// the menu's files carry a piece of their own content in the name, so a changed one is never taken from a cache
+const MFILES = {"camp.json":"camp.da11c142.json","depth.json":"depth.12914a79.json","ember.webp":"ember.1ce5cb8a.webp","fire.mp3":"fire.f36a71eb.mp3","fire.webp":"fire.caaf34ce.webp","flame.webp":"flame.e24715bb.webp","load_camp.webp":"load_camp.65789ec5.webp","load_hurtgen.webp":"load_hurtgen.bfb05664.webp","load_hurtgen_s.webp":"load_hurtgen_s.d1289610.webp","load_market.webp":"load_market.ebcac497.webp","load_market_s.webp":"load_market_s.eea2bf66.webp","load_range.webp":"load_range.2ab7f232.webp","load_range_s.webp":"load_range_s.c6e45351.webp","load_village.webp":"load_village.c627faf5.webp","load_village_s.webp":"load_village_s.4a17787b.webp","mix.webp":"mix.04912b54.webp","moon.webp":"moon.e14455a3.webp"}, mfile = (n) => 'menu/' + (MFILES[n] || n);
+const CAMPK = {
+  asp: 2.8, fov: 31 * PI / 180, eye: [0.10, 1.18, 4.55], pitch: Math.atan2(-0.16, 4.55),
+  hero: [0, 0, 0], yaw: PI - 0.42, mid: 0.43,           // mid: the part of the picture that is kept in the middle of the free space
+  near: 0.3, far: 160, fps: 30, frames: 96, cols: 12, rows: 8, fw: 104 * 0.0055, fh: 208 * 0.0055,
+  fire: 4.0, moon: 7.0, ember: 0.9, haze: 0.030, mist: 0.020, glow: 0.012,   // how bright each light of the picture is, and the air
+  key: [3.3, 1.42, 0.50], keyK: 1.0, sky: [0.030, 0.042, 0.070], gnd: [0.115, 0.055, 0.022], rim: [0.42, 0.60, 1.0], rimK: 26, fillK: 1.5
+};
+const CAMP = { ready: false, on: false, t: 0, L: [1, 1, 1], I: 1, fx: 0, fy: 0.4, ox: 0, oy: 0, px: 0, py: 0, u0: 0.45, zoom: 1, sc: 0.5, blur: 0, mode: 'hero', e: null, sparks: [], gun: null, gk: 0, P: {} };
+const CAMP_VS = `#version 300 es
+const vec2 Q[3] = vec2[3](vec2(-1.0,-1.0), vec2(3.0,-1.0), vec2(-1.0,3.0));
+out vec2 vQ; void main(){ vQ = Q[gl_VertexID]; gl_Position = vec4(vQ, 0.0, 1.0); }`;
+const CAMP_TONE = `
+vec3 tone(vec3 c){ c = (c*(2.51*c+0.03))/(c*(2.43*c+0.59)+0.14); float g = dot(c, vec3(0.299,0.587,0.114)); c = mix(vec3(g), c, 0.97); return pow(clamp(c,0.0,1.0), vec3(1.0/2.2)); }
+float hsh(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233)))*43758.5453); }`;
+const CAMP_FS = `#version 300 es
+precision highp float; precision highp sampler2DShadow;
+uniform sampler2D uF, uW, uM, uE, uZ; uniform sampler2DShadow uShadow;
+uniform vec4 uWin;                       // the window on the picture: centre and half size, in its -1..1
+uniform vec2 uTan, uOff, uZN; uniform vec4 uEB; uniform mat4 uLVP; uniform mat3 uRot; uniform vec3 uEye, uFire, uL, uK; uniform vec4 uFeet[5];
+uniform float uT, uHaze, uBlur, uShK, uDim; uniform vec2 uAir;
+in vec2 vQ; out vec4 o;
+` + CAMP_TONE + `
+vec2 im(vec2 p){ return vec2(p.x*0.5+0.5, 0.5-p.y*0.5); }   // the pictures have their first row at the top
+vec3 dec(vec4 c){ return -log(max(1.0 - pow(c.rgb, vec3(2.2)), 1e-4)); }
+float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(hsh(i), hsh(i+vec2(1,0)), f.x), mix(hsh(i+vec2(0,1)), hsh(i+vec2(1,1)), f.x), f.y); }
+void main(){
+  vec2 q = uWin.xy + vQ*uWin.zw, p = q;
+  float iz = texture(uZ, im(p)).r;
+  if (dot(uOff, uOff) > 0.0) for (int i = 0; i < 3; i++) { p = q + uOff/uTan*iz; iz = texture(uZ, im(p)).r; }
+  vec2 uv = im(p); float z = 1.0/max(iz, 0.006);
+  // the tops of the trees stir a little
+  uv.x += 0.00055*sin(uT*0.8 + p.x*7.0 + z)*smoothstep(0.0, 1.0, p.y)*step(5.0, z);
+  vec3 F = dec(textureLod(uF, uv, uBlur)), M = dec(textureLod(uM, uv, uBlur)), w = textureLod(uW, uv, uBlur*0.6).rgb;
+  vec3 P = uEye + uRot*vec3(p*uTan*z, -z);
+  float li = dot(w, uL)/max(dot(w, vec3(1.0)), 0.01), sh = 1.0, ao = 1.0;
+  if (uShK > 0.0 && z < 12.0) {
+    vec4 lp = uLVP*vec4(P, 1.0);
+    if (lp.w > 0.1) { vec3 s = lp.xyz/lp.w*0.5+0.5;
+      if (s.x > 0.0 && s.x < 1.0 && s.y > 0.0 && s.y < 1.0) {
+        float r = 0.0035 + 0.020*clamp((lp.w - 1.1)/5.0, 0.0, 1.0), a = hsh(gl_FragCoord.xy)*6.283; sh = 0.0;
+        for (int i = 0; i < 9; i++) { float k = sqrt((float(i)+0.5)/9.0)*r, b = a + float(i)*2.39996; sh += texture(uShadow, vec3(s.xy + vec2(cos(b), sin(b))*k, s.z - 0.0009)); }
+        sh = mix(1.0, sh/9.0, uShK*(1.0 - smoothstep(5.0, 9.0, lp.w)));
+      } }
+    for (int i = 0; i < 5; i++) { vec3 d = uFeet[i].xyz - P; float l2 = dot(d, d) + 1e-4, r = uFeet[i].w; ao *= 1.0 - 0.85*clamp(r*r/l2*clamp(d.y/sqrt(l2)+0.35, 0.0, 1.0), 0.0, 1.0)*uShK; }
+  }
+  // right beside the flames the eye (and a camera) closes down: the wood and the stones must not burn out to white
+  float nf = length((P - uFire + vec3(0.0, 0.40, 0.0))*vec3(1.0, 0.75, 1.0)); F *= mix(0.05,1.0,smoothstep(0.02,1.75,nf)); F *= uK.x*li; F /= 1.0 + 0.30*max(F.r, max(F.g, F.b));   // the brightest parts keep their colour
+  vec3 c = F*mix(0.14, 1.0, sh)*mix(1.0, ao, 0.7) + M*uK.y*mix(1.0, ao, 0.85);
+  vec2 eu = (uv - uEB.xy)/uEB.zw; if (eu.x > 0.0 && eu.x < 1.0 && eu.y > 0.0 && eu.y < 1.0) c += dec(textureLod(uE, eu, uBlur))*uK.z*(0.85 + 0.3*vn(P.xy*26.0 + uT*0.6))*mix(0.45, 1.0, sh);
+  // thin mist: the moon's grey in the depth of the wood, and the fire's own glow in the air (single scattering, exact for a point light)
+  vec3 D = P - uEye; float t = length(D); D /= t; vec3 Lv = uFire - uEye; float b = dot(Lv, D), h = sqrt(max(dot(Lv, Lv) - b*b, 0.004));
+  float m = 0.55 + 0.9*vn(P.xz*0.22 + vec2(uT*0.05, uT*0.02))*vn(P.xz*0.6 - vec2(uT*0.07, 0.0) + P.y*0.5);
+  float T = exp(-clamp(t - 4.0, 0.0, 30.0)*uHaze*m*(1.35 - 0.35*clamp(P.y*0.3, 0.0, 2.0)));
+  c = c*T + vec3(0.42, 0.62, 1.0)*uAir.y*(1.0 - T);
+  c += vec3(1.0, 0.40, 0.11)*uAir.x*dot(uL, vec3(0.3333))*(atan((t - b)/h) + atan(b/h))/h;
+  vec3 g = tone(c*uDim); o = vec4(g + (hsh(gl_FragCoord.xy + fract(uT)*61.0) - 0.5)/200.0, 1.0);
+  gl_FragDepth = clamp((uZN.x + uZN.y*iz)*0.5+0.5, 0.0, 0.99999);
+}`;
+// flames, sparks, smoke and the glow: one shader, quads turned to the eye. aK: 0 flame, 1 spark, 2 smoke, 3 glow
+const CAMPQ_VS = `#version 300 es
+layout(location=0) in vec3 aP; layout(location=1) in vec2 aU; layout(location=2) in vec4 aD; layout(location=3) in float aK;
+uniform mat4 uVP; out vec2 vU; flat out vec4 vD; flat out float vK;
+void main(){ vU = aU; vD = aD; vK = aK; gl_Position = uVP*vec4(aP, 1.0); }`;
+const CAMPQ_FS = `#version 300 es
+precision highp float; uniform sampler2D uA; uniform vec2 uG, uTS; uniform float uT; in vec2 vU; flat in vec4 vD; flat in float vK; out vec4 o;
+` + CAMP_TONE + `
+float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(hsh(i), hsh(i+vec2(1,0)), f.x), mix(hsh(i+vec2(0,1)), hsh(i+vec2(1,1)), f.x), f.y); }
+vec2 tile(float n, vec2 u){ u = clamp(u, 0.75/uTS, 1.0 - 0.75/uTS); vec2 c = vec2(mod(n, uG.x), floor(n/uG.x)); vec2 px = u*uTS - 0.5, f = fract(px); px = floor(px) + f*f*(3.0-2.0*f) + 0.5; return texture(uA, (c + mix(u, px/uTS, 0.6))/uG).rg; }
+void main(){
+  if (vK < 0.5) {
+    float n = floor(vD.x), f = vD.x - n; vec2 a = mix(tile(n, vU), tile(mod(n + 1.0, uG.x*uG.y), vU), f);
+    float I = -log(max(1.0 - a.x, 0.003))*vD.y, T = a.y;
+    I *= 0.9 + 0.35*vn(vU*vec2(34.0, 30.0) + vec2(0.0, uT*9.0));      // fine detail under the simulation's own grid
+    vec3 c = I*vec3(1.0, 0.105 + 0.36*T, 0.004 + 0.10*T*T); vec3 g = tone(c); o = vec4(g, 1.0); return;
+  }
+  vec2 d = vU*2.0 - 1.0; float r = dot(d, d);
+  if (vK < 1.5) { float k = exp(-r*5.0)*smoothstep(1.0, 0.6, r); o = vec4(vD.rgb*k*vD.a, 1.0); return; }
+  if (vK < 2.5) { float s = smoothstep(1.0, 0.1, r)*vn(vU*3.0 + vD.xy)*vn(vU*7.0 - vD.yx); o = vec4(vec3(0.20, 0.13, 0.085)*s*vD.a, 1.0); return; }
+  float k = exp(-r*4.2)*smoothstep(1.0, 0.3, r); o = vec4(vD.rgb*k*vD.a, 1.0);
+}`;
+// the files start coming while the game is still building the village
+function campPre() {
+  const get = async (f) => { const r = await fetch(mfile(f)); if (!r.ok) throw new Error(f + ' ' + r.status); return r.blob(); };
+  CAMP.pre = (async () => { const J = JSON.parse(await (await get('camp.json')).text()), o = { J }; let q = Promise.resolve(); for (const f of Object.values(J.files)) o[f] = q = q.then(() => get(f)); q.catch(() => { }); return o; })(); CAMP.pre.catch(() => { });
+}
+function campInit() { if (CAMP.ready) return Promise.resolve(true); if (!CAMP.pend) CAMP.pend = campMake().finally(() => { CAMP.pend = null; CAMP.tryT = performance.now(); }); return CAMP.pend; }
+// phones: the pictures leave the video memory while a match runs (about 70 MB), and come back from the browser's store with the menu
+function campFree() { if (!CAMP.ready || CAMP.pend) return; for (const k of ['tF', 'tM', 'tW', 'tE', 'tA', 'tZ']) { gl.deleteTexture(CAMP[k]); CAMP[k] = null; } CAMP.ready = false; CAMP.on = false; }
+async function campMake() {
+  try {
+    if (!CAMP.pre) campPre(); const pre = await CAMP.pre, get = (f) => pre[f], J = CAMP.J = pre.J;
+    const im = async (f, mip) => {
+      const b = await createImageBitmap(await get(f), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }), t = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); const lv = mip ? Math.floor(Math.log2(Math.max(b.width, b.height))) + 1 : 1;
+      gl.texStorage2D(gl.TEXTURE_2D, lv, gl.RGBA8, b.width, b.height); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, b); b.close && b.close(); if (mip) gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); return t;
+    };
+    // one after the other, so a phone never holds two decoded pictures at once
+    CAMP.tF = await im(J.files.fire, true); CAMP.tM = await im(J.files.moon, true); CAMP.tW = await im(J.files.mix, true); CAMP.tE = await im(J.files.ember, true); CAMP.tA = await im(J.files.flame, false);
+    { // depth: 1/z as half floats, two byte planes, each row a running difference, deflated
+      const [w, h] = J.zs, u = new Uint8Array(await new Response(new Blob([Uint8Array.from(atob(JSON.parse(await (await get(J.files.z)).text()).z), ch => ch.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()), n = w * h, H = new Uint16Array(n);
+      for (let y = 0; y < h; y++) { let v = 0; for (let x = 0; x < w; x++) { const i = y * w + x; v = (v + (u[i] | u[n + i] << 8)) & 65535; H[i] = v; } }
+      const t = CAMP.tZ = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 2); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.R16F, w, h); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, w, h, gl.RED, gl.HALF_FLOAT, H); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+      for (const p of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, p, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    }
+    if (!CAMP.q) {
+    CAMP.P.bg = program(CAMP_VS, CAMP_FS); CAMP.P.q = program(CAMPQ_VS, CAMPQ_FS); CAMP.vao = gl.createVertexArray();
+    const N = 260, q = CAMP.q = { vao: gl.createVertexArray(), vb: gl.createBuffer(), a: new Float32Array(N * 4 * 10), n: 0, N }, ix = new Uint16Array(N * 6); for (let i = 0; i < N; i++) ix.set([0, 1, 2, 0, 2, 3].map(x => x + i * 4), i * 6);
+    gl.bindVertexArray(q.vao); gl.bindBuffer(gl.ARRAY_BUFFER, q.vb); gl.bufferData(gl.ARRAY_BUFFER, q.a.byteLength, gl.DYNAMIC_DRAW); const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ix, gl.STATIC_DRAW);
+    [[0, 3, 0], [1, 2, 12], [2, 4, 20], [3, 1, 36]].forEach(([l, n, o]) => { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, gl.FLOAT, false, 40, o); }); gl.bindVertexArray(null);
+    }
+    CAMP.fireP = [J.fire[0], J.fire[1] + 0.45, J.fire[2]]; CAMP.ready = true; CAMP.born = 0; CAMP.pre = null; CAMP.err = '';
+  } catch (e) { console.warn('camp', e && e.message); CAMP.err = String(e && e.message); CAMP.pre = null; }
+  return CAMP.ready;
+}
+// a depth map of our own for the shadow the fire throws (the match's shadow maps stay as they are)
+function campShadowMap() { if (!CAMP.sh) { const s = SHADOW; SHADOW = null; initShadow(1024); CAMP.sh = SHADOW; SHADOW = s; } return CAMP.sh; }
+const campChar = () => (typeof CHARS !== 'undefined' && CHARS.some(c => c.id === GAME.opts.char)) ? GAME.opts.char : 'us';
+function campHero(dt) {
+  const w = GAME.opts.primary, id = campChar(); let e = CAMP.e;
+  if (!e || e.char !== id) {
+    e = CAMP.e = newSoldier({ name: '', uni: 'us', weapon: w, char: id, lowReady: 1, stance: 'camp' }); e.body.p = CAMPK.hero.slice(); e.yaw = CAMPK.yaw; e.isBot = false;
+    const c = typeof CHARS !== 'undefined' && CHARS.find(x => x.id === id); if (c && c.load && !(c.ready && c.ready())) c.load();
+    for (let i = 0; i < 40; i++) poseSoldier(e, 1 / 30);
+  }
+  if (e.weapon !== w) { e.weapon = w; e.gunM = null; if (e.anim.ca) e.anim.ca.gunRel = null; }
+  { const o = (GAME.opts.optics || {})[w]; e.optic = o && opticOk(w, o) ? o : defaultOptic(w); }
+  e.body.v = [0, 0, 0]; e.yaw = CAMPK.yaw; e.lowReady = 1; e.alive = true; poseSoldier(e, dt); return e;
+}
+// what the flames are doing now: brightness, where their middle is
+function campFlicker(t) {
+  const C = CAMP.J.flick, n = C.length, x = (t * CAMPK.fps) % n, i = Math.floor(x), f = x - i, a = C[i], b = C[(i + 1) % n], y = (x * 0.73 + 31) % n, c = C[Math.floor(y)];
+  const I = lerp(a[0], b[0], f) * 0.62 + c[0] * 0.38, k = 0.82 + 0.18 * I; CAMP.I = damp(CAMP.I, k, 16, 1 / 30); CAMP.fx = damp(CAMP.fx, lerp(a[1], b[1], f), 12, 1 / 30); CAMP.fy = damp(CAMP.fy, lerp(a[2], b[2], f), 12, 1 / 30);
+  const s = clamp(CAMP.fx * 9, -0.45, 0.45), h = clamp((CAMP.fy - 0.24) * 3.0, -0.4, 0.5); CAMP.L = [CAMP.I * (1 - s - h * 0.5), CAMP.I * (1 + s - h * 0.5), CAMP.I * (1 + h)];
+}
+function campQuad(c, rx, ry, w, h, U, D, k) {   // a quad turned to the eye: centre c, right and up half vectors
+  const q = CAMP.q; if (q.n >= q.N) return; const a = q.a; let o = q.n++ * 40;
+  for (const [sx, sy, u, v] of [[-1, -1, U[0], U[1]], [1, -1, U[2], U[1]], [1, 1, U[2], U[3]], [-1, 1, U[0], U[3]]]) {
+    a[o] = c[0] + rx[0] * sx * w + ry[0] * sy * h; a[o + 1] = c[1] + rx[1] * sx * w + ry[1] * sy * h; a[o + 2] = c[2] + rx[2] * sx * w + ry[2] * sy * h; a[o + 3] = u; a[o + 4] = v; a[o + 5] = D[0]; a[o + 6] = D[1]; a[o + 7] = D[2]; a[o + 8] = D[3]; a[o + 9] = k; o += 10;
+  }
+}
+function campFx(dt) {
+  const F = CAMP.J.fire, R_ = [1, 0, 0], U = [0, 1, 0], S = CAMP.sparks, t = CAMP.t; CAMP.q.n = 0;
+  const g = CAMP.I; campQuad([F[0], F[1] + 0.42, F[2]], R_, U, 1.5, 1.5, [0, 0, 1, 1], [0.30, 0.095, 0.022, 0.42 * g], 3); campQuad([F[0], F[1] + 0.28, F[2] + 0.1], R_, U, 0.55, 0.62, [0, 0, 1, 1], [0.42, 0.14, 0.03, 0.34 * g], 3);
+  // smoke drifting off above the flames
+  for (let i = 0; i < 7; i++) { const a = (t * 0.16 + i / 7) % 1, y = 0.85 + a * 2.1; campQuad([F[0] + Math.sin(i * 2.1 + a * 3 + t * 0.15) * 0.10 + a * a * 0.55, F[1] + y, F[2] - 0.05], R_, U, 0.16 + a * 0.55, 0.20 + a * 0.6, [0, 0, 1, 1], [i * 3.7, i * 1.9 - t * 0.12, 0, 0.55 * Math.sin(a * PI) * g], 2); }
+  // three flames from the same simulation at different moments, one behind the other
+  const n = CAMPK.frames, fr = (o, r = 1) => (t * CAMPK.fps * r + o) % n;
+  for (const [dx, dz, s, sy, o, mir, k, r] of [[-0.10, -0.12, 1.25, 0.84, 40, 1, 0.36, 0.96], [0.11, -0.04, 1.30, 0.92, 71, 0, 0.36, 1.03], [0.0, 0.05, 1.62, 1.16, 0, 0, 0.62, 1]]) {
+    const w = CAMPK.fw * s / 2, h = CAMPK.fh * sy / 2; campQuad([F[0] + dx, F[1] + h + 0.015, F[2] + dz], R_, U, w, h, mir ? [1, 1, 0, 0] : [0, 1, 1, 0], [fr(o, r), k, 0, 0], 0);
+  }
+  // sparks
+  CAMP.sa = (CAMP.sa || 0) + dt * (9 + 16 * Math.max(0, g - 0.95) * 6); while (CAMP.sa > 1 && S.length < 70) { CAMP.sa -= 1; const a = rand(0, TAU), r = 0.16 * Math.sqrt(Math.random()); S.push({ p: [F[0] + Math.cos(a) * r, F[1] + rand(0.1, 0.45), F[2] + Math.sin(a) * r], v: [rand(-0.25, 0.25), rand(0.9, 2.1), rand(-0.2, 0.2)], t: 0, l: rand(0.6, 2.4), s: rand(0.0028, 0.0062), k: rand(0, 9) }); }
+  if (CAMP.sa > 1) CAMP.sa = 1;
+  for (let i = S.length - 1; i >= 0; i--) {
+    const p = S[i]; p.t += dt; if (p.t > p.l) { S.splice(i, 1); continue; }
+    const x = p.p, q = t * 1.7 + p.k; p.v[0] += (Math.sin(x[1] * 5 + q) * 1.9 + Math.sin(x[1] * 11 - q * 2) * 1.1 - p.v[0] * 0.8) * dt; p.v[2] += (Math.cos(x[1] * 4 + q * 1.3) * 1.2 - p.v[2] * 0.8) * dt; p.v[1] += (0.55 - p.v[1] * 0.75) * dt; for (let j = 0; j < 3; j++) x[j] += p.v[j] * dt;
+    const f = p.t / p.l, h = (1 - f) * (0.75 + 0.25 * Math.sin(p.t * 31 + p.k)), d = vnorm([p.v[0], p.v[1], 0]), L = p.s * (1 + Math.min(3, vlen(p.v) * 1.5));
+    campQuad(x, [d[1], -d[0], 0], d, p.s * 1.7, L * 1.9, [0, 0, 1, 1], [1.0, 0.42 + 0.3 * h, 0.12 + 0.16 * h, 1.5 * h], 1);
+  }
+}
+// ---- the game's own models in this light ----
+const CAMP_ENV = ['sunDir', 'sunCol', 'sky', 'gnd', 'fog', 'fogDen', 'hurt'];
+function campLight(o, fn) {   // run fn with another light over the game's shaders, and put everything back
+  const E = {}; for (const k of CAMP_ENV) E[k] = ENV[k]; const s = SHADOW, l = LIGHT_VP, sh = R.shadows, pp = PL.pos.slice(), pc = PL.col.slice(), rp = REFL.p, dbg = FOR.on, tn = typeof TONE !== 'undefined' ? [TONE.hdr, TONE.expo] : null, rw = RW.cur;
+  try {
+    RW.cur = null; Object.assign(ENV, { sunDir: o.dir, sunCol: o.col, sky: o.sky, gnd: o.gnd, fog: [0, 0, 0], fogDen: 0, hurt: 0 }); if (o.sh) SHADOW = o.sh; if (o.vp) LIGHT_VP = o.vp; R.shadows = !!o.sh; REFL.p = REFL.zero; FOR.on = false; if (tn) toneSet(0, 1);
+    PL.pos.fill(0); PL.col.fill(0); (o.pl || []).forEach((q, i) => { PL.pos.set(q[0], i * 4); PL.col.set(q[1], i * 3); });
+    fn();
+  } finally { RW.cur = rw; Object.assign(ENV, E); SHADOW = s; LIGHT_VP = l; R.shadows = sh; PL.pos.set(pp); PL.col.set(pc); REFL.p = rp; FOR.on = dbg; if (tn) toneSet(tn[0], tn[1]); }
+}
+function campDepth(vp) {   // everything in DYN into the bound depth map
+  gl.useProgram(P.depth.p); gl.uniformMatrix4fv(P.depth.u.uVP, false, vp);
+  for (const d of DYN) { if (d.noShadow || d.bones || d.ch || d.blend) continue; gl.uniformMatrix4fv(P.depth.u.uModel, false, d.m); gl.bindVertexArray(d.mesh.vao); if (d.mesh.gun) gl.drawElements(gl.TRIANGLES, d.mesh.count, gl.UNSIGNED_SHORT, 0); else gl.drawArrays(gl.TRIANGLES, 0, d.mesh.count); }
+  if (DYN.some(d => d.bones)) { gl.useProgram(P.depths.p); gl.uniformMatrix4fv(P.depths.u.uVP, false, vp); for (const d of DYN) if (d.bones) { gl.uniformMatrix4fv(P.depths.u.uBones, false, d.bones); gl.bindVertexArray(d.mesh.vao); gl.drawArrays(gl.TRIANGLES, 0, d.mesh.count); } }
+  if (P.chard && DYN.some(d => d.ch)) { gl.useProgram(P.chard.p); gl.uniformMatrix4fv(P.chard.u.uVP, false, vp); for (const d of DYN) if (d.ch && d.shadow) { gl.uniform4fv(P.chard.u.uB, d.pal); gl.bindVertexArray(d.shadow.vao); const r = d.shadowRange; gl.drawElements(gl.TRIANGLES, r ? r[1] : d.shadow.count, gl.UNSIGNED_SHORT, r ? r[0] * 2 : 0); } }
+}
+function campSolid(vp) {   // everything in DYN with the game's shaders
+  const u = P.lit.u; gl.useProgram(P.lit.p); setLitUniforms(u, vp); for (const d of DYN) if (!d.bones && !d.ch && !d.mesh.gun && !d.blend) drawLit(u, d.mesh, d.m, d.tint, d.emis);
+  if (P.gun && DYN.some(d => d.mesh.gun)) { const g = setGunUniforms(vp); for (const d of DYN) if (d.mesh.gun && !d.blend) drawGun(g, d); }
+  if (DYN.some(d => d.bones)) { const s = P.lits.u; gl.useProgram(P.lits.p); setLitUniforms(s, vp); gl.uniformMatrix4fv(s.uModel, false, IDM); for (const d of DYN) if (d.bones) { gl.uniformMatrix4fv(s.uBones, false, d.bones); gl.uniform3fv(s.uTint, d.tint || [1, 1, 1]); gl.uniform1f(s.uEmis, d.emis || 0); gl.bindVertexArray(d.mesh.vao); gl.drawArrays(gl.TRIANGLES, 0, d.mesh.count); } }
+  if (P.char && DYN.some(d => d.ch)) { const c = setCharUniforms(vp); for (const d of DYN) if (d.ch) drawChar(c, d); }
+  if (P.gun && DYN.some(d => d.blend)) { const g = setGunUniforms(vp); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.disable(gl.CULL_FACE); for (const d of DYN) if (d.blend) drawGun(g, d); gl.disable(gl.BLEND); gl.depthMask(true); gl.enable(gl.CULL_FACE); }
+}
+function campShadow(L, at) {   // the character seen from the fire
+  const S = campShadowMap(), vp = m4mul(m4persp(1.30, 1, 0.35, 9), m4lookAt(L, at, [0, 1, 0]));
+  gl.bindFramebuffer(gl.FRAMEBUFFER, S.fb); gl.viewport(0, 0, S.size, S.size); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 2.0); gl.disable(gl.CULL_FACE); campDepth(vp); gl.disable(gl.POLYGON_OFFSET_FILL); gl.enable(gl.CULL_FACE); gl.bindFramebuffer(gl.FRAMEBUFFER, null); return { S, vp };
+}
+function campLights(at) {
+  const K = CAMPK, L = CAMP.fireP, d = vnorm(vsub([L[0], L[1] + 0.12, L[2]], at)), I = CAMP.I * K.keyK, rel = vsub([L[0], L[1], L[2]], K.hero);
+  return { dir: d, col: vscale(K.key, I), sky: K.sky, gnd: vscale(K.gnd, 0.4 + 0.6 * I), pl: [[[K.hero[0] + rel[0], K.hero[1] + rel[1] - 0.1, K.hero[2] + rel[2], K.fillK * I], [1.0, 0.42, 0.13]], [[K.hero[0] + 2.6, 3.1, K.hero[2] - 3.4, K.rimK], vscale(K.rim, 0.36)]] };
+}
+// where the free part of the screen is (the panel covers the rest), and what is shown: eased, never a jump
+function campView(dt) {
+  const A = R.w / R.h, K = CAMPK, z0 = Math.max(1, A / K.asp), tz = CAMP.mode === 'face' ? 1.16 : 1, k = CAMP.snap ? 1e3 : 5; CAMP.snap = false;
+  CAMP.sc = damp(CAMP.sc, CAMP.want ?? 0.42, k, dt); CAMP.zoom = damp(CAMP.zoom, tz, k * 0.7, dt); CAMP.gk = damp(CAMP.gk, CAMP.mode === 'gun' ? 1 : 0, k * 1.3, dt); if (CAMP.gk < 0.004) CAMP.gk = 0;
+  const Z = CAMP.zoom * z0, wu = A / K.asp / Z, mid = CAMP.mode === 'face' ? 0.475 : A < 1.15 ? 0.45 : MUI.p ? 0.445 : K.mid, u0 = clamp(mid - (CAMP.sc - 0.5) * wu, wu / 2, 1 - wu / 2);
+  const hv = 1 / Z, cy = CAMP.mode === 'face' ? 0.05 : 0; return [u0 * 2 - 1, clamp(cy * (CAMP.zoom - 1) * 6, -(1 - hv), 1 - hv), wu, hv];
+}
+function campFrame(dt) {
+  if (!CAMP.ready) { if (!CAMP.pend && !(performance.now() - (CAMP.tryT || 0) < (CAMP.err ? 12000 : 0))) campInit(); return campBare(dt); }
+  const K = CAMPK, C = CAMP; C.t += dt; C.on = true; C.born = Math.min(1, C.born + dt * 2.2); DYN.length = 0; campFlicker(C.t);
+  // the eye: a slow drift and a little of the pointer or the finger
+  C.ox = damp(C.ox, C.px * 0.05 + Math.sin(C.t * 0.23) * 0.022, 3, dt); C.oy = damp(C.oy, C.py * 0.02 + Math.sin(C.t * 0.31 + 1) * 0.009, 3, dt);
+  const W4 = campView(dt), tn = Math.tan(K.fov / 2), [X, Y, Z] = rotBasis(0, K.pitch, 0), eye = vadd(K.eye, vadd(vscale(X, C.ox), vscale(Y, C.oy)));
+  CAM.p = eye; CAM.yaw = 0; CAM.pitch = K.pitch; CAM.roll = 0; camUpdate(K.fov);
+  const pr = m4persp(K.fov, K.asp, K.near, K.far), M = pr.slice(); for (let c = 0; c < 4; c++) { M[c * 4] = (pr[c * 4] - W4[0] * pr[c * 4 + 3]) / W4[2]; M[c * 4 + 1] = (pr[c * 4 + 1] - W4[1] * pr[c * 4 + 3]) / W4[3]; }
+  CAM.proj = M; m4mul(M, CAM.view, CAM.vp); const VP = CAM.vp;
+  let e = null, sh = null, L = null;
+  if (C.gk < 0.98) { e = campHero(dt); DYN.length = 0; drawSoldier(e); L = campLights([0, 1.15, 0]); sh = campShadow([CAMP.fireP[0] + C.fx, CAMP.fireP[1], CAMP.fireP[2]], [0.05, 0.85, -0.15]); }
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, R.w, R.h); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT | gl.COLOR_BUFFER_BIT);
+  // the wood
+  const b = CAMP.P.bg, u = b.u; gl.useProgram(b.p); gl.depthFunc(gl.ALWAYS); gl.disable(gl.CULL_FACE);
+  [[C.tF, u.uF], [C.tW, u.uW], [C.tM, u.uM], [C.tE, u.uE], [C.tZ, u.uZ]].forEach(([t, l], i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(l, i); });
+  gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, campShadowMap().tex); gl.uniform1i(u.uShadow, 5);
+  gl.uniform4f(u.uWin, W4[0], W4[1], W4[2], W4[3]); gl.uniform2f(u.uTan, tn * K.asp, tn); gl.uniform2f(u.uOff, C.ox, C.oy); gl.uniform2f(u.uZN, -pr[10], pr[14]); gl.uniform4fv(u.uEB, C.J.eb);
+  gl.uniform3fv(u.uEye, K.eye); gl.uniformMatrix3fv(u.uRot, false, new Float32Array([...X, ...Y, ...Z])); gl.uniform3fv(u.uFire, C.fireP); gl.uniform3fv(u.uL, C.L); gl.uniform3f(u.uK, K.fire * C.J.k[0], K.moon * C.J.k[1], K.ember * C.J.k[2] * (0.75 + 0.25 * C.I));
+  gl.uniform1f(u.uT, C.t % 600); gl.uniform1f(u.uHaze, K.haze); gl.uniform2f(u.uAir, K.glow, K.mist); gl.uniform1f(u.uBlur, C.gk * 3.2 * (R.h / 1080)); gl.uniform1f(u.uDim, (1 - 0.55 * C.gk) * smooth(C.born)); gl.uniform1f(u.uShK, sh ? 1 - C.gk : 0); if (sh) gl.uniformMatrix4fv(u.uLVP, false, sh.vp);
+  { const f = new Float32Array(20), J = e && e.J; if (J) [[J.lft, 0.10], [J.rft, 0.10], [J.lkn, 0.09], [J.rkn, 0.09], [J.pelvis, 0.17]].forEach(([p, r], i) => { if (p) f.set([p[0], p[1] + (i < 2 ? 0.02 : 0), p[2], r], i * 4); }); if (u.uFeet) gl.uniform4fv(u.uFeet, f); }
+  gl.bindVertexArray(C.vao); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.depthFunc(gl.LESS); gl.enable(gl.CULL_FACE); gl.activeTexture(gl.TEXTURE0);
+  // the character
+  if (e && C.gk < 0.5) campLight(Object.assign({ sh: sh.S, vp: sh.vp }, L), () => campSolid(VP));
+  // flames, sparks, smoke, glow: light on light (screen blending, nothing ever clips hard)
+  {
+    campFx(dt); const q = C.q, uq = C.P.q.u; gl.useProgram(C.P.q.p); gl.uniformMatrix4fv(uq.uVP, false, VP); gl.uniform1f(uq.uT, C.t % 600); gl.uniform2f(uq.uG, K.cols, K.rows); gl.uniform2f(uq.uTS, C.J.tile[0], C.J.tile[1]); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, C.tA); gl.uniform1i(uq.uA, 0);
+    gl.bindVertexArray(q.vao); gl.bindBuffer(gl.ARRAY_BUFFER, q.vb); gl.bufferSubData(gl.ARRAY_BUFFER, 0, q.a.subarray(0, q.n * 40)); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_COLOR); gl.depthMask(false); gl.disable(gl.CULL_FACE);
+    if (C.gk > 0) { const d = 1 - 0.55 * C.gk; gl.blendColor(d, d, d, 1); gl.blendFunc(gl.CONSTANT_COLOR, gl.ONE); }
+    gl.drawElements(gl.TRIANGLES, q.n * 6, gl.UNSIGNED_SHORT, 0); gl.disable(gl.BLEND); gl.depthMask(true); gl.enable(gl.CULL_FACE);
+  }
+  if (C.gk > 0.5 && C.gun) campGun(dt);
+  gl.bindVertexArray(null); DYN.length = 0;
+}
+// the pictures did not come (no connection): the character alone in the dark, by the same light
+function campBare(dt) {
+  CAMP.t += dt; DYN.length = 0; CAMP.J = CAMP.J && CAMP.J.flick ? CAMP.J : { flick: [[1, 0, 0.2]], fire: [-1.08, 0, 0.28] }; CAMP.fireP = CAMP.fireP || [-1.08, 0.45, 0.28]; campFlicker(CAMP.t);
+  CAM.p = CAMPK.eye.slice(); CAM.yaw = 0; CAM.pitch = CAMPK.pitch; CAM.roll = 0; camUpdate(CAMPK.fov); const off = (CAMP.want ?? 0.42) * 2 - 1; for (let c = 0; c < 4; c++) CAM.proj[c * 4] += off * CAM.proj[c * 4 + 3]; m4mul(CAM.proj, CAM.view, CAM.vp);
+  const e = campHero(dt); DYN.length = 0; drawSoldier(e); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, R.w, R.h); gl.clearColor(0.012, 0.013, 0.016, 1); gl.clear(gl.DEPTH_BUFFER_BIT | gl.COLOR_BUFFER_BIT); CAMP.gk = damp(CAMP.gk, CAMP.mode === 'gun' ? 1 : 0, 6, dt);
+  if (CAMP.gk < 0.5) campLight(campLights([0, 1.15, 0]), () => campSolid(CAM.vp)); if (CAMP.gk > 0.5 && CAMP.gun) campGun(dt); DYN.length = 0;
+}
+// ---- the weapon on show: turns by itself, a finger or the mouse takes it over ----
+function campGunParts(k, ok, m, far) {
+  const mdl = k === 'grenade' ? null : MODELS[k], add = (mesh, mm, x) => { if (mesh) DYN.push({ mesh, m: mm, blend: x === 'glass', noShadow: x === 'glass', emis: typeof x === 'number' ? x : undefined }); };
+  if (!mdl) { add(MODELS.grenade, m); return; }
+  if (mdl.ug) mdl.ugDraw((mesh, mm, x) => add(mesh, mm, typeof x === 'number' ? x : 0), m, { optic: ok, tp: !!far || !!mdl.showTP, reloadT: 0, icon: true });
+  else { add(mdl.bodyTP || mdl.body, m); if (mdl.mag && mdl.mag !== mdl.body) add(mdl.mag, m); }
+  const om = mdl.rail && opticMesh(k, ok); if (om) add(om.body, m4mul(m, m4trs(mdl.rail, 0, 0, 0)));
+  if (ok === 'nydar') nydarDraw(k, m, (mesh, mm, gls) => add(mesh, mm, gls ? 'glass' : 0));
+  if (ok === 'hcog') hcogDraw(k, m, (mesh, mm, glow) => add(mesh, mm, glow || 0), false);
+}
+const CAMP_BOX = {};   // middle and half size of each weapon, measured once from its silhouette
+function campGunBox(k, ok) {
+  const key = k + '|' + ok; if (CAMP_BOX[key]) return CAMP_BOX[key]; const N = 128, H = 1.1, px = new Uint8Array(N * N * 4), out = [];
+  if (!CAMP.fbB) { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, N, N); CAMP.fbB = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, CAMP.fbB); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); }
+  const keep = DYN.splice(0), a = campGunParts(k, ok, m4(), true); gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND);
+  for (const ax of [0, 1]) {   // from the side (z, y), from above (z, x)
+    const VP = new Float32Array(16); VP[8] = 1 / H; VP[ax ? 1 : 5] = 1 / H; VP[15] = 1; gl.bindFramebuffer(gl.FRAMEBUFFER, CAMP.fbB); gl.viewport(0, 0, N, N); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); campDepth(VP); gl.readPixels(0, 0, N, N, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    let x0 = N, x1 = 0, y0 = N, y1 = 0; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (px[(y * N + x) * 4] > 100) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    const f = (v) => ((v + 0.5) / N * 2 - 1) * H; out.push(x1 >= x0 ? [f(x0), f(x1), f(y0), f(y1)] : [-0.4, 0.4, -0.1, 0.1]);
+  }
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); DYN.length = 0; DYN.push(...keep);
+  const [s, t] = out; return CAMP_BOX[key] = { c: [(t[2] + t[3]) / 2, (s[2] + s[3]) / 2, (s[0] + s[1]) / 2], h: [(t[3] - t[2]) / 2, (s[3] - s[2]) / 2, (s[1] - s[0]) / 2] };
+}
+function campGun(dt) {
+  const g = CAMP.gun, B = campGunBox(g.k, g.o); if (g.idle > 0) g.idle -= dt; else { g.yaw += dt * 0.32; g.pitch = damp(g.pitch, 0.16, 1.2, dt); }
+  g.zoom = damp(g.zoom, g.zt, 8, dt);
+  const A = R.w / R.h, fov = 26 * PI / 180, tn = Math.tan(fov / 2), free = clamp((CAMP.free ?? 0.6), 0.3, 1), rad = Math.hypot(B.h[0], B.h[2]), D = Math.max(rad / (tn * A * free * 0.86), B.h[1] / (tn * 0.52)) / g.zoom + 0.12;
+  const cp = Math.cos(g.pitch), eye = [0, Math.sin(g.pitch) * D, cp * D], view = m4lookAt(eye, [0, 0, 0], [0, 1, 0]), pr = m4persp(fov, A, Math.max(0.02, D - rad - 0.3), D + rad + 0.6); const off = (CAMP.gsc ?? CAMP.sc) * 2 - 1; for (let c = 0; c < 4; c++) { pr[c * 4] += off * pr[c * 4 + 3]; pr[c * 4 + 1] += 0.10 * pr[c * 4 + 3]; }
+  const vp = m4mul(pr, view), m = m4mul(m4trs([0, 0, 0], g.yaw, 0, 0), m4trs(vscale(B.c, -1), 0, 0, 0)), p0 = CAM.p; DYN.length = 0; campGunParts(g.k, g.o, m, false);
+  // studio light: a warm key from the fire's side, a cold edge from behind, a soft sky
+  CAM.p = eye; const keyD = vnorm([-0.62, 0.62, 0.62]), S = campShadowMap(), c = 1.25 * Math.max(rad, 0.2), lv = m4mul(m4ortho(-c, c, -c, c, 0.1, 6), m4lookAt(vscale(keyD, 3), [0, 0, 0], [0, 1, 0]));
+  gl.bindFramebuffer(gl.FRAMEBUFFER, S.fb); gl.viewport(0, 0, S.size, S.size); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 2); gl.disable(gl.CULL_FACE); campDepth(lv); gl.disable(gl.POLYGON_OFFSET_FILL); gl.enable(gl.CULL_FACE); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, R.w, R.h); gl.clear(gl.DEPTH_BUFFER_BIT);
+  const k = 0.25 + 0.75 * smooth(clamp(CAMP.gk * 2 - 1, 0, 1));
+  campLight({ sh: S, vp: lv, dir: keyD, col: vscale([3.4, 2.75, 2.05], k), sky: vscale([0.50, 0.56, 0.66], k), gnd: vscale([0.30, 0.22, 0.15], k), pl: [[[1.6, 0.9, -1.5, 5.5 * k], [0.55, 0.72, 1.0]], [[-1.4, -0.5, 1.2, 2.4 * k], [1.0, 0.55, 0.24]]] }, () => campSolid(vp)); CAM.p = p0; DYN.length = 0;
+}
+// ---- a small picture of a character for its card ----
+function campPortrait(id, W = 300, H = 380) {
+  const e = newSoldier({ uni: 'us', weapon: GAME.opts.primary, char: id, lowReady: 1, stance: 'camp' }); e.yaw = PI - 0.5; e.optic = defaultOptic(e.weapon); for (let i = 0; i < 30; i++) poseSoldier(e, 1 / 30);
+  const keep = DYN.splice(0), p0 = CAM.p, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const S = 2, w = W * S, h = H * S, t = gl.createTexture(), rb = gl.createRenderbuffer(), fb = gl.createFramebuffer();
+  try {
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, w, h); gl.bindRenderbuffer(gl.RENDERBUFFER, rb); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h);
+    const top = e.J.head[1] + 0.20, ey = [0, top - 0.42, 3.4], vp = m4mul(m4persp(2 * Math.atan(0.50 / 3.4), W / H, 0.5, 9), m4lookAt(ey, [0, top - 0.47, 0], [0, 1, 0])); CAM.p = ey; drawSoldier(e);
+    const L = [-1.3, 1.9, 1.7], sh = campShadow([-1.5, 2.1, 2.0], [0, 1.2, 0]); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, rb);
+    gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST);
+    campLight({ sh: sh.S, vp: sh.vp, dir: vnorm([L[0], 0.75, L[2]]), col: [2.5, 1.7, 1.05], sky: [0.22, 0.26, 0.34], gnd: [0.16, 0.10, 0.06], pl: [[[2.2, 2.4, -2.2, 14], [0.4, 0.58, 1.0]], [[0, 0, 0, 0], [0, 0, 0]]] }, () => campSolid(vp));
+    const px = new Uint8Array(w * h * 4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px); const big = document.createElement('canvas'); big.width = w; big.height = h; const x = big.getContext('2d'), im = x.createImageData(w, h); for (let y = 0; y < h; y++) im.data.set(px.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4); x.putImageData(im, 0, 0);
+    const c = cv.getContext('2d'); c.imageSmoothingQuality = 'high'; c.drawImage(big, 0, 0, W, H); return cv.toDataURL('image/png');
+  } catch (err) { console.warn('portrait', err); return ''; }
+  finally { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteTexture(t); gl.deleteRenderbuffer(rb); gl.deleteFramebuffer(fb); CAM.p = p0; DYN.length = 0; DYN.push(...keep); }
+}
+// ---- the fire's own sound: a recording that loops while the menu is open, from the side where the fire stands ----
+const CFSND = { vol: 0.5, loop: 23.244127, src: null, g: null, pan: null, buf: null, st: '', retry: 0 };
+function campSound() {
+  const S = CFSND, on = GAME.state === 'menu' && !LDS.on && AU.ok && AU.ctx.state === 'running' && !document.hidden;
+  if (!on) { if (S.src) { const s = S.src, now = AU.ctx.currentTime; S.src = null; S.g.gain.cancelScheduledValues(now); S.g.gain.setTargetAtTime(0, now, 0.18); try { s.stop(now + 1.2); } catch (e) { } } return; }
+  if (!S.buf) {
+    if (S.st || performance.now() < S.retry) return; S.st = 'load';
+    fetch(mfile('fire.mp3')).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(b => AU.ctx.decodeAudioData(b)).then(b => { S.buf = b; S.st = ''; }).catch(() => { S.st = ''; S.retry = performance.now() + 15000; }); return;
+  }
+  const v = S.vol * AU.vol * Math.min(1.6, GAME.opts.ambVol ?? 1) * (1 - 0.6 * CAMP.gk), now = AU.ctx.currentTime;
+  if (!S.src) {
+    S.g = AU.ctx.createGain(); S.g.gain.value = 0; S.pan = AU.ctx.createStereoPanner ? AU.ctx.createStereoPanner() : null; const s = S.src = AU.ctx.createBufferSource(); s.buffer = S.buf; s.loop = true; s.loopStart = 0.15; s.loopEnd = 0.15 + S.loop;
+    if (S.pan) { S.pan.pan.value = -0.22; s.connect(S.pan).connect(S.g); } else s.connect(S.g); S.g.connect(AU.fin); s.start(0, Math.random() * S.buf.duration * 0.8);
+  }
+  S.g.gain.setTargetAtTime(v * (0.8 + 0.2 * CAMP.I), now, 0.25);
+}
+// ---- end 15d_camp.js ----
+
+// ---- 15e_menu.js ----
+// ===== The main page: small sections along one side, the camp behind them; the loading pictures =====
+const ICO = {
+  off: '<path d="M4 20h16M6 20V9l6-5 6 5v11M10 20v-5h4v5"/><path d="M12 4V2"/>', net: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>',
+  kit: '<path d="M6 9a6 6 0 0 1 12 0v10a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2z"/><path d="M9.5 4.2V3h5v1.2M6 13h12M9 13v3h6v-3"/>', arms: '<path d="M2 9h15l1.5-1.5H22V11h-6l-2 1h-3l-1 5H6.5l1-5H5l-3 2z"/>',
+  char: '<path d="M6.5 9.5C6.5 5.5 9 3.5 12 3.5s5.5 2 5.5 6z"/><path d="M5 9.5h14M8 9.5v2.5a4 4 0 0 0 8 0V9.5"/><path d="M4.5 21c.4-3.6 3-5 7.500-5s7.100 1.400 7.500 5"/>',
+  set: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9M4 12h13"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/><circle cx="18.500" cy="12" r="1.500"/>', how: '<path d="M4 5.500C6.500 4 9.500 4 12 5.500 14.500 4 17.500 4 20 5.500V19c-2.500-1.500-5.500-1.500-8 0-2.500-1.500-5.500-1.500-8 0z"/><path d="M12 5.500V19"/>',
+  pvp: '<path d="M4 4l11 11M4 4v3l9 9M20 4L9 15M20 4v3l-9 9"/><path d="M5 16l3 3M19 16l-3 3M4 20l2.500-2.500M20 20l-2.500-2.500"/>', ffa: '<circle cx="12" cy="12" r="8"/><path d="M12 1.500V7M12 17v5.500M1.500 12H7M17 12h5.500"/>',
+  range: '<circle cx="12" cy="10" r="7.500"/><circle cx="12" cy="10" r="4"/><circle cx="12" cy="10" r=".8"/><path d="M8 17l-2 5M16 17l2 5"/>', explore: '<circle cx="12" cy="12" r="9"/><path d="M15.500 8.500l-2 5-5 2 2-5z"/>',
+  quick: '<path d="M13 2L5 13h6l-1 9 8-12h-6z"/>', room: '<circle cx="8.500" cy="8" r="3.500"/><path d="M2 20c.3-4 2.500-6 6.500-6s6.200 2 6.500 6"/><path d="M16 4.800a3.500 3.500 0 0 1 0 6.400M18 14.500c2.400.8 3.700 2.700 4 5.500"/>',
+};
+const ico = (k) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICO[k]}</svg>`;
+const MSEC = [['off', 'بلا إنترنت', 'اللعب بلا إنترنت'], ['net', 'أونلاين', 'أونلاين'], ['kit', 'العتاد', 'العتاد'], ['arms', 'الأسلحة', 'الأسلحة'], ['char', 'الشخصية', 'اختيار الشخصية'], ['set', 'الإعدادات', 'الإعدادات'], ['how', 'دليل اللعب', 'دليل اللعب']];
+const MODES = [['pvp', 'مواجهة PvP', 'فريقان، ضد الذكاء الاصطناعي'], ['ffa', 'الكل ضد الكل', 'كل جندي لنفسه، ضد الذكاء الاصطناعي'], ['range', 'ساحة التدريب', 'دميتان لتجربة الأسلحة'], ['explore', 'استكشاف حر', 'الخريطة بلا أعداء']];
+const NMODES = [['quick', 'أونلاين عشوائي', 'ادخل فوراً ضد لاعبين حقيقيين، حتى 8 لاعبين و10 دقائق للمباراة'], ['room', 'غرفة مع أصدقائك', 'أنشئ غرفة وأرسل رمزها، أو انضم برمز صديقك. أنت تختار الطور والخريطة والمدة']];
+// the places: name, line under it, what it is
+const PLACES = {
+  village: { en: 'SAINT-LAURENT · NORMANDIE · JUIN 1944', d: 'قرية نورماندية مدمّرة بعد الإنزال: منزلان متقابلان، ودبابة شيرمان تحترق في الشارع.' },
+  hurtgen: { en: 'HÜRTGENWALD · ALLEMAGNE · NOVEMBRE 1944', d: 'غابة صنوبر كثيفة مزّقتها المدفعية ويغطيها ضباب الصباح: منشرة مهجورة وجدول وخنادق بين الجذوع المحطّمة.' },
+  market: { en: 'LIBERTY SUPER MARKET · OHIO · JULY 1944', d: 'سوبر ماركت أمريكي كبير من زمن الحرب: ممرات رفوف وعدادات وثلاجات ومخزن وغرف خلفية، والقتال كله في الداخل.' },
+  range: { en: 'TRAINING RANGE · NORMANDIE · 1944', d: 'حقل مفتوح ودميتان: جرّب كل سلاح ومنظار واعرف ضرره قبل المعركة.' },
+};
+const mapPic = (m, big) => mfile('load_' + m + (big ? '' : '_s') + '.webp');
+const MUI = { p: null, tab: 'ctl', gun: null, opt: null, port: {}, hint: 0 };
+function menuOpen(id) {
+  const M = $('menu'), same = MUI.p === id; if (same) id = null; MUI.p = id; M.classList.toggle('open', !!id); $('mPanel').setAttribute('aria-hidden', id ? 'false' : 'true');
+  for (const b of $('mRail').children) { const on = b.dataset.p === id; b.classList.toggle('on', on); b.setAttribute('aria-expanded', on ? 'true' : 'false'); }
+  for (const s of document.querySelectorAll('#menu .pg')) s.classList.toggle('on', s.dataset.p === id);
+  $('mPF').classList.toggle('on', id === 'off');
+  if (id) { $('mPT').textContent = MSEC.find(s => s[0] === id)[2]; $('mPB').scrollTop = 0; }
+  CAMP.mode = id === 'arms' ? 'gun' : id === 'char' ? 'face' : 'hero';
+  if (id !== 'arms') $('mHint').classList.remove('on');
+  if (id === 'kit' && MUI.kit) MUI.kit(); if (id === 'arms') armsShow(MUI.gun || GAME.opts.primary, MUI.gun ? MUI.opt : null); if (id === 'char') charCards(); if (id === 'set') setTab(MUI.tab);
+  campLayout();
+}
+// the part of the screen that the interface leaves free: the scene moves its subject into the middle of it
+function campLayout() {
+  const M = $('menu'), W_ = innerWidth || 1; let l = W_;
+  if (GAME.state !== 'menu') return;
+  if (M.classList.contains('on')) { l = (MUI.p ? $('mPanel') : $('mRail')).offsetLeft; if (l < W_ * 0.25) l = W_; }
+  else for (const id of ['net', 'wroom']) if ($(id).classList.contains('on')) { const c = $(id).firstElementChild; l = c.offsetLeft > W_ * 0.25 ? c.offsetLeft : W_; }
+  CAMP.free = l / W_; CAMP.want = l / W_ / 2; CAMP.gsc = CAMP.want;
+  const h = $('mHint'); if (h) h.style.left = l / 2 + 'px';
+}
+function menuShell() {
+  if (MUI.built) return; MUI.built = true;
+  const rail = $('mRail');
+  for (const [k, t, full] of MSEC) { const b = document.createElement('button'); b.type = 'button'; b.dataset.p = k; b.setAttribute('aria-label', full); b.setAttribute('aria-controls', 'mPanel'); b.innerHTML = ico(k); const s = document.createElement('span'); s.textContent = t; b.append(s); b.onclick = () => menuOpen(k); rail.append(b); }
+  $('mPX').onclick = () => menuOpen(null); $('mSel').onclick = () => menuOpen('off');
+  const tabs = $('sTabs'); for (const [k, t] of [['ctl', 'التحكم'], ['gfx', 'الرسوم'], ['snd', 'الصوت'], ['fx', 'المؤثرات']]) { const b = document.createElement('button'); b.type = 'button'; b.dataset.g = k; b.setAttribute('role', 'tab'); b.textContent = t; b.onclick = () => { setTab(k); $('mPB').scrollTop = 0; }; tabs.append(b); }
+  const h = document.createElement('div'); h.id = 'mHint'; h.className = 'mHint'; h.textContent = IS_TOUCH ? 'اسحب لتدوير السلاح · بإصبعين للتكبير' : 'اسحب لتدوير السلاح · العجلة للتكبير'; $('menu').append(h);
+  // the free part of the screen: turns the weapon on show; elsewhere the eye leans a little after the pointer
+  const st = $('mStage'), pts = new Map(); let pinch = 0;
+  st.addEventListener('pointerdown', (e) => { pts.set(e.pointerId, [e.clientX, e.clientY]); try { st.setPointerCapture(e.pointerId); } catch (x) { } if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = Math.hypot(a[0] - b[0], a[1] - b[1]); } });
+  st.addEventListener('pointermove', (e) => {
+    const q = pts.get(e.pointerId), g = CAMP.gun; if (!q || !g || CAMP.mode !== 'gun') return; const dx = e.clientX - q[0], dy = e.clientY - q[1]; q[0] = e.clientX; q[1] = e.clientY;
+    if (pts.size > 1) { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch > 10) g.zt = clamp(g.zt * d / pinch, 0.8, 2.6); pinch = d; g.idle = 4; return; }
+    g.yaw += dx * 0.0085; g.pitch = clamp(g.pitch + dy * 0.006, -1.2, 1.2); g.idle = 4; h.classList.remove('on');
+  });
+  const up = (e) => { pts.delete(e.pointerId); pinch = 0; }; st.addEventListener('pointerup', up); st.addEventListener('pointercancel', up);
+  st.addEventListener('wheel', (e) => { const g = CAMP.gun; if (g && CAMP.mode === 'gun') { g.zt = clamp(g.zt * Math.exp(-e.deltaY * 0.0012), 0.8, 2.6); g.idle = 4; } }, { passive: true });
+  if (!IS_TOUCH) window.addEventListener('pointermove', (e) => { if (GAME.state !== 'menu') return; CAMP.px = e.clientX / innerWidth * 2 - 1; CAMP.py = 1 - e.clientY / innerHeight * 2; }, { passive: true });
+  window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && GAME.state === 'menu' && MUI.p && $('menu').classList.contains('on')) menuOpen(null); });
+  window.addEventListener('resize', () => requestAnimationFrame(campLayout));
+}
+function setTab(k) { MUI.tab = k; for (const b of $('sTabs').children) { b.classList.toggle('on', b.dataset.g === k); b.setAttribute('aria-selected', b.dataset.g === k ? 'true' : 'false'); } for (const s of document.querySelectorAll('#menu .sg')) s.classList.toggle('on', s.dataset.g === k); }
+// ---- offline: mode and map ----
+function modeCards() {
+  const o = GAME.opts, cur = MODES.some(m => m[0] === o.mode) ? o.mode : 'pvp'; const card = (box, [v, t, d], on, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'mCard' + (on ? ' on' : ''); b.innerHTML = ico(v); const n = document.createElement('b'), s = document.createElement('small'); n.textContent = t; s.textContent = d; b.append(n, s); b.onclick = fn; box.append(b); };
+  const a = $('modes'), n = $('modesNet'); a.textContent = ''; n.textContent = '';
+  for (const m of MODES) card(a, m, cur === m[0], () => { o.mode = m[0]; saveSettings(); modeCards(); });
+  for (const m of NMODES) card(n, m, false, () => openNet(m[0]));
+  document.body.classList.toggle('mExplore', cur === 'explore'); document.body.classList.toggle('mRange', cur === 'range');
+  const t = cur === 'explore' ? 'ابدأ الاستكشاف' : cur === 'range' ? 'ابدأ التدريب' : 'ابدأ المعركة'; $('go').textContent = t; $('mGo').textContent = t;
+  $('enemH').textContent = cur === 'ffa' ? 'عدد الجنود الآخرين' : 'عدد الأعداء'; mapMenuText();
+}
+function mapCards() {
+  const el = $('mapS'); el.textContent = '';
+  for (const m of ['village', 'hurtgen', 'market']) { const b = document.createElement('button'); b.type = 'button'; b.className = 'mMap' + (GAME.opts.map === m ? ' on' : ''); b.style.backgroundImage = `url(${mapPic(m)})`; const t = document.createElement('b'); t.textContent = MAPS.names[m]; b.append(t); b.onclick = () => { GAME.opts.map = m; saveSettings(); mapCards(); }; el.append(b); }
+  mapMenuText();
+}
+function mapMenuText() {
+  const o = GAME.opts, m = PLACES[o.map] ? o.map : 'village', md = MODES.find(q => q[0] === o.mode) || MODES[0], t = $('mapTxt'); if (!t) return;
+  t.textContent = PLACES[m].d; $('mSelM').textContent = md[1]; $('mSelP').textContent = md[0] === 'range' ? 'حقول قرية سان-لوران' : MAPS.names[m] + (md[0] === 'explore' ? '' : ' · ' + (o.enemies === 1 ? 'عدو واحد' : o.enemies === 2 ? 'عدوّان' : o.enemies + ' أعداء') + ' · ' + (DIFF[o.diff] || DIFF.regular).ar);
+}
+// ---- weapons: look at every one, turn it, read about it (nothing is chosen here) ----
+const ARMSTXT = {
+  thompson: 'رشاش أمريكي عيار ‎.45 ACP، والنسخة M1A1 هي المبسّطة منه لزمن الحرب. سريع الإطلاق ويفتك من قرب، ويضعف أثره كلما ابتعد الهدف.',
+  garand: 'بندقية المشاة الأمريكية نصف الآلية عيار ‎.30-06، تُلقّم بمشط من ثماني طلقات يقفز برنين معروف حين يفرغ. طلقتان في الجسد تكفيان من أي مسافة تقريباً.',
+  kar98: 'بندقية الجيش الألماني بترباس يدوي وعيار ‎7.92×57 ملم. طلقة واحدة تكفي من المسافات القريبة، لكن بين الطلقة والأخرى سحبة ترباس.',
+  mp40: 'رشاش ألماني عيار 9 ملم بأخمص يُطوى ومخزن من 32 طلقة. أبطأ من تومسون وأهدأ ارتداداً، فتبقى الرشقة على الهدف.',
+  hawk: 'مسدس دوّار ثقيل عيار ‎.50 يُحمل سلاحاً أساسياً باليدين. ضرره ثابت على أي مسافة، ورصاصته تحتاج وقتاً لتصل، فسدّد أمام الهدف المتحرك.',
+  bow: 'قوس خشبي يُفك إلى أجزاء. اضغط لتشد الوتر واترك لتطلق، والسهم أقوى ما يكون إن أطلقته فور اكتمال الشد. صامت، وسهامه لا تنفد.',
+  webley: 'مسدس بريطاني دوّار عيار ‎.455 يُكسر من أعلاه لتلقيمه بست طلقات. ضربته ثقيلة وزناده طويل.',
+  colt: 'مسدس ألماني عيار 9 ملم بترباس مفصلي يرتفع مع كل طلقة، ومخزن من ثماني طلقات. أسرع إطلاقاً وتلقيماً من ويبلي.',
+  grenade: 'قنبلة شظايا أمريكية Mk 2. تنفجر بعد ثوانٍ من رميها، وترتد وتتدحرج حسب ما تقع عليه. احذر أن تقف قريباً منها.',
+};
+const armsList = () => [...PRIMARIES, 'webley', 'colt', 'grenade'].filter(k => k === 'grenade' ? MODELS.grenade : MODELS[k]);
+function armsShow(k, ok) {
+  const o = GAME.opts, W_ = WEAPONS[k], L_ = WEAPON_OPTICS[k] || ['iron']; if (!armsList().includes(k)) k = armsList()[0];
+  if (!ok || !L_.includes(ok)) { const s = (o.optics || {})[k]; ok = s && L_.includes(s) ? s : L_[0]; }
+  const fresh = MUI.gun !== k; MUI.gun = k; MUI.opt = ok; const g = CAMP.gun || (CAMP.gun = { yaw: -PI / 2 + 0.55, pitch: 0.16, zoom: 1, zt: 1, idle: 0 }); g.k = k; g.o = ok; if (fresh) { g.yaw = PI / 2 + 0.55; g.pitch = 0.16; g.zoom = 0.8; g.zt = 1; g.idle = 1.2; }
+  const h = $('mHint'); if (h && MUI.hint < 3 && fresh) { MUI.hint++; h.classList.add('on'); clearTimeout(MUI.hT); MUI.hT = setTimeout(() => h.classList.remove('on'), 4500); }
+  // the row of weapons
+  const box = $('aList'); if (!box.children.length) for (const q of armsList()) { const b = document.createElement('button'); b.type = 'button'; b.dataset.k = q; if (q === 'grenade') b.innerHTML = GREN_ICON.replace('<svg', '<svg fill="#fff"'); else { const u = gunIcon(q, 'iron'); if (u) { const im = document.createElement('img'); im.alt = ''; im.src = u; b.append(im); } } const s = document.createElement('span'); s.textContent = q === 'grenade' ? 'قنبلة' : WEAPONS[q].ar; b.append(s); b.onclick = () => armsShow(q); box.append(b); }
+  for (const b of box.children) { b.classList.toggle('on', b.dataset.k === k); if (b.dataset.k === k && fresh) { const x = b.offsetLeft - (box.clientWidth - b.offsetWidth) / 2; box.scrollLeft = x; } }
+  const I = $('aInfo'); I.textContent = ''; const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+  const head = el('div'); head.append(el('div', 'aEn', W_ ? W_.en : 'MK 2 GRENADE'), el('h3', '', W_ ? W_.ar : 'قنبلة يدوية Mk 2')); I.append(head, el('p', '', ARMSTXT[k] || ''));
+  const bars = el('div', 'aBars'), bar = (n, v, t) => { const i = el('i'), u = el('u'); u.style.width = Math.round(clamp(v, 0.03, 1) * 100) + '%'; i.append(u); bars.append(el('span', '', n), i, el('b', '', t)); };
+  const facts = el('div', 'aFacts'), fact = (n, v) => { const d = el('div'); d.append(document.createTextNode(n), el('b', '', v)); facts.append(d); };
+  const sec = (x) => String(+x.toFixed(2)).replace(/\.$/, '') + ' ث', shots = (n) => n === 1 ? 'طلقة' : n === 2 ? 'طلقتان' : n <= 10 ? n + ' طلقات' : n + ' طلقة';
+  if (W_) {
+    const near = W_.dmg[0], far = W_.dmg[1], rl = 1 - (W_.reload - 0.8) / 3.2;
+    bar('الضرر من قرب', near / 110, String(near)); bar('الضرر من بعد', far / 110, String(far)); bar('معدل الإطلاق', W_.rpm / 720, String(W_.rpm)); bar('المدى', W_.range[1] / 90, W_.range[1] + ' m'); bar('الثبات', 1 - W_.recoil[0] / 5, String(Math.round((1 - W_.recoil[0] / 5) * 100))); bar('سرعة التلقيم', rl, W_.reload + ' s'); bar('خفة الحركة', (W_.move - 0.7) / 0.35, Math.round(W_.move * 100) + '%');
+    I.append(bars); const hits = (d) => Math.ceil(100 / d - 1e-6);
+    fact('النوع', W_.cls); fact('الإطلاق', { auto: 'آلي', semi: 'طلقة لكل ضغطة', bolt: 'ترباس يدوي', draw: 'شد وإفلات' }[W_.fire]); fact('المخزن', W_.inf ? 'سهام لا تنفد' : shots(W_.mag)); fact('الذخيرة الاحتياطية', W_.inf ? 'بلا حد' : shots(W_.res));
+    fact('لإسقاط عدو بصحة 100', (W_.inf ? '' : 'في الجسد ') + (W_.inf ? 'سهم واحد مشدود بالكامل' : shots(hits(near)))); fact('إصابة الرأس', 'الضرر ×' + W_.head); fact('رفع السلاح للتصويب', sec(W_.adsT)); fact('المناظير', L_.length === 1 && L_[0] === 'iron' ? 'تصويب حديدي فقط' : String(L_.length) + ' خيارات');
+    I.append(facts);
+    if (L_.length > 1) { const s = el('div', 'sec'); s.append(el('h3', '', 'شاهده بالمنظار')); const c = el('div', 'chips opts'); s.append(c); opticChips(c, k, ok, (q) => armsShow(k, q)); I.append(s); }
+  } else { bar('الضرر في المركز', 1, '175'); bar('نصف القطر', 0.8, '8 m'); I.append(bars); fact('العدد في كل حياة', 'قنبلتان'); fact('أثرها', 'يضعف كلما ابتعدت، وتحجبه الجدران'); I.append(facts); }
+}
+// ---- characters: whoever is in CHARS; each card carries a picture taken from the real model ----
+const charList = () => typeof CHARS !== 'undefined' && CHARS.length ? CHARS : [{ id: 'us', ar: 'الجندي', d: 'مشاة أمريكي بخوذة M1 وبدلة الميدان' }];
+function charCards() {
+  const box = $('cList'), cur = campChar(); box.textContent = '';
+  for (const c of charList()) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'cCard' + (c.id === cur ? ' on' : ''); const im = document.createElement('img'), d = document.createElement('div'), n = document.createElement('b'), s = document.createElement('small'); im.alt = ''; n.textContent = c.ar; s.textContent = c.d || ''; d.append(n, s); b.append(im, d);
+    const ready = !c.ready || c.ready(), key = c.id + '|' + GAME.opts.primary;
+    if (!ready) { s.textContent = 'جارٍ التحميل…'; if (c.load && !c._l) { c._l = 1; Promise.resolve(c.load()).then(() => { c._l = 0; if (MUI.p === 'char') charCards(); }, () => { c._l = 0; s.textContent = 'تعذّر التحميل، المسها للمحاولة ثانية'; }); } }
+    else if (MUI.port[key]) im.src = MUI.port[key]; else setTimeout(() => { if (GAME.state === 'menu') im.src = MUI.port[key] = campPortrait(c.id) || ''; }, 30);
+    if (!im.src) { im.style.visibility = 'hidden'; im.onload = () => { im.style.visibility = ''; }; }
+    b.onclick = () => { GAME.opts.char = c.id; saveSettings(); charCards(); }; box.append(b);
+  }
+}
+// ---- settings that used to be in the pause screen only ----
+function soundSliders() {
+  const o = GAME.opts, R_ = [['mVol', 'vol', 0.9, () => { AU.vol = o.vol; audioVol(); }], ['mGvol', 'gunVol', 1, () => audioVol()], ['mAvol', 'ambVol', 1, () => ambApply()]];
+  for (const [id, k, d, fn] of R_) { const i = $(id), v = $(id + 'V'); i.value = o[k] ?? d; v.textContent = Math.round((o[k] ?? d) * 100); i.oninput = () => { o[k] = +i.value; v.textContent = Math.round(i.value * 100); try { fn(); } catch (e) { } saveSettings(); }; }
+}
+function helpList() {
+  const rows = IS_TOUCH ? [['الحركة', 'اسحب بإصبعك في يسار الشاشة'], ['الركض', 'ادفع العصا للأعلى فوق خط «ركض»، أو زر الركض'], ['النظر', 'اسحب في يمين الشاشة'], ['الإطلاق', 'زر النار، واسحب عليه وأنت تطلق لتوجّه السلاح'], ['التصويب', 'زر المهداف'], ['الانزلاق', 'زر الانحناء أثناء الركض: وجّهه بالعصا، واسحب للخلف للفرملة'], ['التسلّق', 'زر القفز أمام حاجز منخفض'], ['السلاح', 'زر السلاح يغيّر السلاح والمنظار أثناء القتال'], ['الأزرار', 'مكانها وحجمها من الإعدادات، التحكم، تخصيص الأزرار']]
+    : [['الحركة', '<kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd>'], ['الركض', '<kbd>Shift</kbd> ومعه حبس النفس بالمنظار'], ['القفز والتسلّق', '<kbd>Space</kbd>'], ['الانحناء والانزلاق', '<kbd>C</kbd>'], ['الإطلاق والتصويب', 'زر الفأرة الأيسر والأيمن'], ['التلقيم', '<kbd>R</kbd>'], ['تبديل السلاح', '<kbd>Q</kbd> أو <kbd>1</kbd> <kbd>2</kbd>'], ['تغيير العتاد', '<kbd>B</kbd> أثناء القتال'], ['قنبلة', '<kbd>G</kbd>'], ['تفقد السلاح', '<kbd>I</kbd>'], ['النتائج', '<kbd>Tab</kbd>'], ['عداد الإطارات', '<kbd>F3</kbd>']];
+  $('help').innerHTML = rows.map(([a, b]) => `<span class="k">${a}</span><span class="v">${b}</span>`).join('');
+}
+// ===== loading pictures: the place itself, its name, the mode, a tip =====
+const TIPS = ['<b>تلميح:</b> الانحناء أثناء الركض انزلاق، وهو أسرع طريق إلى ساتر.', '<b>تلميح:</b> اثبت لحظة قبل الطلقة الأولى، فالتصويب بالمهداف أدق بكثير من الورك.', '<b>تلميح:</b> خطوات العدو تُسمع من جهتها، والأرض تغيّر صوتها.', '<b>تلميح:</b> إصابة الرأس قد تُسقط خوذة العدو.', '<b>تلميح:</b> بدّل إلى المسدس حين يفرغ مخزنك، فهو أسرع من التلقيم.', '<b>تلميح:</b> القنبلة ترتد عن الجدران، فارمها خلف الزاوية لا نحوها.', '<b>تلميح:</b> الخشب الرقيق لا يوقف الرصاص، والحجر يوقفه.', '<b>تلميح:</b> القفز نحو حاجز منخفض يجعلك تتسلّقه.', '<b>تلميح:</b> غيّر سلاحك ومنظارك أثناء القتال من زر السلاح.', '<b>تلميح:</b> سهم القوس أقوى ما يكون إن أفلته فور اكتمال الشد.'];
+const LDS = { t0: 0, on: false, min: 1700 };
+function loadShow(map) {
+  const md = GAME.mode === 'online' ? null : MODES.find(m => m[0] === GAME.mode), p = GAME.mode === 'range' ? 'range' : PLACES[map] ? map : 'village', c = NET.cfg || {}, im = $('ldImg'), src = mapPic(p, true);
+  $('load').classList.remove('boot'); LDS.t0 = performance.now(); LDS.on = true;
+  $('ldK').textContent = md ? md[1] : c.pub ? 'أونلاين عشوائي' : 'أونلاين' + (c.m && typeof NET_MODE_AR !== 'undefined' ? ' · ' + (NET_MODE_AR[c.m] || '') : ''); $('ldT').textContent = p === 'range' ? 'ساحة التدريب' : MAPS.names[map] || ''; $('ldP').textContent = PLACES[p].en; $('ldD').textContent = PLACES[p].d; $('ldTip').innerHTML = pick(TIPS); $('loadBar').style.width = '4%'; $('loadTxt').textContent = 'جارٍ الدخول…';
+  if (!im.src.endsWith(src)) { im.classList.remove('in'); im.src = src; }
+  im.style.animation = 'none'; void im.offsetWidth; im.style.animation = ''; loadPicIn(im); showScr('load');
+}
+function loadPicIn(im) { const f = () => im.classList.add('in'); if (im.complete && im.naturalWidth) f(); else { im.onload = f; im.onerror = () => im.classList.remove('in'); } }
+// the picture stays long enough to be seen, however fast the map comes
+function loadHold() { const ms = LDS.on ? LDS.min - (performance.now() - LDS.t0) : 0; if (ms <= 0) return Promise.resolve(); const b = $('loadBar'); b.style.transition = `width ${ms}ms ease-out`; b.style.width = '100%'; return new Promise(r => setTimeout(() => { b.style.transition = ''; r(); }, ms)); }
+function loadPreload() { for (const m of ['village', 'hurtgen', 'market', 'range']) { const i = new Image(); i.decoding = 'async'; i.src = mapPic(m, true); (LDS.keep || (LDS.keep = [])).push(i); } }
+// a still of the running world from anywhere, with any lens: the loading pictures are taken with it (menu-camp/art.js in the project files)
+function worldShot(p, yaw, pitch, fov) { DYN.length = 0; CAM.p = p; CAM.yaw = yaw; CAM.pitch = pitch; CAM.roll = 0; ENV.hurt = 0; camUpdate(fov); for (const e of ENTS) if (e.alive) drawSoldier(e); helmDraw(); if (MKT.on) mktDraw(); buildFXQuads(); renderFrame(false); }
+// ---- end 15e_menu.js ----
+
 // ---- 16_main.js ----
 // ===== Boot & main loop =====
 const step = (f) => new Promise((r, bad) => setTimeout(() => { try { f(); r(); } catch (e) { bad(e); } }, 16));
@@ -21040,10 +21647,10 @@ async function boot() {
     bar.style.width = Math.round(p * 100) + '%'; if (t) txt.textContent = at = t;
     SSL.quiet(); clearTimeout(slow); if (p < 1) slow = setTimeout(() => SSL.say('التحميل أبطأ من المعتاد. انتظر قليلاً أو أعد المحاولة', at + (SSL.lite ? ' (lite)' : '')), 60000);
   };
-  gpuWatch();
+  gpuWatch(); loadPicIn($('ldImg'));
   fsAutoInit(); loadSettings(); cloudInit(); IN.sens = GAME.opts.sens; AU.vol = GAME.opts.vol;
   if (!glInit($('c'))) { txt.textContent = 'متصفحك لا يدعم WebGL2 — جرّب Chrome أو Safari حديثاً.'; return; }
-  let tex;
+  campPre(); let tex;
   await step(() => prog(0.05, 'رسم القوام: الحجر، الخشب، القرميد…'));
   await step(() => { tex = buildTextures(); });
   await step(() => { prog(0.45, 'رفع القوام إلى بطاقة الرسوم…'); TEXARR = makeTexArray(tex); PARTTEX = makeTex2D(buildAtlas()); FLASHTEX = makeTex2D(buildFlashAtlas()); tex = null; try { gxInit(); } catch (e) { console.warn("grenade blast", e); } });
@@ -21056,11 +21663,12 @@ async function boot() {
   await step(() => { prog(0.93, 'تشكيل الأيدي والأصابع…'); const th0 = performance.now(); for (const ps in HAND_POSES) for (const sd of ['R', 'L']) for (const k of ['vm', 'us']) handMesh(ps, sd, k); window.__handMs = performance.now() - th0; const tg0 = performance.now(); for (const w in WEAPONS) for (const sd of ['R', 'L']) gripHand(w, sd); if (MODELS.kar98.kar) gripHand('kar98', 'B'); for (const w in WEAPONS) if (MODELS[w].hands && MODELS[w].hands.LH) gripHand(w, 'LH'); for (const k in UGS) if (MODELS[k].ugs) gripHand(k, 'M'); window.__gripMs = performance.now() - tg0; });
   await step(() => { prog(0.96, 'تسجيل أصوات الأسلحة…'); });
   await step(() => { const ta = performance.now(); audioInit(); window.__audMs = performance.now() - ta; });
+  prog(0.98, 'إشعال النار في المعسكر…'); await Promise.race([campInit(), new Promise(r => setTimeout(r, 30000))]);
   await step(() => { prog(1, 'جاهز'); });
   await cloudWait(); gyroApply(); await fsGate(); IN.sens = GAME.opts.sens; AU.vol = GAME.opts.vol; audioVol(); applyQuality();
   buildMenu(); initInput();
   window.addEventListener('resize', resize);
-  GAME.state = 'menu'; showScr('menu');
+  GAME.state = 'menu'; showScr('menu'); setTimeout(loadPreload, 2500);
   // menu backdrop: a couple of soldiers patrolling
   setupMenuScene();
   requestAnimationFrame(loop);
@@ -21069,10 +21677,7 @@ async function boot() {
   resInit(); netDeepLink();
 }
 const MENU = { t: 0, ents: [] };
-function setupMenuScene() {
-  ENTS.length = 0;
-  for (let i = 0; i < 2; i++) { const b = makeBot(i, 'regular', i ? 'kar98' : 'mp40'); ENTS.push(b); botSpawn(b, 0); b.body.p = pick(NAV.ok).p.slice(); b.team = i ? 'B' : 'C'; b.uni = 'us'; }
-}
+function setupMenuScene() { ENTS.length = 0; CAMP.snap = true; }
 let last = performance.now(), fpsAcc = 0, fpsN = 0;
 // ===== frame-rate limit =====
 // The browser calls loop() once per refresh of the screen. With a limit on, a refresh whose turn has not come is left alone
@@ -21209,7 +21814,7 @@ function loop(t) {
   let dt = (t - last) / 1000; last = t; R.frameT = t; if (dt > 0.05) dt = 0.05; if (dt <= 0) dt = 0.001;
   resize();
   DYN.length = 0;
-  matchCallTick(); musTick();
+  matchCallTick(); musTick(); campSound();
   if (window.__noLoop) return;   // tests: frames are stepped and drawn by the test itself
   if (window.__hold && GAME.state === 'play') { renderScene(true, 0); hudUpdate(0); return; }   // tests: redraw the current state without advancing it
   ENV.time += dt; rwEye(dt);
@@ -21226,25 +21831,10 @@ function loop(t) {
   netTick(dt);
 }
 function tickMenu(dt) {
-  MENU.t += dt;
-  for (const e of ENTS) { if (e.ai) { e.ai.target = null; e.ai.spotted = false; e.ai.visible = false; updateBotMenu(e, dt); } if (e.alive) poseSoldier(e, dt); }
-  if (MKT.on) { mktTick(dt); const s = Math.sin(MENU.t * 0.045); CAM.p = [s * 17, 2.9 + Math.sin(MENU.t * 0.11) * 0.4, 31.5]; const lk = vsub([s * 7, 1.9, 8], CAM.p); CAM.yaw = yawOf(lk); CAM.pitch = Math.atan2(lk[1], Math.hypot(lk[0], lk[2])); CAM.roll = 0; ENV.hurt = 0; renderScene(false, dt); return; }
-  const a = MENU.t * 0.05 + 2.2, r = FOR.on ? 9 : 24, fc = FOR.on ? [FL.mill.x, 0, FL.mill.z + 3] : [0, 0, 0];
-  CAM.p = FOR.on ? [fc[0] + Math.cos(a) * r, groundH(fc[0] + Math.cos(a) * r, fc[2] + Math.sin(a) * r * 0.8) + 2.4, fc[2] + Math.sin(a) * r * 0.8] : [Math.cos(a) * r * 1.15, 10 + Math.sin(MENU.t * 0.13) * 1.5, Math.sin(a) * r * 0.8];
-  const look = vsub(FOR.on ? [fc[0], groundH(fc[0], fc[2]) + 1.8, fc[2]] : [0, 2, 0], CAM.p); CAM.yaw = yawOf(look); CAM.pitch = Math.atan2(look[1], Math.hypot(look[0], look[2])); CAM.roll = 0;
-  ENV.hurt = 0;
-  renderScene(false, dt);
+  if (LDS.on) return;   // the loading picture covers everything: leave the graphics chip to the map being built
+  MENU.t += dt; ENV.hurt = 0; campFrame(dt);
 }
-function updateBotMenu(e, dt) {
-  const A = e.ai, b = e.body;
-  if (!A.path || A.pi >= A.path.length) setPath(e, pick(NAV.ok).p);
-  let wish = [0, 0, 0];
-  if (A.path && A.pi < A.path.length) { const wp = A.path[A.pi]; if (vdist2(wp, b.p) < 0.6) A.pi++; else wish = vnorm([wp[0] - b.p[0], 0, wp[2] - b.p[2]]); }
-  b.v[0] = damp(b.v[0], wish[0] * 2.2, 6, dt); b.v[2] = damp(b.v[2], wish[2] * 2.2, 6, dt);
-  moveChar(b, dt);
-  if (Math.hypot(b.v[0], b.v[2]) > 0.3) e.yaw += clamp(angWrap(yawOf([b.v[0], 0, b.v[2]]) - e.yaw), -4 * dt, 4 * dt);
-  e.lowReady = 0.8; e.aimPitch = -0.1;
-}
+
 function tickPlay(dt) {
   const now = GAME.now, pe = PLY.ent;
   if (pe.alive) { if (netFrozen()) netFreezeStep(dt, now); else updatePlayer(dt, now); }
@@ -21335,7 +21925,8 @@ function simulate(sec, renderEvery = 0) {
   return (performance.now() - t0) / frames;
 }
 boot().catch((e) => { if (!gpuWatch.gone) SSL.fail(e); });
-window.__AU = AU; window.__AUX = { mkBuf, mkLoop, gunSynth, GUNSND, hitSynth }; window.__G = { RW, RWA, rwLight, rwEye, VSH, TONE, HDRF, toneSet, MKECHO, roomIR, GYRO, gyroApply, gyroTake, gyroLook, srvAsk, SRVF, cityAr, NETPUB, GX, GXV, gxMarkCanvas, gxTexData, gxBoom, gxBlast, updateFX, HITVOL, BLSND, bulletPass, bulletRic, botShoot, fireBullet, netRemoteShot, FG, fgState, m4trs, FPT, FPG, FPH, FPW, fpElbow, fpArm, fpInit, SLIDEMOVE, SLSND, slideSndTick, slideSndStop, FCAP, FPSM, DYNR, dynResTick, MCALL, matchCall, REVG, PUM, PUC, PUK, puFov, MUS, MUSMIX, musTick, SWSND, switchSnd, FIRESYNC, GUNREC, gunshotRec, netTick, lobbyRoom, NET, openNet, netRooms, rayCharacters, PLY_: () => PLY, netHostStart, netWaitTick, netFrozen, avDefault, avMake, mktTick, MKDRY, gunshot, TAILV: () => TAILV, REFL, mktReflPass, moveChar, GLIDE, mktGeometry, mktRng, ML, L, MK, MKGD, ROOMAC, MKAU, mktDoorSnd, mktHumTick, mkgCatalog, mktDrawGoods, mktLightAt, glc: () => gl, AMB: () => AMB, walkable, floorAt, aabbHit, buildNav, MKT, MKTL, DOORK, mktDoorToggle, mktReset, mktNetOut, mktNetIn, buildMarket, wantMap, hitMarker, AMBMIX, ambLevel, ambApply, killStreak, killSound, killOnce, KILLSND, surfaceAt, footstep, STEP_CREDITS, VOICES, BWS, audioInit, gunshot, updateAmbience, AMBf: () => AMB, AMBPK, AMB_EV, ambWar, ambSfx, ECHO, GUNMIX, HX, HXP, HXW, HXE, HGRIP: () => HGRIP, hgSave, hxInspect, hxeOpen, hxeClose, hxTick, hxDyn, hxContacts, HELM, helmKnock, helmPrep,  gunIcon, hudUpdate, dynResTick, R, DYNR, raycast, LIGHTS, spawnBolt, QB, handPenDetail, handSelfPen, hcDist, hcSDF, handUpdate, m4unit, KPOSE, HANDS, handsInit, handFK, handSolve, handSolve1, handPenetration, karHandCols, renderScene, stepRender: (dt) => { simulate(dt); DYN.length = 0; renderScene(true, 0); }, renderAt: (p, yaw, pitch) => { DYN.length = 0; CAM.p = p; CAM.yaw = yaw; CAM.pitch = pitch; CAM.roll = 0; renderScene(false, 0, true); }, ANIM, VMS, CHR, KARM, KAR, THM, MP4G, UGS, ugsVMState, ugsReloadPlan, ugsKnobHand, karQ, kFrameAt, karDraw, karBoltM, karReloadPlan, karReloadEvents, karVMState, startReload, chNew, chPose, chJoints, chClipAt, chFingers, chArmTo, chPalette, clipAt, animJoints, hitMarker, playerShoot, VMR, handMesh, HAND_POSES, HANDMESH, m4trs, m4mul, m4xf, VM_SKIN, HITSEQ, LAY, throwGrenade, NET, netJoin, netConnect, netLeave, openNet, buildSoldierMeshes, vmProject, camProject, MODELS, FX_FLASH, addWorldFlash, curAds, equipLoadout, openArmory, OPTICS, PLY_OPT: () => PLY.optics, gripHand, GRIP_THUMB, buildHandMesh, UNIF, botGrenade, endMatch, showEnd, simulate, updateBot, botSpawn, makeBot, fireBullet, die, GAME, ENTS, PLY, CAM, W, NAV, RANGE, rangeHud, chTexLoad, useMap, MAPS, FOR, FL, TERR, groundH, moveChar, IN, FX, VM, startMatch, pickSpawn, ffaSpots, FFASP, beginPlay, damageEntity, poseSoldier, R, WEAPONS, CORPSES, GRENS, explode, ARROWS, LB_BODY, LBM, LBC, LBS, LBVM, LBH, LBT, lbK, lbTipAt, lbDZ, TK, tkLine, tkLen, tkLeave, lbLHand, lbRHook, handFrame, HAND_POSES, lbSlowmo, lbPop, lbWarp, IN, VM };
+window.__AU = AU; window.__AUX = { mkBuf, mkLoop, gunSynth, GUNSND, hitSynth }; window.__G = { CAMP, CAMPK, MUI, LDS, menuOpen, armsShow, campFrame, campPortrait, campHero, campInit, loadShow, showScr, toMenu, campGunBox, CFSND, worldShot, ENV, spawnP, SPR, VSH, TONE, HDRF, toneSet, MKECHO, roomIR, GYRO, gyroApply, gyroTake, gyroLook, srvAsk, SRVF, cityAr, NETPUB, GX, GXV, gxMarkCanvas, gxTexData, gxBoom, gxBlast, updateFX, HITVOL, BLSND, bulletPass, bulletRic, botShoot, fireBullet, netRemoteShot, FG, fgState, m4trs, FPT, FPG, FPH, FPW, fpElbow, fpArm, fpInit, SLIDEMOVE, SLSND, slideSndTick, slideSndStop, FCAP, FPSM, DYNR, dynResTick, MCALL, matchCall, REVG, PUM, PUC, PUK, puFov, MUS, MUSMIX, musTick, SWSND, switchSnd, FIRESYNC, GUNREC, gunshotRec, netTick, lobbyRoom, NET, openNet, netRooms, rayCharacters, PLY_: () => PLY, netHostStart, netWaitTick, netFrozen, avDefault, avMake, mktTick, MKDRY, gunshot, TAILV: () => TAILV, REFL, mktReflPass, moveChar, GLIDE, mktGeometry, mktRng, ML, L, MK, MKGD, ROOMAC, MKAU, mktDoorSnd, mktHumTick, mkgCatalog, mktDrawGoods, mktLightAt, glc: () => gl, AMB: () => AMB, walkable, floorAt, aabbHit, buildNav, MKT, MKTL, DOORK, mktDoorToggle, mktReset, mktNetOut, mktNetIn, buildMarket, wantMap, hitMarker, AMBMIX, ambLevel, ambApply, killStreak, killSound, killOnce, KILLSND, surfaceAt, footstep, STEP_CREDITS, VOICES, BWS, audioInit, gunshot, updateAmbience, AMBf: () => AMB, AMBPK, AMB_EV, ambWar, ambSfx, ECHO, GUNMIX, HX, HXP, HXW, HXE, HGRIP: () => HGRIP, hgSave, hxInspect, hxeOpen, hxeClose, hxTick, hxDyn, hxContacts, HELM, helmKnock, helmPrep,  gunIcon, hudUpdate, dynResTick, R, DYNR, raycast, LIGHTS, spawnBolt, QB, handPenDetail, handSelfPen, hcDist, hcSDF, handUpdate, m4unit, KPOSE, HANDS, handsInit, handFK, handSolve, handSolve1, handPenetration, karHandCols, renderScene, stepRender: (dt) => { simulate(dt); DYN.length = 0; renderScene(true, 0); }, renderAt: (p, yaw, pitch) => { DYN.length = 0; CAM.p = p; CAM.yaw = yaw; CAM.pitch = pitch; CAM.roll = 0; renderScene(false, 0, true); }, ANIM, VMS, CHR, KARM, KAR, THM, MP4G, UGS, ugsVMState, ugsReloadPlan, ugsKnobHand, karQ, kFrameAt, karDraw, karBoltM, karReloadPlan, karReloadEvents, karVMState, startReload, chNew, chPose, chJoints, chClipAt, chFingers, chArmTo, chPalette, clipAt, animJoints, hitMarker, playerShoot, VMR, handMesh, HAND_POSES, HANDMESH, m4trs, m4mul, m4xf, VM_SKIN, HITSEQ, LAY, throwGrenade, NET, netJoin, netConnect, netLeave, openNet, buildSoldierMeshes, vmProject, camProject, MODELS, FX_FLASH, addWorldFlash, curAds, equipLoadout, openArmory, OPTICS, PLY_OPT: () => PLY.optics, gripHand, GRIP_THUMB, buildHandMesh, UNIF, botGrenade, endMatch, showEnd, simulate, updateBot, botSpawn, makeBot, fireBullet, die, GAME, ENTS, PLY, CAM, W, NAV, RANGE, rangeHud, chTexLoad, useMap, MAPS, FOR, FL, TERR, groundH, moveChar, IN, FX, VM, startMatch, pickSpawn, ffaSpots, FFASP, beginPlay, damageEntity, poseSoldier, R, WEAPONS, CORPSES, GRENS, explode, ARROWS, LB_BODY, LBM, LBC, LBS, LBVM, LBH, LBT, lbK, lbTipAt, lbDZ, TK, tkLine, tkLen, tkLeave, lbLHand, lbRHook, handFrame, HAND_POSES, lbSlowmo, lbPop, lbWarp, IN, VM };
+Object.assign(window.__G, { RW, RWA, rwLight, rwEye });   // the realistic world
 
 };</script>
 <script>SSL.start();</script>
