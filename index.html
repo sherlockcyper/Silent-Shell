@@ -13545,8 +13545,9 @@ function poseAnimSoldier(e, dt) {
   const full = chUse(e), F = full ? FMT_FULL : FMT_DIR;
   if (full && !_fA) { _fA = new Float32Array(ANIM.fw); _fB = new Float32Array(ANIM.fw); _fU = new Float32Array(ANIM.fw); }
   const SA = full ? _fA : _sA, SB = full ? _fB : _sB, SU = full ? _fU : _sU;
-  const C = A.ca, st = animLowerState(e, A, F);
-  if (C.mm && !st.rev && (st.k === 'walk' || st.k === 'run' || st.k === 'sprint') && (e.lowReady ?? 0) >= 0.5) st.k = Math.hypot(b.v[0] + C.mm.a[0] * 0.14, b.v[2] + C.mm.a[1] * 0.14) < (C.k === 'sprint' ? 2 : 2.6) ? 'walk' : 'sprint';   // the legs have their own source: the arms just carry the rifle
+  const C = A.ca, st = animLowerState(e, A, F); st.k0 = st.k;
+  if (C.mm && !st.rev && (st.k === 'walk' || st.k === 'run' || st.k === 'sprint') && (e.lowReady ?? 0) >= 0.5) st.k = Math.hypot(b.v[0] + C.mm.a[0] * 0.14, b.v[2] + C.mm.a[1] * 0.14) < (C.k === 'sprint' ? 2 : 2.6) ? MOMA.G ? MOMAK.armSlow : 'walk' : 'sprint';   // the legs have their own source: the arms just carry the rifle
+  else if (C.mm && MOMA.G && !st.rev && (st.k === 'run' || st.k === 'sprint')) st.k = 'walkAim';   // weapon up while he runs
   // ---- lower layer: current clip crossfading from the previous one ----
   if (st.k !== C.k) {
     const oc = ANIM.clips[C.k], nc = ANIM.clips[st.k];
@@ -13573,6 +13574,8 @@ function poseAnimSoldier(e, dt) {
   let yawLT = e.yaw + st.off;
   if (m) { const run = st.sp > 0.35 && !st.rev && !st.k.startsWith('crouch') && st.k !== 'jump', rel = run ? angWrap(m.mv - e.yaw) : 0, o = clamp(rel, -0.95, 0.95); if (run) yawLT = e.yaw + o; m.ow = damp(m.ow, rel - o, 10, A.dt); }
   C.yawL = C.yawL + angWrap(yawLT - C.yawL) * Math.min(1, A.dt * 9);
+  // hips and legs from the recordings, or the clip's own; the back and chest go with them
+  const mOn = m && A.dt > 0 && locoLower(e, C, m, st, A.dt, SA), tor = m && MOMA.G && CH_MASK ? (S) => locoTorso(m, S, smooth(clamp(e.lowReady ?? 0, 0, 1))) : null; if (m && A.dt > 0 && !mOn) locoGet(SA, _ls); if (tor) tor(SA);
   // ---- upper layer: aim / fire / reload / flinch over the legs ----
   const aiming = (e.lowReady ?? 0) < 0.5 && st.k !== 'jump', moving = st.sp > 0.35;
   C.uw = damp(C.uw, aiming && !moving && st.k !== 'kneel' ? 1 : 0, 8, A.dt);
@@ -13580,16 +13583,16 @@ function poseAnimSoldier(e, dt) {
   if ((e.reloadT ?? 0) > 0) {
     C.rl = e.isRemote ? (C.rl + A.dt / 2.6) % 1 : e.reloadT;
     const rk = st.k === 'kneel' ? 'reloadKneel' : 'reload'; C.rlk = rk;
-    F.at(rk, clamp(C.rl, 0, 1) * ANIM.clips[rk].dur, SU);   // each reload clip is stretched over the weapon's own reload time
+    F.at(rk, clamp(C.rl, 0, 1) * ANIM.clips[rk].dur, SU); if (tor) tor(SU);   // each reload clip is stretched over the weapon's own reload time
     C.rlw = Math.min(1, (C.rlw || 0) + A.dt * 6);
   } else C.rlw = Math.max(0, (C.rlw || 0) - A.dt * 5);
-  if (C.rlw > 0.01) { if (!(e.reloadT > 0)) { const rk = C.rlk || 'reload'; F.at(rk, ANIM.clips[rk].dur, SU); } F.mix(SA, SU, smooth(C.rlw), 'U'); }
+  if (C.rlw > 0.01) { if (!(e.reloadT > 0)) { const rk = C.rlk || 'reload'; F.at(rk, ANIM.clips[rk].dur, SU); if (tor) tor(SU); } F.mix(SA, SU, smooth(C.rlw), 'U'); }
   const since = GAME.now - (e.lastShotT ?? -9);
-  if (since < 0.3 && !(e.reloadT > 0)) { F.at('fire', since, SU); F.mix(SA, SU, 0.85, 'U'); }
+  if (since < 0.3 && !(e.reloadT > 0)) { F.at('fire', since, SU); if (tor) tor(SU); F.mix(SA, SU, 0.85, 'U'); }
   const hurt = GAME.now - (e.lastHurt ?? -9);
-  if (hurt < 0.5) { F.at('hit', 0.18 + hurt, SU); F.mix(SA, SU, Math.sin(hurt / 0.5 * PI) * 0.6, 'U'); }
-  // hips and legs from the recordings, or the clip's own, with every change of mind smoothed out
-  if (m && A.dt > 0) { if (!locoLower(e, C, m, st, A.dt, SA)) locoGet(SA, _ls); locoSettle(m, _ls, A.dt, st.k === 'jump' ? 0.06 : MOMAK.half); }
+  if (hurt < 0.5) { F.at('hit', 0.18 + hurt, SU); if (tor) tor(SU); F.mix(SA, SU, Math.sin(hurt / 0.5 * PI) * 0.6, 'U'); }
+  // with every change of mind smoothed out
+  if (m && A.dt > 0) locoSettle(m, _ls, A.dt, st.k === 'jump' ? 0.06 : MOMAK.half);
   if (m && m.has) locoPut(m.L, SA);
   // ---- joints ----
   const pitch = aiming ? clamp(e.aimPitch ?? 0, -0.8, 0.8) * 0.85 : 0;
@@ -13658,7 +13661,7 @@ function animWeapon(e, J, C, aiming, freeLeft) {
 function animFootsteps(e, J, st) {
   if (!(e.isBot || e.isRemote) || GAME.state !== 'play') return;
   const A = e.anim, fl = e.body.p[1], m = A.ca && A.ca.mm;
-  if (m) { for (const f of m.ft) if (f.hit && st.sp > 0.5) footstep(e, st.k === 'sprint' ? 1 : (st.k.startsWith('crouch') ? 0.3 : 0.7), false); return; }
+  if (m) { for (const f of m.ft) if (f.hit && st.sp > 0.5) footstep(e, (st.k0 || st.k) === 'sprint' ? 1 : (st.k.startsWith('crouch') ? 0.3 : 0.7), false); return; }
   for (const [k, i] of [['lft', 0], ['rft', 1]]) {
     const h = J[k][1] - fl, was = A['fh' + i] ?? h;
     if (was > 0.115 && h <= 0.115 && st.sp > 0.5) footstep(e, st.k === 'sprint' ? 1 : (st.k.startsWith('crouch') ? 0.3 : 0.7), false);
@@ -13817,7 +13820,7 @@ async function charInit() {
         Hr: qFromBasis(X, Y, Z), HrM: [X, Y, Z], thumb: [th1, th2, B[s + 'HandThumb3']],
         thDir: vnorm(vsub(R[th2], R[th1])),
         dig: ['Index', 'Middle', 'Ring', 'Pinky'].map(f => [1, 2, 3].map(i => B[s + 'Hand' + f + i])),
-        mid1: B[s + 'HandMiddle1'], ul: B[s + 'UpLeg'], kn: B[s + 'Leg'], ft: B[s + 'Foot'], toe: B[s + 'ToeBase'],
+        mid1: B[s + 'HandMiddle1'], ul: B[s + 'UpLeg'], kn: B[s + 'Leg'], ft: B[s + 'Foot'], toe: B[s + 'ToeBase'], tip: B[s + 'Toe_End'],
         th: dist(s + 'UpLeg', s + 'Leg'), shl: dist(s + 'Leg', s + 'Foot')
       };
       // first person draws the arm on its own: every other bone follows the upper arm
@@ -14533,10 +14536,15 @@ function girlCloth(e, g, dt) {
 // ---- 11m_loco.js ----
 // ===== How a soldier moves: motion matching over real people's recorded walks, runs, starts, stops and turns (CMU motion
 // capture), then feet that stay where they land. The hips and legs come from here; the torso and arms keep the rifle clips,
-// carried in step with the stride. Nothing here changes where a soldier is or how fast he goes. =====
+// carried in step with the stride. Nothing here changes where a soldier is or how fast he goes.
+// Steady walking and running have a stride of their own for every speed up to a full sprint (L.G, "gait"): the mean of
+// real people's recorded steps near that speed, re-timed to the cadence and ground time of real runners and laid on this
+// body's own bones, so the planted foot stands still, both feet land close to one line and the knees drive as they do in
+// life. The search below weighs those strides and the recorded starts, stops and turns against each other. =====
 const MOMA = { ready: false, on: true, n: 0 };
-const LOCO_FILE = 'data/loco.9183fd6cad.json', MQ = 9, MPN = 3 + MQ * 4, MFN = 22;
-const MOMAK = { every: 0.12, half: 0.11, keep: 0.86, lean: 0.011, leanMax: 0.11, warpMin: 0.55, warpMax: 1.65, step: 0.27, lift: 0.06, slip: 0.3, see: 34 };
+const LOCO_FILE = 'data/loco.8dc8abdf23.json', MQ = 9, MPN = 3 + MQ * 4, MFN = 22;
+const MOMAK = { every: 0.12, half: 0.10, keep: 0.86, stay: 0.55, clipMax: 4.6, lean: 0.011, leanMax: 0.1, warpMin: 0.55, warpMax: 1.3, step: 0.27, lift: 0.06, slip: 0.3, see: 34, walkUp: 2.3, runDown: 2.05, aimLean: 0.028, aimLeanMax: 0.13, armSlow: 'sprint' };
+const GBN = 14, GTN = 3 + GBN * 4, GPH = 32;   // gait table: hips' place, then hips, both legs (as MQ), spine x3, neck, head
 async function locoLoad() {
   if (MOMA.ready || MOMA.busy || !CHR.ready) return; MOMA.busy = true;
   try {
@@ -14550,8 +14558,42 @@ async function locoLoad() {
       for (let b = 0; b < MQ; b++) { const x = X[s + 3 + b * 3] / 32767, y = X[s + 4 + b * 3] / 32767, z = X[s + 5 + b * 3] / 32767, q = o + 3 + b * 4; P[q] = x; P[q + 1] = y; P[q + 2] = z; P[q + 3] = Math.sqrt(Math.max(0, 1 - x * x - y * y - z * z)); }
       const t = s + 3 + MQ * 3; L.V[i * 3] = X[t] / 1000; L.V[i * 3 + 1] = X[t + 1] / 1000; L.V[i * 3 + 2] = X[t + 2] / 1000; L.PH[i] = X[t + 3] / 30000; L.FL[i] = X[t + 4];
     }
-    locoFeatures(); L.ready = true;
+    if (D.gait) await gaitLoad(D.gait); locoFeatures(); if (L.G) gaitFeatures(); L.ready = true;
   } catch (e) { console.warn('loco unavailable:', e && e.message); } finally { MOMA.busy = false; }
+}
+async function gaitLoad(g) {
+  const u8 = await chInflate(g.data), X = new Int16Array(u8.buffer, u8.byteOffset, u8.length >> 1), n = g.n, nr = g.v.length, w = 3 + GBN * 3, G = { fam: {}, v: g.v, cad: g.cad, st: g.st, n, D: new Float32Array(nr * n * GTN) };
+  for (const [k, a, c] of g.fam) G.fam[k] = [a, c];
+  for (let r = 0; r < nr; r++) for (let i = 0; i < n; i++) {
+    const s = (r * n + i) * w, o = (r * n + i) * GTN; if (i) for (let k = 0; k < w; k++) X[s + k] += X[s - w + k];
+    for (let k = 0; k < 3; k++) G.D[o + k] = X[s + k] / 8000;
+    for (let b = 0; b < GBN; b++) { const x = X[s + 3 + b * 3] / 32767, y = X[s + 4 + b * 3] / 32767, z = X[s + 5 + b * 3] / 32767, q = o + 3 + b * 4; G.D[q] = x; G.D[q + 1] = y; G.D[q + 2] = z; G.D[q + 3] = Math.sqrt(Math.max(0, 1 - x * x - y * y - z * z)); }
+  }
+  G.tb = ['Spine', 'Spine1', 'Spine2', 'Neck', 'Head'].map(b => CHR.B[b]); MOMA.G = G;
+}
+// which two speeds of a family lie round v, and how far between them
+const _gr = [0, 0, 0];
+function gaitRow(fam, v) { const G = MOMA.G, [a, c] = G.fam[fam]; let i = a; while (i < a + c - 2 && G.v[i + 1] < v) i++; _gr[0] = i; _gr[1] = i + 1; _gr[2] = clamp((v - G.v[i]) / (G.v[i + 1] - G.v[i]), 0, 1); return _gr; }
+const gaitCad = (fam, v) => { const [i, j, u] = gaitRow(fam, v), G = MOMA.G; return lerp(G.cad[i], G.cad[j], u); };
+// the stride of speed v at phase ph: hips and legs into out (as a stored pose), spine to head into tor
+function gaitAt(fam, v, ph, out, tor) {
+  const G = MOMA.G, n = G.n, D = G.D, [ra, rb, u] = gaitRow(fam, v), x = (ph - Math.floor(ph)) * n, i = Math.floor(x) % n, j = (i + 1) % n, t = x - Math.floor(x);
+  const o = [(ra * n + i) * GTN, (ra * n + j) * GTN, (rb * n + i) * GTN, (rb * n + j) * GTN], w = [(1 - u) * (1 - t), (1 - u) * t, u * (1 - t), u * t];
+  for (let k = 0; k < 3; k++) out[k] = D[o[0] + k] * w[0] + D[o[1] + k] * w[1] + D[o[2] + k] * w[2] + D[o[3] + k] * w[3];
+  for (let b = 0; b < GBN; b++) {
+    const s = 3 + b * 4, a0 = o[0] + s; let X = 0, Y = 0, Z = 0, W = 0;
+    for (let c = 0; c < 4; c++) { const a = o[c] + s, g = D[a0] * D[a] + D[a0 + 1] * D[a + 1] + D[a0 + 2] * D[a + 2] + D[a0 + 3] * D[a + 3] < 0 ? -w[c] : w[c]; X += D[a] * g; Y += D[a + 1] * g; Z += D[a + 2] * g; W += D[a + 3] * g; }
+    const l = 1 / (Math.hypot(X, Y, Z, W) || 1), q = b < MQ ? out : tor, p = b < MQ ? s : (b - MQ) * 4; if (!q) continue; q[p] = X * l; q[p + 1] = Y * l; q[p + 2] = Z * l; q[p + 3] = W * l;
+  }
+  return out;
+}
+// the feet of every stride at 32 moments, in the search's own measure
+function gaitFeatures() {
+  const L = MOMA, G = L.G, nr = G.v.length, F = G.F = new Float32Array(nr * GPH * 12), p = new Float32Array(MPN), fam = (r) => { for (const k in G.fam) if (r >= G.fam[k][0] && r < G.fam[k][0] + G.fam[k][1]) return k; };
+  for (let r = 0; r < nr; r++) for (let i = 0; i < GPH; i++) {
+    const o = (r * GPH + i) * 12, ph = i / GPH, k = fam(r), A = (d, s) => locoAnkle(gaitAt(k, G.v[r], ph + d, p, null), 0, s), dph = 0.01, f = G.cad[r] / 2 / (2 * dph);
+    for (let s = 0; s < 2; s++) { const a = A(-dph, s), b = A(dph, s), c = A(0, s); for (let q = 0; q < 3; q++) { F[o + s * 3 + q] = (c[q] - L.mu[10 + s * 3 + q]) * L.w[10 + s * 3 + q]; F[o + 6 + s * 3 + q] = ((b[q] - a[q]) * f - L.mu[16 + s * 3 + q]) * L.w[16 + s * 3 + q]; } }
+  }
 }
 // ankles of a stored pose in the character's own space
 function locoAnkle(P, o, right) {
@@ -14594,7 +14636,7 @@ function locoSearch(q, cur, best) {
   MOMA.cost = best; return bi;
 }
 function locoNew() {
-  return { on: false, i: 0, mir: false, f: 0, t: 0, x: new Float32Array(3 + MQ * 3), v: new Float32Array(3 + MQ * 3), L: new Float32Array(MPN), Lp: new Float32Array(MPN), has: 0, ow: 0, warp: 1, up: 0, stop: 0, pv: null, a: [0, 0], w: 0, fl: 3,
+  return { on: false, g: 0, ph: 0, gv: 0, fam: 'run', k: 0, big: false, dir: 1, T: new Float32Array(20), i: 0, mir: false, f: 0, t: 0, x: new Float32Array(3 + MQ * 3), v: new Float32Array(3 + MQ * 3), L: new Float32Array(MPN), Lp: new Float32Array(MPN), has: 0, ow: 0, warp: 1, up: 0, stop: 0, pv: null, a: [0, 0], w: 0, fl: 3,
     ft: [0, 1].map(() => ({ lk: false, x: 0, z: 0, y: 0, ox: 0, oz: 0, oy: 0, g: 0, st: -1, sx: 0, sz: 0, sy: 0, hit: false })), pd: 0, ext: 0, sq: 0, sv: 0, air: 0, lx: 0, lz: 0 };
 }
 // a stored pose at frame f (with fraction), mirrored if asked
@@ -14631,8 +14673,6 @@ function locoSettle(m, src, dt, half) {
   }
   if (!m.has) m.Lp.set(L); m.has = 1;
 }
-// game speeds are higher than anybody's in the recordings: the nearest natural pace, then quicker and longer steps
-const locoPace = (v) => (v < 2 ? v : Math.min(2 + (v - 2) * 0.46, 4.9));
 // which way, how fast, how hard he speeds up or turns
 function locoFeel(e, C, m, dt) {
   const b = e.body, vx = b.v[0], vz = b.v[2], sp = Math.hypot(vx, vz);
@@ -14641,41 +14681,76 @@ function locoFeel(e, C, m, dt) {
   if (sp > 0.35) { const y = Math.atan2(-vx, -vz), d = angWrap(y - m.mv); m.w += (clamp(d / dt, -6, 6) - m.w) * (1 - Math.exp(-dt * 9)); m.mv = y; } else m.w *= Math.exp(-dt * 9);
   return sp;
 }
-// the lower body from the recordings; returns true while it is in charge
+// what is played now, d seconds later: a stride of the gait table, or a recording
+function locoSrc(m, d, rate, out, tor) { return m.g ? gaitAt(m.fam, m.gv, m.ph + d * rate, out, tor) : locoAt(Math.min(m.f + d * rate, MOMA.E[m.i]), m.mir, out); }
+// the lower body from the strides and recordings; returns true while it is in charge
 function locoLower(e, C, m, st, dt, S) {
-  const L = MOMA, sp = st.sp, ok = !st.rev && (st.k === 'walk' || st.k === 'walkAim' || st.k === 'run' || st.k === 'sprint' || ((st.k === 'idle' || st.k === 'aim') && m.on));
+  const L = MOMA, G = L.G, sp = st.sp, low = st.k.startsWith('crouch'), bk = !!G && (st.rev || st.k === 'crouchBack'), own = !!G && (bk || low), ok = own || !st.rev && (st.k === 'walk' || st.k === 'walkAim' || st.k === 'run' || st.k === 'sprint' || ((st.k === 'idle' || st.k === 'aim') && m.on) || (st.k === 'kneel' && m.on && m.fam[0] === 'c'));
   if (ok && sp < 0.35) { m.stop += dt; } else m.stop = 0;
-  const go = ok && m.stop < 0.55;
-  if (!go) { if (m.on) { m.on = false; locoGet(S, _ls); locoBlend(m, _ls, null, dt); } return false; }
-  const U = CHR.sc * (CHR.bL || 1), T = C.yawL + m.ow, dy = sp > 0.35 ? angWrap(m.mv - T) : 0, v0 = locoPace(sp) / CHR.sc, vf = locoPace(Math.hypot(e.body.v[0] + m.a[0] * 0.14, e.body.v[2] + m.a[1] * 0.14)) / CHR.sc;
-  let fresh = false; m.t -= dt;
-  const end = L.E[m.i] - 1.01;
-  if (!m.on || m.t <= 0 || m.f >= end) {
+  const go = ok && m.stop < ('bc'.includes(m.fam[0]) ? 0.1 : 0.55); m.k = damp(m.k, go && !low && sp > 0.35 ? 1 : 0, 9, dt);
+  if (!go) { if (m.on) { m.on = false; locoGet(S, _ls); locoBlend(m, _ls, null, dt); } if (m.k > 0.01) gaitAt(m.fam, m.gv, m.ph, _lt, m.T); return false; }
+  const U = CHR.sc * (CHR.bL || 1), T = C.yawL + m.ow, dy = sp > 0.35 ? angWrap(m.mv - T) : 0, vm = MOMAK.clipMax, vn = Math.hypot(e.body.v[0] + m.a[0] * 0.14, e.body.v[2] + m.a[1] * 0.14), v0 = Math.min(sp, vm) / U, vf = Math.min(vn, vm) / U;
+  let fresh = !m.on; m.t -= dt; m.gv = m.on ? damp(m.gv, Math.max(sp, 0.62), 16, dt) : Math.max(lerp(sp, vn, 0.5), 0.62);
+  const fam = own || (sp < 0.35 && 'bc'.includes(m.fam[0])) ? low ? (st.k === 'crouchWalkAim' ? 'caim' : 'clow') : bk ? (m.fam === 'bwalk' ? m.gv > 2.15 : m.gv > 1.95) ? 'brun' : 'bwalk' : m.fam
+    : (m.fam.endsWith('walk') ? m.gv > MOMAK.walkUp : m.gv >= MOMAK.runDown) ? 'run' : 'walk';
+  if (sp > 0.35) m.dir = bk ? -1 : 1;
+  if (own && m.on && !m.g) { m.g = 1; fresh = true; m.ph = m.up - 0.11; }   // backwards and crouched there are only the strides
+  if (fam !== m.fam) { m.fam = fam; if (m.g) fresh = true; }
+  const end = L.E[m.i] - 1.01, F = L.F;
+  if (!own && m.fam[0] !== 'b' && m.fam[0] !== 'c' && (!m.on || m.t <= 0 || (!m.g && m.f >= end))) {
     // the wanted path
     const q = _lq; let x = 0, z = 0; for (let k = 1; k <= 18; k++) { const t = k / 30, y = clamp(dy * Math.exp(-t * 4) + m.w * t * 0.8, -1.4, 1.4), v = lerp(v0, vf, Math.min(1, t / 0.25)); x -= Math.sin(y) * v / 30; z -= Math.cos(y) * v / 30; if (k % 6 === 0) { const j = k / 6 - 1; q[j * 2] = x; q[j * 2 + 1] = z; if (j) q[5 + j] = Math.sin(y); } }
     q[8] = -Math.sin(dy) * v0; q[9] = -Math.cos(dy) * v0;
-    if (m.on) { const fi = Math.min(Math.round(m.f), L.E[m.i]), r = (m.mir ? L.n + fi : fi) * MFN; for (let k = 10; k < MFN; k++) q[k] = L.F[r + k]; }
-    else { locoGet(S, _ls); for (let s = 0; s < 2; s++) { const a = locoAnkle(_ls, 0, s); for (let c = 0; c < 3; c++) { q[10 + s * 3 + c] = a[c]; q[16 + s * 3 + c] = 0; } } }
-    for (let k = 0; k < MFN; k++) if (k < 10 || !m.on) q[k] = (q[k] - L.mu[k]) * L.w[k];
-    let cur = 1e9, fi = Math.round(m.f);
-    if (m.on && m.f < end) { const r = (m.mir ? L.n + fi : fi) * MFN; cur = 0; for (let k = 0; k < 10; k++) { const d = L.F[r + k] - q[k]; cur += d * d; } }
-    const bi = locoSearch(q, 0, cur * MOMAK.keep);
-    if (bi >= 0) { const mir = bi >= L.n, f = mir ? bi - L.n : bi; if (!m.on || mir !== m.mir || Math.abs(f - m.f) > 4) { m.i = f; m.f = f; m.mir = mir; fresh = true; } }
-    else if (m.f >= end) { m.f = Math.min(m.f, L.E[m.i]); }
-    m.t = MOMAK.every + (m.f % 3) * 0.01;
+    // how far the steady stride, straight on at this speed, is from it
+    let way = 0; const gs = Math.min(m.gv, vm) / U, gx = [0, -gs * 0.2, 0, -gs * 0.4, 0, -gs * 0.6, 0, 0, 0, -gs]; for (let k = 0; k < 10; k++) { const d = (q[k] - gx[k]) * L.w[k]; way += d * d; }
+    const fi = Math.min(Math.round(m.f), L.E[m.i]), feet = (o, A) => { let c = 0; for (let k = 0; k < 12; k++) { const d = A[o + k] - q[10 + k]; c += d * d; } return c; };
+    if (m.on && m.g) { const [ra, rb, u] = gaitRow(m.fam, m.gv), o = ((u < 0.5 ? ra : rb) * GPH + Math.round((m.ph - Math.floor(m.ph)) * GPH) % GPH) * 12; for (let k = 0; k < 12; k++) q[10 + k] = G.F[o + k]; }
+    else if (m.on) { const r = (m.mir ? L.n + fi : fi) * MFN; for (let k = 10; k < MFN; k++) q[k] = F[r + k]; }
+    else { locoGet(S, _ls); for (let s = 0; s < 2; s++) { const a = locoAnkle(_ls, 0, s); for (let c = 0; c < 3; c++) { q[10 + s * 3 + c] = a[c]; q[16 + s * 3 + c] = 0; } } for (let k = 10; k < MFN; k++) q[k] = (q[k] - L.mu[k]) * L.w[k]; }
+    for (let k = 0; k < 10; k++) q[k] = (q[k] - L.mu[k]) * L.w[k];
+    // best of: carry on, the stride at its best moment, any recorded moment
+    let cost = 1e9, pick = 0, gp = m.ph;
+    if (m.on && m.g) cost = way * MOMAK.stay;
+    else {
+      if (m.on && m.f < end) { const r = (m.mir ? L.n + fi : fi) * MFN; cost = 0; for (let k = 0; k < 10; k++) { const d = F[r + k] - q[k]; cost += d * d; } cost *= MOMAK.keep; }
+      const [ra, rb, u] = gaitRow(m.fam, m.gv), r = (u < 0.5 ? ra : rb) * GPH; let b = 1e9; for (let i = 0; i < GPH; i++) { const c = feet((r + i) * 12, G.F); if (c < b) { b = c; gp = i / GPH; } }
+      if (m.big || way * MOMAK.stay + b * 0.6 < cost || (!m.on && vn > 2)) { cost = way * MOMAK.stay + b * 0.6; pick = 1; }
+    }
+    if (sp < vm && !m.big && !(m.on && m.g && way < 0.6)) { const bi = locoSearch(q, 0, cost); if (bi >= 0) { const mir = bi >= L.n, f = mir ? bi - L.n : bi; pick = 0; if (!m.on || m.g || mir !== m.mir || Math.abs(f - m.f) > 4) { m.g = 0; m.i = f; m.f = f; m.mir = mir; fresh = true; } } }
+    if (pick) { if (!m.g || !m.on) { m.ph = gp; fresh = true; } m.g = 1; }
+    else if (!m.g && m.f >= end) m.f = Math.min(m.f, L.E[m.i]);
+    m.t = MOMAK.every + (e.id || 0) % 3 * 0.01; m.big = false;
   }
-  // his pace against the recording's: part quicker steps, part longer ones
-  const fi = Math.min(Math.round(m.f), L.E[m.i]) * 3, vc = Math.hypot(L.V[fi], L.V[fi + 1]) * U, k = sp / Math.max(vc, 0.4), rate = m.stop > 0 ? 1.5 : clamp(Math.pow(Math.max(k, 0.01), 0.5), 0.8, 1.42), wr = m.stop > 0 ? 1 : clamp(k / rate, MOMAK.warpMin, MOMAK.warpMax);
-  m.warp = damp(m.warp, wr, 14, dt);
-  const f0 = m.f; m.f = Math.min(m.f + dt * 30 * rate, L.E[m.i]); locoAt(m.f, m.mir, _ls);
-  if (fresh || !m.on) {
-    locoAt(Math.min(m.f + 1, L.E[m.i]), m.mir, _lt); const sv = _d1.slice(); for (let c = 0; c < 3; c++) sv[c] = (_lt[c] - _ls[c]) * 30 * rate; for (let b = 0; b < MQ; b++) { locoDiff(_lt, _ls, 3 + b * 4, sv, 3 + b * 3); for (let c = 0; c < 3; c++) sv[3 + b * 3 + c] *= 30 * rate; }
+  if (own && !m.on) {   // setting off: the moment of the stride that fits how the feet stand now
+    locoGet(S, _ls); const a = [locoAnkle(_ls, 0, 0), locoAnkle(_ls, 0, 1)]; let b = 1e9; for (let i = 0; i < 16; i++) { gaitAt(m.fam, m.gv, i / 16, _lt, null); let c = 0; for (let s = 0; s < 2; s++) { const p = locoAnkle(_lt, 0, s); for (let k = 0; k < 3; k++) c += (p[k] - a[s][k]) ** 2; } if (c < b) { b = c; m.ph = i / 16; } } m.g = 1;
+  }
+  let rate, wr = 1;
+  if (m.g) { rate = gaitCad(m.fam, m.gv) / 2 * m.dir; wr = clamp(sp / m.gv, 0.25, 1.5); m.ph += dt * rate; m.ph -= Math.floor(m.ph); }
+  else {
+    // his pace against the recording's: part quicker steps, part longer ones
+    const fi = Math.min(Math.round(m.f), L.E[m.i]) * 3, vc = Math.hypot(L.V[fi], L.V[fi + 1]) * U, k = sp / Math.max(vc, 0.4), r = m.stop > 0 ? 1.5 : clamp(Math.pow(Math.max(k, 0.01), 0.5), 0.8, 1.42); rate = 30 * r;
+    wr = m.stop > 0 ? 1 : clamp(k / r, MOMAK.warpMin, MOMAK.warpMax); if (k / r > MOMAK.warpMax && sp > 2) { m.big = true; m.t = 0; }   // too slow a recording for this: back to the strides
+    m.f = Math.min(m.f + dt * rate, L.E[m.i]);
+  }
+  m.warp = fresh && m.g ? wr : damp(m.warp, wr, 14, dt); locoSrc(m, 0, rate, _ls, m.T);
+  if (fresh) {
+    locoSrc(m, 1 / 30, rate, _lt, null); const sv = _d1.slice(); for (let c = 0; c < 3; c++) sv[c] = (_lt[c] - _ls[c]) * 30; for (let b = 0; b < MQ; b++) { locoDiff(_lt, _ls, 3 + b * 4, sv, 3 + b * 3); for (let c = 0; c < 3; c++) sv[3 + b * 3 + c] *= 30; }
     locoBlend(m, _ls, sv, dt);
   }
   // stride phase for the arms and chest, following smoothly over jumps
-  const i = Math.floor(m.f), ph = L.PH[i] + (m.mir ? 0.5 : 0) + (m.f - i) * 0.5 / 11; if (!m.on) m.up = ph; m.up += dt * 30 * rate / 22; { let d = (ph - m.up) % 1; if (d > 0.5) d -= 1; if (d < -0.5) d += 1; m.up += d * (1 - Math.exp(-dt * 14)); }
-  const fl = L.FL[Math.min(Math.round(m.f), L.E[m.i])]; m.fl = m.mir ? (fl & 1) << 1 | fl >> 1 & 1 : fl;
+  const i = Math.floor(m.f), ph = m.g ? m.ph + 0.11 : L.PH[i] + (m.mir ? 0.5 : 0) + (m.f - i) * 0.5 / 11; if (!m.on) m.up = ph; m.up += dt * (m.g ? rate : rate / 22); { let d = (ph - m.up) % 1; if (d > 0.5) d -= 1; if (d < -0.5) d += 1; m.up += d * (1 - Math.exp(-dt * 14)); }
+  if (m.g) { const [ra, rb, u] = gaitRow(m.fam, m.gv), s2 = lerp(G.st[ra], G.st[rb], u) / 2, h = (m.ph + 0.5) % 1; m.fl = (m.ph < s2 || m.ph > 1 - (0.5 - s2) * 0 - 0.001 ? 1 : 0) | (h < s2 ? 2 : 0) | (s2 > 0.5 ? (m.ph < s2 - 0.5 ? 2 : 0) | (h < s2 - 0.5 ? 1 : 0) : 0); }
+  else { gaitAt(m.fam, m.gv, m.up - 0.11, _lt, m.T); const fl = L.FL[Math.min(Math.round(m.f), L.E[m.i])]; m.fl = m.mir ? (fl & 1) << 1 | fl >> 1 & 1 : fl; }
   m.on = true; return true;
+}
+// chest, neck and head of a running soldier. Carrying the weapon (c = 1) they are the runner's own, and the arms with the
+// weapon ride on them; aiming (c = 0) the arms and head keep to the target while the back leans into the run
+const _q0 = [0, 0, 0, 1];
+function locoTorso(m, S, c) {
+  const k = m.k; if (k < 0.01 || !MOMA.G) return; const T = m.T, tb = MOMA.G.tb, nb = ANIM.nb, g = (a, o) => [a[o], a[o + 1], a[o + 2], a[o + 3]], put = (o, q) => { S[o] = q[0]; S[o + 1] = q[1]; S[o + 2] = q[2]; S[o + 3] = q[3]; };
+  const ch = 3 + tb[2] * 4, d = qMul(g(T, 8), qConj(g(S, ch))), ln = m.dir < 0 ? 0 : Math.min(MOMAK.aimLeanMax, Math.max(0, m.gv - 1.5) * MOMAK.aimLean), D = qSlerpN(_q0, d, c * k);
+  for (let i = 0; i < 5; i++) { const o = 3 + tb[i] * 4, s = g(S, o), a = i < 4 ? qMul(qAxis([1, 0, 0], -ln * [0.5, 0.8, 1, 0.5][i]), s) : s; put(o, qSlerpN(s, qSlerpN(a, g(T, i * 4), c), k)); }
+  if (c * k > 0.01) for (let b = 0; b < nb; b++) if (CH_MASK[b] === 2 && !tb.includes(b)) { const o = 3 + b * 4; put(o, qMul(D, g(S, o))); }
 }
 // time of an arm clip at the stride phase
 function locoClipT(k, m) { const l = MOMA.loops[k], c = ANIM.clips[k]; if (!l) return -1; let u = (m.up - l[0]) / l[1]; u -= Math.floor(u); return u * c.dur; }
@@ -14723,6 +14798,8 @@ function locoFeet(e, ch, C, m, st, dt) {
     }
     f.g = damp(f.g, g, con ? 26 : 14, dt); f.sl = damp(f.sl || 0, con ? sl : 0, 14, dt);
     if (con || still) low = Math.min(low, f.g);
+    // whatever the blend, the sole stays above the ground
+    if (!air) { const qf = chQ(ch, S.ft), sg = s ? 1 : -1, he = qRot(qf, [sg * 0.004, -CHR.ankle * K, 0.062]), so = Math.min(he[1] + A[1], T[1] - 0.006, T[1] + (chP(ch, S.tip)[1] - T[1]) * 1.1 - 0.004) - base[1]; if (so < 0) A[1] -= so; }
     F.push({ S, f, x: tx, y: A[1] + f.g + lift, z: tz, con });
   }
   m.pd = damp(m.pd, clamp(low, -0.45, 0), 11, dt);
