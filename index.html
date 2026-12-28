@@ -1549,6 +1549,425 @@ function qbDraw(qb) {
   gl.drawArrays(gl.TRIANGLES, 0, qb.n * 6);
 }
 
+// ---- 02c_realworld.js ----
+// ===== The realistic world: scanned materials, light baked by ray tracing, photographed leaves, grass, a real sky =====
+// A map made this way comes as files in rw/ (built offline, see the project's memory: "realistic world build"):
+//   <map>.json     the mesh in 8 m cells (big pieces first in each cell), leaf cards, grass tufts, light probes
+//   <map>_lm.json  light maps: the light that reaches a surface after bouncing (sky + walls + ground; the sun itself stays
+//                  on the live shadow map), how much sky each spot sees, and the direction most of that light comes from
+//   m/<name>.json  one material: colour + height, normal + roughness + shade, as ASTC blocks (the sharp levels; <map>_lo.json has the small ones)
+// Collision, navigation and bullets still use the boxes of buildMap(): the picture changed, the fight did not.
+// Texture units: 9 material colour, 10 material normals, 11 + 12 light maps, 13 splat picture of the ground, 8 sky,
+// (the foliage atlas shares 9 and 10 while the leaves are drawn).
+const RWF = /*RWF*/{"m":{"grass":"m/grass.53262608f8.json","soil":"m/soil.32aab07f17.json","mud":"m/mud.03ef8817b4.json","cobble":"m/cobble.8d7f137799.json","gravel":"m/gravel.b624b8186b.json","stone":"m/stone.65dc77b6dc.json","drystone":"m/drystone.ed0dfb501c.json","ashlar":"m/ashlar.f9cd376b56.json","plaster":"m/plaster.f4f49fc20f.json","peel":"m/peel.8ce330b4fa.json","brick":"m/brick.2f44316613.json","rooftile":"m/rooftile.b9452b46dd.json","slate":"m/slate.4177592d3f.json","barn":"m/barn.dc270c32d9.json","floor":"m/floor.7bbff80b6c.json","beam":"m/beam.5c9fc558c4.json","paint":"m/paint.872db602e2.json","wood":"m/wood.d184a497f8.json","rust":"m/rust.7e4afb2432.json","metal":"m/metal.51d3494549.json","burlap":"m/burlap.33bce7ad84.json","straw":"m/straw.8a95ca67de.json","bark":"m/bark.50c92f6895.json","rubble":"m/rubble.c1f6d2cbed.json","flag":"m/flag.2e16175400.json","checker":"m/checker.1bc1ba9fec.json","linen":"m/linen.9a9a6f1642.json","steel":"m/steel.4f3ab218f9.json","hedge":"m/hedge.848144b05b.json","honey":"m/honey.dca90cde2d.json","brass":"m/brass.376296a26f.json","plain":"m/plain.c1995b0cb6.json","fol0":"m/fol0.872c1ed934.json","fol1":"m/fol1.48dc54f8a4.json","fol2":"m/fol2.40e140932b.json","fol3":"m/fol3.cf7155eb46.json","fol4":"m/fol4.85b6f0929b.json","fol5":"m/fol5.fa37e20204.json","fol6":"m/fol6.275985950f.json","fol7":"m/fol7.660d254767.json"},"village":{"map":"village.4f2caed55d.json","lm":"village_lm.e68bdc4446.json","lo":"village_lo.786ff76b01.json","env":{"sunDir":[0.618764,0.359282,0.698604],"sunCol":[3.0,2.36,1.66],"sky":[0.46,0.47,0.52],"gnd":[0.17,0.15,0.12],"fog":[0.5,0.52,0.58],"fogSun":[1.15,0.92,0.66],"fogDen":0.0022,"lbox":[-40,-1,-29,40,12,29],"wet":1,"cloud":0.0,"expo":1.0},"splat":"village_splat.438cd1061b.webp","sky":"village_sky.d1103c4728.json"},"astc":"astc.eb096680f5.json"}/*RWF*/;
+const RW = { cur: null, sets: {}, astc: undefined, lodK: 250, grassR: 16, hq: false, expo: 1, off: false };
+// the light the village had before: the supermarket and what is baked for it start from this
+const ENV0 = { sunDir: vnorm([0.62, 0.36, 0.7]), sunCol: [2.5, 2.0, 1.45], sky: [0.36, 0.4, 0.48], gnd: [0.2, 0.18, 0.15], fog: [0.42, 0.38, 0.33], fogDen: 0.0042, zen: [0.16, 0.22, 0.33], hor: [0.62, 0.55, 0.46] };
+const rwAstc = () => RW.astc !== undefined ? RW.astc : (RW.astc = gl.getExtension('WEBGL_compressed_texture_astc'));
+// -- unpacking --
+// Long texts that start with ~ in these files are packed bytes: two signs out of 93 carry 13 bits (the smallest a .json file allows).
+// ~d = deflate, ~p = deflate of ASTC blocks laid out byte place by byte place, ~r = as they are; then four signs of length.
+// All of it runs in a worker, so that nothing stutters; graphics chips that cannot read ASTC (most computers) get the
+// pictures as plain pixels from a small decoder (rw/astc.<hash>.json, WebAssembly).
+function rwUnpacker() {
+  const T = new Uint8Array(128); for (let i = 0, c = 32; i < 93; c++) if (c !== 34 && c !== 92) T[c] = i++;
+  const bytes = (s) => {
+    let n = 0; for (let i = 2; i < 6; i++) n = n * 93 + T[s.charCodeAt(i)];
+    const o = new Uint8Array(n); let a = 0, k = 0, w = 0; for (let i = 6; w < n; i += 2) { a |= (T[s.charCodeAt(i)] * 93 + T[s.charCodeAt(i + 1)]) << k; k += 13; while (k >= 8 && w < n) { o[w++] = a & 255; a >>>= 8; k -= 8; } } return o;
+  };
+  // a small inflater for browsers without DecompressionStream (iOS before 16.4)
+  function rwTinf(s) {
+    let out = new Uint8Array(s.length * 4), n = 0, p = 0, bb = 0, bn = 0;
+    const need = (k) => { if (n + k > out.length) { const b = new Uint8Array(Math.max(out.length * 2, n + k)); b.set(out); out = b; } };
+    const bits = (k) => { while (bn < k) { bb |= s[p++] << bn; bn += 8; } const v = bb & ((1 << k) - 1); bb >>>= k; bn -= k; return v; };
+    const tree = (L) => { const c = new Uint16Array(16), o = new Uint16Array(16), y = new Uint16Array(L.length); for (const l of L) c[l]++; c[0] = 0; for (let i = 1; i < 16; i++) o[i] = o[i - 1] + c[i - 1]; for (let i = 0; i < L.length; i++) if (L[i]) y[o[L[i]]++] = i; return { c, y }; };
+    const sym = (t) => { let code = 0, first = 0, idx = 0; for (let l = 1; l < 16; l++) { code |= bits(1); const c = t.c[l]; if (code - c < first) return t.y[idx + (code - first)]; idx += c; first = (first + c) << 1; code <<= 1; } throw new Error('inflate'); };
+    const LB = [3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258], LX = [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0];
+    const DB = [1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577], DX = [0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13], OR = [16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15];
+    const fl = new Uint8Array(288).fill(8); fl.fill(9, 144, 256); fl.fill(7, 256, 280); const FT = tree(fl), FD = tree(new Uint8Array(30).fill(5));
+    for (let last = 0; !last;) {
+      last = bits(1); const ty = bits(2);
+      if (ty === 0) { bb = bn = 0; const l = s[p] | s[p + 1] << 8; p += 4; need(l); out.set(s.subarray(p, p + l), n); n += l; p += l; continue; }
+      let lt = FT, dt = FD;
+      if (ty === 2) { const hl = bits(5) + 257, hd = bits(5) + 1, hc = bits(4) + 4, cl = new Uint8Array(19); for (let i = 0; i < hc; i++) cl[OR[i]] = bits(3); const ct = tree(cl), L = new Uint8Array(hl + hd); for (let i = 0; i < hl + hd;) { const q = sym(ct); if (q < 16) L[i++] = q; else { const v = q === 16 ? L[i - 1] : 0; let r = q === 16 ? 3 + bits(2) : q === 17 ? 3 + bits(3) : 11 + bits(7); while (r--) L[i++] = v; } } lt = tree(L.subarray(0, hl)); dt = tree(L.subarray(hl)); }
+      for (;;) { const q = sym(lt); if (q < 256) { need(1); out[n++] = q; } else if (q === 256) break; else { const l = LB[q - 257] + bits(LX[q - 257]), dq = sym(dt), d = DB[dq] + bits(DX[dq]); need(l); for (let i = 0; i < l; i++, n++) out[n] = out[n - d]; } }
+    }
+    return out.subarray(0, n);
+  }
+  const inflate = async (u8) => {
+    if (typeof DecompressionStream === 'function') {
+      try { return new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()); } catch (e) { /* an older browser without the raw kind */ }
+    }
+    return rwTinf(u8);
+  };
+  const open = async (s) => {
+    let b = bytes(s); if (s[1] === 'r') return b; b = await inflate(b); if (s[1] !== 'p') return b;
+    const n = b.length >> 4, o = new Uint8Array(b.length); for (let k = 0; k < 16; k++) for (let i = 0, q = k * n, j = k; i < n; i++, j += 16) o[j] = b[q + i]; return o;
+  };
+  let X = null; const pixels = (d, w, h) => {
+    const p = (X.base() + 15) & ~15, q = p + d.length, need = q + w * h * 4, M = X.memory; if (M.buffer.byteLength < need) M.grow(Math.ceil((need - M.buffer.byteLength) / 65536));
+    new Uint8Array(M.buffer).set(d, p); X.decode(p, w, h, 6, 6, q); return new Uint8Array(M.buffer).slice(q, need);
+  };
+  const walk = async (o, dec, out) => {
+    if (typeof o === 'string') { if (o[0] !== '~') return o; const b = await open(o); out.push(b.buffer); return b; }
+    if (Array.isArray(o)) { if (typeof o[0] === 'string' && o[0][0] === '~') for (let i = 0; i < o.length; i++) o[i] = await walk(o[i], dec, out); return o; }
+    if (o && typeof o === 'object') {
+      for (const k in o) { o[k] = await walk(o[k], dec, out); if (dec && o.px && Array.isArray(o[k]) && o[k][0] instanceof Uint8Array) o[k] = o[k].map((b, i) => { const r = pixels(b, Math.max(1, o.px[0] >> i), Math.max(1, o.px[1] >> i)); out.push(r.buffer); return r; }); }
+    }
+    return o;
+  };
+  return async (blob, wasm) => {
+    if (wasm && !X) { const w = JSON.parse(await wasm.text()); X = (await WebAssembly.instantiate(await open(w.wasm), {})).instance.exports; }
+    const out = [], j = await walk(JSON.parse(await blob.text()), !!wasm, out); return [j, out];
+  };
+}
+const RWK = { w: null, n: 0, id: 0, wait: new Map(), here: null, wasm: null, t: 0 };
+function rwOpen(blob) {
+  const go = async () => {
+    const wasm = rwAstc() ? null : RWK.wasm || (RWK.wasm = SSL.get('rw/' + RWF.astc)); const W = wasm && await wasm;
+    if (RWK.w === null) {
+      try {
+        const src = 'const U = (' + rwUnpacker + ')(); onmessage = async (e) => { const m = e.data; try { const [j, o] = await U(m.b, m.w); postMessage({ id: m.id, j }, [...new Set(o)]); } catch (x) { postMessage({ id: m.id, e: String(x && x.message || x) }); } };';
+        const u = URL.createObjectURL(new Blob([src], { type: 'text/javascript' })); RWK.w = Array.from({ length: (navigator.hardwareConcurrency || 2) > 3 ? 2 : 1 }, () => {
+          const w = new Worker(u); w.onmessage = (e) => { const p = RWK.wait.get(e.data.id); RWK.wait.delete(e.data.id); if (p) e.data.e ? p.no(new Error(e.data.e)) : p.ok(e.data.j); };
+          w.onerror = () => { RWK.w = false; for (const p of RWK.wait.values()) p.no(new Error('worker')); RWK.wait.clear(); }; return w;
+        });
+      } catch (e) { RWK.w = false; }
+    }
+    if (RWK.w) try { return await new Promise((ok, no) => { const id = ++RWK.id; RWK.wait.set(id, { ok, no }); RWK.w[id % RWK.w.length].postMessage({ id, b: blob, w: W }); }); } catch (e) { console.warn('rw worker', e.message); RWK.w = false; }
+    return (await (RWK.here || (RWK.here = rwUnpacker()))(blob, W))[0];   // no worker: the same work here
+  };
+  RWK.n++; return go().finally(() => { if (!--RWK.n) { clearTimeout(RWK.t); RWK.t = setTimeout(() => { if (!RWK.n && RWK.w) { RWK.w.forEach(w => w.terminate()); RWK.w = null; RWK.here = null; } }, 8000); } });
+}
+// columns of numbers stored as differences to the previous row, sign folded in, byte by byte
+function rwDelta(b, n, k) {
+  const N = n * k, o = new Int32Array(N);
+  for (let c = 0; c < k; c++) { let v = 0; const q = c * n; for (let i = 0; i < n; i++) { const j = q + i, z = (b[j] | b[N + j] << 8 | b[2 * N + j] << 16 | b[3 * N + j] << 24) >>> 0; v += (z >>> 1) ^ -(z & 1); o[i * k + c] = v; } }
+  return o;
+}
+const rwJson = async (f) => { let t = 0; return rwOpen(await SSL.get('rw/' + f, 0, () => { const n = performance.now(); if (RW.tick && n - t > 400) { t = n; RW.tick(); } })); };   // RW.tick: the loading screen hears that bytes still arrive
+// -- textures --
+const RWI = { colorSpaceConversion: 'none', premultiplyAlpha: 'none' };
+function rwParam(tg, wrap, aniso, mip = true) {
+  gl.texParameteri(tg, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR); gl.texParameteri(tg, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(tg, gl.TEXTURE_WRAP_S, wrap); gl.texParameteri(tg, gl.TEXTURE_WRAP_T, wrap);
+  const ext = aniso > 1 && gl.getExtension('EXT_texture_filter_anisotropic'); if (ext) gl.texParameterf(tg, ext.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(aniso, gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+}
+const rwLv = (s) => Math.floor(Math.log2(s)) + 1;
+// an array of square pictures; phones get the small levels first and the sharp ones while the player is already in the menu
+function rwArray(n, size, srgb, wrap, aniso) {
+  const A = rwAstc(), t = gl.createTexture(), T = gl.TEXTURE_2D_ARRAY, fmt = A ? (srgb ? A.COMPRESSED_SRGB8_ALPHA8_ASTC_6x6_KHR : A.COMPRESSED_RGBA_ASTC_6x6_KHR) : (srgb ? gl.SRGB8_ALPHA8 : gl.RGBA8);
+  gl.activeTexture(gl.TEXTURE9); gl.bindTexture(T, t); const top = SSL.lite ? 1 : 0; size >>= top;
+  gl.texStorage3D(T, rwLv(size), fmt, size, size, n); rwParam(T, wrap, aniso); gl.activeTexture(gl.TEXTURE0);
+  return { t, n, size, fmt, top };
+}
+function rwBlocks(a, layer, lv, b) {   // lv = level in the file (0 = 1024); b = ASTC blocks, or pixels where the chip cannot read them
+  lv -= a.top; if (lv < 0) return; const s = Math.max(1, a.size >> lv), T = gl.TEXTURE_2D_ARRAY;
+  gl.activeTexture(gl.TEXTURE9); gl.bindTexture(T, a.t); if (rwAstc()) gl.compressedTexSubImage3D(T, lv, 0, 0, layer, s, s, 1, a.fmt, b); else { rwPlain(); gl.texSubImage3D(T, lv, 0, 0, layer, s, s, 1, gl.RGBA, gl.UNSIGNED_BYTE, b); } gl.activeTexture(gl.TEXTURE0);
+}
+const rwPlain = () => { gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); };
+async function rwPool(jobs, k = 6) { let i = 0; const run = async () => { while (i < jobs.length) { const j = jobs[i++]; await j(); } }; await Promise.all(Array.from({ length: Math.min(k, jobs.length) }, run)); }
+function rwBase(a, lv) { gl.activeTexture(gl.TEXTURE9); gl.bindTexture(gl.TEXTURE_2D_ARRAY, a.t); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_BASE_LEVEL, lv); gl.activeTexture(gl.TEXTURE0); }
+// the materials (or leaf pictures) `names` as two arrays. Returns when something can be drawn; `S.sharp` settles when all is in
+async function rwMats(S, key, names, L, wrap, aniso) {
+  const c = rwArray(names.length, 1024, true, wrap, aniso), n = rwArray(names.length, 1024, false, wrap, Math.min(aniso, 4)); S[key] = { c, n };
+  names.forEach((m, i) => { const e = L[m]; e.c.forEach((b, j) => rwBlocks(c, i, j + 2, b)); e.n.forEach((b, j) => rwBlocks(n, i, j + 2, b)); });
+  rwBase(c, 2 - c.top); rwBase(n, 2 - n.top);
+  S.jobs.push(...names.map((m, i) => async () => { const e = await rwJson(RWF.m[m]); for (const [a, l] of [[c, e.c], [n, e.n]]) for (let k = 0; k < l.length; k++) { await rwIdle(); rwBlocks(a, i, k, l[k]); } }));
+  S.done.push(() => { rwBase(c, 0); rwBase(n, 0); });
+}
+const rwIdle = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
+// one flat picture: its levels as blocks or pixels, or a webp file
+async function rwPic(w, h, wrap, blocks, file) {
+  const A = rwAstc(), T = gl.TEXTURE_2D, t = gl.createTexture(), im = blocks ? null : await createImageBitmap(await SSL.get('rw/' + file), RWI), n = im ? 1 : blocks.length;
+  gl.activeTexture(gl.TEXTURE9); gl.bindTexture(T, t); rwPlain();
+  if (im) { gl.texStorage2D(T, 1, gl.RGBA8, im.width, im.height); gl.texSubImage2D(T, 0, 0, 0, im.width, im.height, gl.RGBA, gl.UNSIGNED_BYTE, im); im.close && im.close(); }
+  else { const f = A ? A.COMPRESSED_RGBA_ASTC_6x6_KHR : gl.RGBA8; gl.texStorage2D(T, n, f, w, h); blocks.forEach((b, i) => { const x = Math.max(1, w >> i), y = Math.max(1, h >> i); if (A) gl.compressedTexSubImage2D(T, i, 0, 0, x, y, f, b); else gl.texSubImage2D(T, i, 0, 0, x, y, gl.RGBA, gl.UNSIGNED_BYTE, b); }); }
+  rwParam(T, wrap, 1, n > 1); gl.activeTexture(gl.TEXTURE0); return t;
+}
+// -- shaders --
+const RW_VS = `#version 300 es
+layout(location=0) in vec3 aPos; layout(location=1) in vec4 aNrm; layout(location=2) in vec2 aUV; layout(location=3) in vec2 aLM; layout(location=4) in vec4 aCol; layout(location=5) in uvec4 aLay;
+uniform mat4 uVP; out vec3 vW; out vec3 vN; out vec2 vUV; out vec2 vLM; out vec4 vC; flat out uvec4 vL;
+void main(){ vW = aPos; vN = aNrm.xyz; vUV = aUV*(1.0/2048.0); vLM = aLM; vC = vec4(aCol.rgb*2.0, aCol.a); vL = aLay; gl_Position = uVP*vec4(aPos, 1.0); }`;
+// shared by the walls, the leaves and the grass: sun shadow, sky picture, fog
+const RW_COM = `precision highp float; precision highp int; precision highp sampler2DArray; precision highp sampler2DShadow;
+uniform highp sampler2DShadow uShadow; uniform sampler2D uSky; uniform mat4 uLightVP;
+uniform vec3 uSunDir, uSunCol, uFogCol, uFogSun, uCam, uGndK; uniform float uFogDen, uShadowOn, uHurt, uTime, uSkyLv;
+uniform vec4 uPL[2]; uniform vec3 uPLC[2];
+float shTap(vec2 uv, float z){ return texture(uShadow, vec3(uv, z)); }
+float sunShadow(vec3 w, vec3 n){
+  if (uShadowOn < 0.5) return 1.0;
+  vec4 q = uLightVP*vec4(w + n*0.045, 1.0); vec3 p = q.xyz*0.5 + 0.5;
+  if (p.x < 0.002 || p.x > 0.998 || p.y < 0.002 || p.y > 0.998 || p.z > 1.0) return 1.0;
+  float S = float(textureSize(uShadow, 0).x); vec2 uv = p.xy*S, b = floor(uv + 0.5), st = uv + 0.5 - b; b = (b - 0.5)/S; float z = p.z, ts = 1.0/S;
+#ifdef HQ
+  // 5x5 texels of the map weighed like a soft round tip (nine fetches)
+  float uw0 = 4.0 - 3.0*st.x, uw1 = 7.0, uw2 = 1.0 + 3.0*st.x, u0 = (3.0 - 2.0*st.x)/uw0 - 2.0, u1 = (3.0 + st.x)/uw1, u2 = st.x/uw2 + 2.0;
+  float vw0 = 4.0 - 3.0*st.y, vw1 = 7.0, vw2 = 1.0 + 3.0*st.y, v0 = (3.0 - 2.0*st.y)/vw0 - 2.0, v1 = (3.0 + st.y)/vw1, v2 = st.y/vw2 + 2.0;
+  float s = uw0*vw0*shTap(b + vec2(u0, v0)*ts, z) + uw1*vw0*shTap(b + vec2(u1, v0)*ts, z) + uw2*vw0*shTap(b + vec2(u2, v0)*ts, z)
+          + uw0*vw1*shTap(b + vec2(u0, v1)*ts, z) + uw1*vw1*shTap(b + vec2(u1, v1)*ts, z) + uw2*vw1*shTap(b + vec2(u2, v1)*ts, z)
+          + uw0*vw2*shTap(b + vec2(u0, v2)*ts, z) + uw1*vw2*shTap(b + vec2(u1, v2)*ts, z) + uw2*vw2*shTap(b + vec2(u2, v2)*ts, z);
+  return s*(1.0/144.0);
+#else
+  float uw0 = 3.0 - 2.0*st.x, uw1 = 1.0 + 2.0*st.x, u0 = (2.0 - st.x)/uw0 - 1.0, u1 = st.x/uw1 + 1.0, vw0 = 3.0 - 2.0*st.y, vw1 = 1.0 + 2.0*st.y, v0 = (2.0 - st.y)/vw0 - 1.0, v1 = st.y/vw1 + 1.0;
+  float s = uw0*vw0*shTap(b + vec2(u0, v0)*ts, z) + uw1*vw0*shTap(b + vec2(u1, v0)*ts, z) + uw0*vw1*shTap(b + vec2(u0, v1)*ts, z) + uw1*vw1*shTap(b + vec2(u1, v1)*ts, z);
+  return s*(1.0/16.0);
+#endif
+}
+vec3 lmDec(vec3 e){ return e*e*e*4.0; }
+vec3 skyTex(vec3 d, float lv){ vec3 c = textureLod(uSky, vec2(atan(d.z, d.x)*0.15915494 + 0.5, acos(clamp(d.y, 0.0, 1.0))*0.63661977), lv).rgb; return c*c*4.0; }
+vec3 fogged(vec3 c, vec3 w){
+  vec3 d = w - uCam; float L = length(d), f = 1.0 - exp(-L*uFogDen); f *= clamp(1.0 - (w.y - 2.0)*0.012, 0.55, 1.0);
+  float g = max(dot(d/max(L, 0.001), uSunDir), 0.0); g *= g; g *= g; return mix(c, mix(uFogCol, uFogSun, g*g*0.8 + g*0.2), f);
+}
+vec3 flashes(vec3 w, vec3 n){ vec3 s = vec3(0.0); if (uPL[0].w + uPL[1].w > 0.0) for (int i = 0; i < 2; i++) { vec3 d = uPL[i].xyz - w; float L = length(d); s += uPLC[i]*(uPL[i].w/(1.0 + L*L*0.6))*max(dot(n, d/max(L, 0.001))*0.7 + 0.3, 0.0); } return s; }
+`;
+const RW_FS = `
+uniform sampler2DArray uMC, uMN; uniform sampler2D uLA, uLB, uSplat; uniform vec4 uGL, uGS, uGB; uniform float uMet[48]; uniform float uWet, uDbg;
+in vec3 vW; in vec3 vN; in vec2 vUV; in vec2 vLM; in vec4 vC; flat in uvec4 vL; out vec4 o;
+vec3 dim(vec3 c, float m){ return c*min(1.0, m/max(0.001, max(c.r, max(c.g, c.b)))); }   // a mirror of the sky must not outshine the sky
+void main(){
+  vec3 Ng = normalize(vN); if (!gl_FrontFacing) Ng = -Ng;
+  vec3 V = uCam - vW; float dist = length(V); V /= max(dist, 1e-4);
+  vec4 c; vec4 n; vec3 N; float metal = 0.0, pud = 0.0;
+  vec3 dx = dFdx(vW), dy = dFdy(vW);
+  if (vL.z == 0u) {
+    float l0 = float(vL.x); c = texture(uMC, vec3(vUV, l0)); n = texture(uMN, vec3(vUV, l0)); c.rgb *= vC.rgb; metal = uMet[vL.x];
+    if (vL.x != vL.y) {
+      float l1 = float(vL.y); vec2 u2 = vUV*0.83 + 0.37; vec4 c2 = texture(uMC, vec3(u2, l1)), n2 = texture(uMN, vec3(u2, l1));
+      float k = smoothstep(-0.16, 0.16, (c2.a + vC.a*1.7) - (c.a + (1.0 - vC.a)*1.7)); c = mix(c, c2, k); n = mix(n, n2, k); metal = mix(metal, uMet[vL.y], k);
+    }
+    // the picture's own axes on the surface, from how both change across the screen
+    vec2 d1 = dFdx(vUV), d2 = dFdy(vUV); vec3 p1 = cross(dy, Ng), p2 = cross(Ng, dx), T = p1*d1.x + p2*d2.x, B = p1*d1.y + p2*d2.y;
+    float m = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-20)); vec2 q = n.xy*2.0 - 1.0; float z = sqrt(max(1.0 - dot(q, q), 0.05));
+    N = normalize((T*q.x - B*q.y)*m + Ng*z);
+  } else {
+    // the ground: soil, cobbles, mud and grass by the splat picture, the higher grain of each winning at the borders
+    vec4 w = vec4(0.0); vec2 g = (vW.xz - uGB.xy)/uGB.zw; 
+    if (vL.z == 1u) { w = texture(uSplat, g); } else { w.x = 0.0; }
+    vec4 ws = vec4(clamp(1.0 - w.x - w.y - w.z, 0.0, 1.0), w.xyz); float mx = 0.0; vec4 cs[4], ns[4]; vec4 hv = vec4(0.0);
+    for (int i = 0; i < 4; i++) { cs[i] = vec4(0.0); ns[i] = vec4(0.5, 0.5, 0.8, 1.0); if (ws[i] > 0.04) { float s = 1.0/uGS[i]; vec2 u = vW.xz*s; if (i == 0) u = vW.xz*mat2(0.8, 0.6, -0.6, 0.8)*s; cs[i] = textureGrad(uMC, vec3(u, uGL[i]), dx.xz*s, dy.xz*s); ns[i] = textureGrad(uMN, vec3(u, uGL[i]), dx.xz*s, dy.xz*s); hv[i] = cs[i].a*0.55 + ws[i]*1.6; mx = max(mx, hv[i]); } }
+    vec4 b = max(hv - (mx - 0.22), 0.0); b /= dot(b, vec4(1.0)); c = cs[0]*b.x + cs[1]*b.y + cs[2]*b.z + cs[3]*b.w; n = ns[0]*b.x + ns[1]*b.y + ns[2]*b.z + ns[3]*b.w;
+    // wide patches so the eye never finds the repeat
+    float mac = textureLod(uMC, vec3(vW.xz*0.031, uGL.y), 2.5).g*0.6 + textureLod(uMC, vec3(vW.zx*0.0113, uGL.y), 2.0).g*0.4; c.rgb *= clamp(0.55 + mac*3.6, 0.7, 1.4); c.rgb *= vC.rgb;
+    vec2 q = n.xy*2.0 - 1.0; 
+    float wt = w.w*uWet; pud = smoothstep(0.34, 0.80, wt - c.a*0.5 + 0.10); float damp = clamp(wt*1.5, 0.0, 1.0);
+    c.rgb *= mix(1.0, 0.52, max(damp*0.8, pud)); n.z = mix(mix(n.z, n.z*0.55, damp*0.7), 0.045, pud); q *= 1.0 - pud;
+    N = normalize(vec3(q.x, 0.0, -q.y) + Ng*sqrt(max(1.0 - dot(q, q), 0.05)));
+  }
+  vec3 alb = c.rgb; float ao = n.w, rough = clamp(n.z, 0.045, 1.0), a = rough*rough, nv = max(dot(N, V), 0.02);
+  // light: the sun with its shadow, then everything that bounced (light maps)
+  float nl = max(dot(N, uSunDir), 0.0), sh = 0.0; if (nl > 0.0 && dot(Ng, uSunDir) > -0.05) sh = sunShadow(vW, Ng);
+  vec4 la = texture(uLA, vLM); vec3 E = lmDec(la.rgb); float sv = la.a; 
+#ifndef HQ
+  if (dist < 32.0)   // further off the bumps are too small to be shaded by it
+#endif
+  { vec3 D = textureLod(uLB, vLM, 0.0).rgb*2.0 - 1.0; float dl = length(D); vec3 Dn = D/max(dl, 0.05);
+    float k = mix(0.52, 0.12, clamp((dl - 0.62)*2.6, 0.0, 1.0)); E *= clamp((k + (1.0 - k)*dot(N, Dn))/max(k + (1.0 - k)*dot(Ng, Dn), 0.2), 0.12, 1.9); }
+  vec3 sun = uSunCol*(nl*sh);
+  vec3 F0 = mix(vec3(0.04), alb, metal); vec3 dif = alb*(1.0 - metal);
+  vec3 col = dif*(sun*mix(1.0, ao, 0.35) + E*ao);
+  // the sun's glint
+  if (nl*sh > 0.0) { vec3 H = normalize(V + uSunDir); float nh = max(dot(N, H), 0.0), vh = max(dot(V, H), 0.0), a2 = max(a*a, 0.0008), dd = nh*nh*(a2 - 1.0) + 1.0, vs = 0.5/(nl*sqrt(nv*nv*(1.0 - a2) + a2) + nv*sqrt(nl*nl*(1.0 - a2) + a2) + 1e-4);
+    vec3 F = F0 + (1.0 - F0)*pow(1.0 - vh, 5.0); col += sun*F*min(a2/(dd*dd)*vs, 24.0); }
+  // reflections: the sky where the spot can see it, the bounced light elsewhere
+  { vec3 R = reflect(-V, N); vec4 r4 = rough*vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04); float a4 = min(r4.x*r4.x, exp2(-9.28*nv))*r4.x + r4.y; vec2 ab = vec2(-1.04, 1.04)*a4 + r4.zw;
+    float up = smoothstep(-0.12 - rough*0.5, 0.10 + rough*0.4, R.y), occ = clamp(sv*sv*1.6 + sv*0.25, 0.0, 1.0)*mix(ao, 1.0, 0.3); if (pud > 0.0) occ = max(occ, pud*min(1.0, sv*1.5));
+    vec3 low = E*vec3(0.20, 0.21, 0.15); float tr = smoothstep(0.04, 0.40 + rough*0.3, R.y);   // what stands round the place hides the lowest sky
+    vec3 env = mix(E*uGndK*0.6, mix(low, dim(skyTex(normalize(vec3(R.x, abs(R.y) + 0.001, R.z)), rough*uSkyLv), mix(0.9, 0.5, pud)), tr), up*occ); col += env*(F0*ab.x + ab.y)*mix(ao, 1.0, pud); }
+  { vec3 f = flashes(vW, N); col += dif*f; }
+  col = fogged(col, vW);
+  if (uDbg > 0.5) { if (uDbg < 1.5) col = E; else if (uDbg < 2.5) col = alb; else if (uDbg < 3.5) col = N*0.5 + 0.5; else if (uDbg < 4.5) col = vec3(sv); else col = vec3(sh); }
+  o = vec4(toneOut(col, uHurt), 1.0);
+}`;
+// leaves, weeds, signs: flat pictures cut out by their alpha, lit by the light at their own place
+const RWC_VS = `#version 300 es
+layout(location=0) in vec3 aPos; layout(location=1) in vec4 aNrm; layout(location=2) in vec2 aUV; layout(location=3) in vec4 aE; layout(location=4) in vec4 aCol; layout(location=5) in uvec4 aLay;
+uniform mat4 uVP; uniform float uWT, uWind; out vec3 vW; out vec3 vN; out vec2 vUV; out vec4 vE; out vec4 vC; flat out float vL;
+void main(){
+  vec3 p = aPos; float w = aCol.a*uWind, ph = aNrm.w*6.283;
+  p += w*vec3(sin(uWT*1.7 + ph + aPos.x*0.35)*0.045 + sin(uWT*4.3 + ph*3.1 + aPos.z)*0.012, sin(uWT*2.9 + ph*2.0)*0.014, cos(uWT*1.3 + ph + aPos.z*0.4)*0.035);
+  vW = p; vN = aNrm.xyz; vUV = aUV; vE = aE; vC = vec4(aCol.rgb*2.0, aCol.a); vL = float(aLay.x); gl_Position = uVP*vec4(p, 1.0); }`;
+const RWC_FS = `
+uniform sampler2DArray uMC, uMN; uniform float uCut;
+in vec3 vW; in vec3 vN; in vec2 vUV; in vec4 vE; in vec4 vC; flat in float vL; out vec4 o;
+void main(){
+  vec4 t = texture(uMC, vec3(vUV, vL)); float al = t.a;
+  if (vL < 6.5) { al = clamp((al - 0.5)/max(fwidth(al), 0.0001) + 0.5, 0.0, 1.0); if (al < 0.06) discard; } else al = 1.0;
+  vec3 alb = t.rgb*vC.rgb, N = normalize(vN), V = uCam - vW; float dist = length(V); V /= max(dist, 1e-4); vec3 E = lmDec(vE.rgb);
+  float ndl = dot(N, uSunDir), sh = sunShadow(vW, N*(vL < 6.5 ? 1.6 : 0.5)); vec3 col;
+  if (vL < 6.5) {
+    vec4 nm = texture(uMN, vec3(vUV, vL)); N = normalize(N + vec3(nm.x - 0.5, nm.y - 0.5, nm.x - nm.y)*0.5*step(dist, 40.0)); ndl = dot(N, uSunDir);
+    float wrap = max(ndl*0.62 + 0.38, 0.0), thr = pow(max(dot(-V, uSunDir), 0.0), 4.0)*(vL > 5.5 ? 0.35 : 1.0);
+    col = alb*(uSunCol*sh*(wrap*0.78 + thr*0.8*vec3(1.05, 1.15, 0.6)) + E*(0.8 + 0.3*N.y));
+    vec3 H = normalize(V + uSunDir); col += uSunCol*sh*pow(max(dot(N, H), 0.0), 18.0)*0.028 + E*0.02;
+  } else {
+    vec4 nm = texture(uMN, vec3(vUV, vL)); float nl = max(ndl, 0.0), a2 = nm.z*nm.z; a2 = max(a2*a2, 0.002); vec3 H = normalize(V + uSunDir); float nh = max(dot(N, H), 0.0), d = nh*nh*(a2 - 1.0) + 1.0;
+    col = alb*(uSunCol*nl*sh + E) + uSunCol*nl*sh*0.01*min(a2/(d*d), 40.0) + skyTex(normalize(vec3(0.0, 0.001, 0.0) + abs(reflect(-V, N))*vec3(1.0)), nm.z*uSkyLv)*vE.a*(0.03 + 0.4*pow(1.0 - max(dot(N, V), 0.0), 5.0))*(1.0 - nm.z);
+  }
+  col += alb*flashes(vW, N); col = fogged(col, vW); o = vec4(toneOut(col, uHurt), al);
+}`;
+// the leaves in the sun's shadow map
+const RWCD_VS = `#version 300 es
+layout(location=0) in vec3 aPos; layout(location=2) in vec2 aUV; layout(location=5) in uvec4 aLay; uniform mat4 uVP; out vec3 vT; void main(){ vT = vec3(aUV, float(aLay.x)); gl_Position = uVP*vec4(aPos, 1.0); }`;
+const RWCD_FS = `#version 300 es
+precision highp float; precision highp sampler2DArray; uniform sampler2DArray uMC; in vec3 vT; out vec4 o; void main(){ if (vT.z < 6.5 && texture(uMC, vT).a < 0.45) discard; o = vec4(1.0); }`;
+// grass: one tuft (three crossed pictures) drawn many times round the eye; it bends in the wind and from the player's feet
+const RWG_VS = `#version 300 es
+layout(location=0) in vec4 aP; layout(location=1) in vec2 aUV; layout(location=2) in vec2 iP; layout(location=3) in vec4 iA; layout(location=4) in vec4 iE;
+uniform mat4 uVP; uniform vec3 uCam; uniform float uWT, uWind, uR; uniform vec4 uFeet[4]; out vec3 vW; out vec3 vN; out vec2 vUV; out vec4 vE; out vec4 vC; flat out float vL;
+void main(){
+  vec2 c = iP*(1.0/512.0); float d = distance(c, uCam.xz), f = 1.0 - smoothstep(uR*0.62, uR, d), s = iA.x*f; 
+  if (f <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  float a = iA.y*6.2832, cs = cos(a), sn = sin(a); vec3 p = vec3(aP.x*cs + aP.z*sn, aP.y, -aP.x*sn + aP.z*cs); p.xz *= 0.55 + 0.45*iA.x; p.y *= s*(0.75 + 0.5*fract(iA.y*7.3)); 
+  float t = aP.w; vec2 w = vec2(sin(uWT*1.6 + c.x*0.6 + c.y*0.35) + 0.5*sin(uWT*3.7 + a), cos(uWT*1.3 + c.y*0.7))*0.022*uWind*t;
+  for (int i = 0; i < 4; i++) { vec2 q = c - uFeet[i].xz; float L = length(q); float k = max(0.0, 1.0 - L/0.62)*uFeet[i].w; w += q/max(L, 0.05)*k*0.16*t; p.y *= 1.0 - 0.6*k; }
+  vec3 P = vec3(c.x + p.x + w.x, p.y - 0.02, c.y + p.z + w.y); vW = P; vN = normalize(vec3(p.x*0.7, 1.0, p.z*0.7)); 
+  float dry = step(0.5, iA.w); vUV = aUV + (dry > 0.5 ? vec2(0.0, 0.5) : vec2(0.5, 0.0)); vL = 5.0; vE = iE; float g = mix(0.42, 1.12, t); vC = vec4(mix(vec3(0.86, 0.92, 0.7), vec3(1.12, 1.02, 0.82), iA.z)*g, 1.0); gl_Position = uVP*vec4(P, 1.0); }`;
+const RWS_FS = `
+in vec2 vP; out vec4 o; uniform mat4 uInvVP; uniform float uCloud;
+void main(){ vec4 w = uInvVP*vec4(vP, 1.0, 1.0); vec3 d = normalize(w.xyz/w.w); vec3 c = skyTex(d, 0.0); float sd = max(dot(d, uSunDir), 0.0);
+  c += uFogSun*(pow(sd, 6.0)*0.10 + pow(sd, 40.0)*0.35) + vec3(1.0, 0.86, 0.62)*(pow(sd, 700.0)*3.0 + smoothstep(0.99986, 0.99994, sd)*26.0)*(1.0 - uCloud);
+  float h = clamp(1.0 - d.y*5.0, 0.0, 1.0); float g = sd*sd; g *= g; c = mix(c, mix(uFogCol, uFogSun, g*g*0.8 + g*0.2), h*h*0.75); o = vec4(toneOut(c, uHurt), 1.0); }`;
+function rwPrograms() {
+  const hq = !IS_TOUCH && GAME.opts.quality !== 'low'; if (P.rw && RW.hq === hq) return; RW.hq = hq;
+  const H = '#version 300 es\n' + (hq ? '#define HQ\n' : '') + RW_COM;
+  P.rw = program(RW_VS, H + RW_FS); P.rwc = program(RWC_VS, H + RWC_FS); P.rwg = program(RWG_VS, H + RWC_FS); P.rwcd = program(RWCD_VS, RWCD_FS); P.rws = program(SKY_VS, H + RWS_FS);
+}
+// -- building a map from its files --
+async function rwLoad(name, prog) {
+  if (RW.sets[name]) return RW.sets[name];
+  const f = RWF[name]; if (!f || RW.off) return null; rwPrograms();
+  const S = { name, jobs: [], done: [], f }, pr = (a, b) => (x) => prog && prog(at = a + (b - a) * x); let at = 0; RW.tick = prog ? () => prog(at) : null;
+  let got = 0; const need = [f.map, f.lm, f.lo, f.sky], [M, L, O, Y] = await Promise.all(need.map(async (x) => { const r = await rwJson(x); pr(0, .7)(++got / need.length); return r; }));
+  S.size = M.size; S.mats = M.mats; S.ground = M.ground; S.gsize = M.gsize; S.gbox = M.gbox;
+  await rwMesh(S, M.mesh); await rwIdle(); await rwCards(S, M.cards); if (M.grass) await rwGrass(S, M.grass); await rwProbes(S, M.probes); pr(0, .8)(1); await rwIdle();
+  await rwMats(S, 'mat', M.mats, O, gl.REPEAT, IS_TOUCH ? 4 : 8);
+  await rwMats(S, 'fol', ['fol0', 'fol1', 'fol2', 'fol3', 'fol4', 'fol5', 'fol6', 'fol7'], O, gl.CLAMP_TO_EDGE, 2); pr(0, .92)(1); await rwIdle();
+  S.la = await rwPic(M.lm[0], M.lm[1], gl.CLAMP_TO_EDGE, L.a); S.lb = await rwPic(M.lm[0], M.lm[1], gl.CLAMP_TO_EDGE, L.b);
+  S.splat = f.splat ? await rwPic(0, 0, gl.CLAMP_TO_EDGE, null, f.splat) : null; S.sky = await rwPic(4096, 1024, gl.CLAMP_TO_EDGE, Y.a);
+  gl.activeTexture(gl.TEXTURE9); gl.bindTexture(gl.TEXTURE_2D, S.sky); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.activeTexture(gl.TEXTURE0);
+  const MET = { steel: 0.85, brass: 1 }; S.met = new Float32Array(48); M.mats.forEach((m, i) => { S.met[i] = MET[m] || 0; }); S.env = f.env;
+  // the sharp levels come in the background; nothing waits for them
+  if (S.jobs.length) { const J = S.jobs; S.jobs = []; rwPool(J, 3).then(() => { S.done.forEach(d => d()); S.sharp = true; }).catch(e => console.warn('rw textures', e)); }
+  pr(0, 1)(1); RW.tick = null; return RW.sets[name] = S;
+}
+async function rwMesh(S, m) {
+  const n = m.nv, B = new ArrayBuffer(n * 32), F = new Float32Array(B), I8 = new Int8Array(B), I16 = new Int16Array(B), U16 = new Uint16Array(B), U8 = new Uint8Array(B);
+  let a = rwDelta(m.p, n, 3); for (let i = 0; i < n; i++) { F[i * 8] = a[i * 3] / 2048; F[i * 8 + 1] = a[i * 3 + 1] / 2048; F[i * 8 + 2] = a[i * 3 + 2] / 2048; }
+  a = rwDelta(m.n, n, 3); for (let i = 0; i < n; i++) { const o = i * 32 + 12; I8[o] = a[i * 3]; I8[o + 1] = a[i * 3 + 1]; I8[o + 2] = a[i * 3 + 2]; }
+  a = rwDelta(m.uv, n, 2); for (let i = 0; i < n; i++) { const o = i * 16 + 8; I16[o] = a[i * 2]; I16[o + 1] = a[i * 2 + 1]; }
+  a = rwDelta(m.lm, n, 2); for (let i = 0; i < n; i++) { const o = i * 16 + 10; U16[o] = a[i * 2]; U16[o + 1] = a[i * 2 + 1]; }
+  a = rwDelta(m.c, n, 4); for (let i = 0; i < n; i++) { const o = i * 32 + 24, q = i * 4; U8[o] = a[q]; U8[o + 1] = a[q + 1]; U8[o + 2] = a[q + 2]; U8[o + 3] = a[q + 3]; }
+  a = rwDelta(m.l, n, 3); for (let i = 0; i < n; i++) { const o = i * 32 + 28, q = i * 3; U8[o] = a[q]; U8[o + 1] = a[q + 1]; U8[o + 2] = a[q + 2]; }
+  const ib = m.i, N = m.ni, X = new Uint32Array(N); for (let i = 0, hw = 0; i < N; i++) { const v = hw - (ib[i] | ib[N + i] << 8 | ib[2 * N + i] << 16 | ib[3 * N + i] << 24); X[i] = v; if (v >= hw) hw = v + 1; }
+  const vao = gl.createVertexArray(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, B, gl.STATIC_DRAW);
+  const at = (l, k, t, nm, o) => { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, k, t, nm, 32, o); }; at(0, 3, gl.FLOAT, false, 0); at(1, 4, gl.BYTE, true, 12); at(2, 2, gl.SHORT, false, 16); at(3, 2, gl.UNSIGNED_SHORT, true, 20); at(4, 4, gl.UNSIGNED_BYTE, true, 24); gl.enableVertexAttribArray(5); gl.vertexAttribIPointer(5, 4, gl.UNSIGNED_BYTE, 32, 28);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, X, gl.STATIC_DRAW); gl.bindVertexArray(null);
+  const nb = m.r.length + 1; S.lodR = m.r; S.mesh = { vao, count: N }; S.chunks = m.chunks.map(c => ({ first: c[0], n: c.slice(1, 1 + nb), mn: c.slice(1 + nb, 4 + nb), mx: c.slice(4 + nb, 7 + nb), d: 0 }));
+}
+async function rwCards(S, m) {
+  const n = m.n * 4, B = new ArrayBuffer(n * 32), F = new Float32Array(B), I8 = new Int8Array(B), U16 = new Uint16Array(B), U8 = new Uint8Array(B);
+  let a = rwDelta(m.p, n, 3); for (let i = 0; i < n; i++) { F[i * 8] = a[i * 3] / 2048; F[i * 8 + 1] = a[i * 3 + 1] / 2048; F[i * 8 + 2] = a[i * 3 + 2] / 2048; }
+  a = rwDelta(m.nr, n, 4); for (let i = 0; i < n; i++) for (let j = 0; j < 4; j++) I8[i * 32 + 12 + j] = a[i * 4 + j];
+  a = rwDelta(m.uv, n, 2); for (let i = 0; i < n; i++) { U16[i * 16 + 8] = a[i * 2]; U16[i * 16 + 9] = a[i * 2 + 1]; }
+  a = rwDelta(m.e, n, 4); for (let i = 0; i < n; i++) for (let j = 0; j < 4; j++) U8[i * 32 + 20 + j] = a[i * 4 + j];
+  a = rwDelta(m.c, n, 4); for (let i = 0; i < n; i++) for (let j = 0; j < 4; j++) U8[i * 32 + 24 + j] = a[i * 4 + j];
+  a = rwDelta(m.l, n, 1); for (let i = 0; i < n; i++) U8[i * 32 + 28] = a[i];
+  const X = new Uint32Array(m.n * 6); for (let i = 0; i < m.n; i++) { const o = i * 6, v = i * 4; X[o] = v; X[o + 1] = v + 1; X[o + 2] = v + 2; X[o + 3] = v; X[o + 4] = v + 2; X[o + 5] = v + 3; }
+  const vao = gl.createVertexArray(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, B, gl.STATIC_DRAW);
+  const at = (l, k, t, nm, o) => { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, k, t, nm, 32, o); }; at(0, 3, gl.FLOAT, false, 0); at(1, 4, gl.BYTE, true, 12); at(2, 2, gl.UNSIGNED_SHORT, true, 16); at(3, 4, gl.UNSIGNED_BYTE, true, 20); at(4, 4, gl.UNSIGNED_BYTE, true, 24); gl.enableVertexAttribArray(5); gl.vertexAttribIPointer(5, 4, gl.UNSIGNED_BYTE, 32, 28);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, X, gl.STATIC_DRAW); gl.bindVertexArray(null);
+  S.cards = { vao, count: X.length }; S.cchunks = m.chunks.map(c => ({ first: c[0] * 6, n: c[1] * 6, mn: c.slice(2, 5), mx: c.slice(5, 8), sig: c[8] * 6, d: 0 }));
+}
+async function rwGrass(S, m) {
+  const p = new Int16Array((m.p).slice().buffer), d = m.d, B = new ArrayBuffer(m.n * 12), I = new Int16Array(B), U = new Uint8Array(B);
+  for (let i = 0; i < m.n; i++) { I[i * 6] = p[i * 2]; I[i * 6 + 1] = p[i * 2 + 1]; for (let j = 0; j < 8; j++) U[i * 12 + 4 + j] = d[i * 8 + j]; }
+  const v = [], x = []; for (let k = 0; k < 3; k++) { const a = k * Math.PI / 3 + 0.2, c = Math.cos(a), s = Math.sin(a), w = 0.21, o = v.length / 6; for (const [q, y] of [[-1, 0], [1, 0], [1, 1], [-1, 1]]) v.push(q * w * c + s * 0.05 * (k - 1), y * 0.33, q * w * s + c * 0.05 * (k - 1), y, 0.004 + (q + 1) * 0.246, 0.496 - y * 0.48); x.push(o, o + 1, o + 2, o, o + 2, o + 3); }
+  const G = S.grass = { vao: gl.createVertexArray(), n: x.length, chunks: m.chunks.map(c => ({ first: c[0], n: c[1], mn: [c[2] - .3, -.1, c[3] - .3], mx: [c[4] + .3, .4, c[5] + .3], d: 0 })) };
+  gl.bindVertexArray(G.vao); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 24, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 24, 16);
+  G.vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, G.vb); gl.bufferData(gl.ARRAY_BUFFER, B, gl.STATIC_DRAW); for (const l of [2, 3, 4]) { gl.enableVertexAttribArray(l); gl.vertexAttribDivisor(l, 1); }
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(x), gl.STATIC_DRAW); gl.bindVertexArray(null);
+}
+// -- light for everything that moves: a grid of points where the baked light is known --
+async function rwProbes(S, m) { if (!m) return; const b = m.d, n = b.length / 8, o = new Float32Array(n * 8); for (let i = 0; i < n; i++) { for (let j = 0; j < 8; j++) { const e = b[i * 8 + j] / 255; o[i * 8 + j] = j === 3 || j === 7 ? e : e * e * e * 4; } } S.probe = { x: m.x, y: m.y, z: m.z, d: o }; }
+const RWA = { up: [0, 0, 0], dn: [0, 0, 0], sv: 1 };
+function rwLight(p, out = RWA) {   // light from above / from below at a place; false when this map has none
+  const S = RW.cur, G = S && S.probe; if (!G) return false;
+  const X = G.x, Y = G.y, Z = G.z, nx = X[2], ny = Y.length, nz = Z[2], fx = clamp((p[0] - X[0]) / (X[1] - X[0]) * (nx - 1), 0, nx - 1.001), fz = clamp((p[2] - Z[0]) / (Z[1] - Z[0]) * (nz - 1), 0, nz - 1.001);
+  let iy = 0; while (iy < ny - 2 && p[1] > Y[iy + 1]) iy++; const fy = clamp((p[1] - Y[iy]) / (Y[iy + 1] - Y[iy]), 0, 1), ix = fx | 0, iz = fz | 0, tx = fx - ix, tz = fz - iz, D = G.d;
+  let w = 0, a0 = 0, a1 = 0, a2 = 0, b0 = 0, b1 = 0, b2 = 0, sv = 0;
+  for (let i = 0; i < 8; i++) { const q = (((ix + (i & 1)) * ny + iy + (i >> 1 & 1)) * nz + iz + (i >> 2)) * 8, k = (i & 1 ? tx : 1 - tx) * (i & 2 ? fy : 1 - fy) * (i & 4 ? tz : 1 - tz) * (D[q + 7] > 0.5 ? 1 : 0.0005); w += k; a0 += D[q] * k; a1 += D[q + 1] * k; a2 += D[q + 2] * k; sv += D[q + 3] * k; b0 += D[q + 4] * k; b1 += D[q + 5] * k; b2 += D[q + 6] * k; }
+  if (w > 0) { w = 1 / w; out.up[0] = a0 * w; out.up[1] = a1 * w; out.up[2] = a2 * w; out.dn[0] = b0 * w; out.dn[1] = b1 * w; out.dn[2] = b2 * w; out.sv = sv * w; } return true;
+}
+// hand a drawing program the light at a place (soldiers, guns on the ground, the player's own hands)
+function rwAmb(u, p) { if (!u.uSkyCol || !rwLight(p)) return; const K = RW.ambK || 1; gl.uniform3f(u.uSkyCol, RWA.up[0] * K, RWA.up[1] * K, RWA.up[2] * K); gl.uniform3f(u.uGndCol, RWA.dn[0] * K, RWA.dn[1] * K, RWA.dn[2] * K); }
+const _rwp = [0, 0, 0];
+function rwAmbD(u, d) { if (!RW.cur) return; if (d.at) { _rwp[0] = d.at[0]; _rwp[1] = d.at[1] + 0.1; _rwp[2] = d.at[2]; } else if (d.bones) { _rwp[0] = d.bones[12]; _rwp[1] = d.bones[13]; _rwp[2] = d.bones[14]; } else if (d.m) { _rwp[0] = d.m[12]; _rwp[1] = d.m[13] + 0.1; _rwp[2] = d.m[14]; } else return; rwAmb(u, _rwp); }
+// the eye gets used to the dark: a little brighter indoors, never enough to hide what stands outside a window
+function rwEye(dt) {
+  let k = 1; if (RW.cur && rwLight(CAM.p)) { const e = (RWA.up[1] + RWA.dn[1]) * 0.5; k = clamp(Math.pow(0.42 / (e + 0.03), 0.42), 0.92, RW.eyeMax || 1.95); }
+  RW.expo = damp(RW.expo, k, k > RW.expo ? 1.6 : 3.2, dt); toneSet(TONE.hdr, (RW.cur && RW.cur.env.expo || 1) * RW.expo);
+}
+// -- drawing --
+function rwUniforms(p, vp) {
+  const u = p.u, E = RW.cur.env; gl.useProgram(p.p); gl.uniformMatrix4fv(u.uVP, false, vp); if (u.uLightVP) gl.uniformMatrix4fv(u.uLightVP, false, LIGHT_VP);
+  gl.uniform3fv(u.uSunDir, ENV.sunDir); if (u.uSunCol) gl.uniform3fv(u.uSunCol, ENV.sunCol); gl.uniform3fv(u.uFogCol, ENV.fog); gl.uniform3fv(u.uFogSun, E.fogSun); if (u.uCam) gl.uniform3fv(u.uCam, CAM.p);
+  if (u.uFogDen) gl.uniform1f(u.uFogDen, ENV.fogDen); if (u.uShadowOn) gl.uniform1f(u.uShadowOn, R.shadows ? 1 : 0); if (u.uHurt) gl.uniform1f(u.uHurt, ENV.hurt);
+  if (u.uSkyLv) gl.uniform1f(u.uSkyLv, 8.5); if (u.uGndK) gl.uniform3f(u.uGndK, 0.9, 0.9, 0.9); if (u.uPL) { gl.uniform4fv(u.uPL, PL.pos); gl.uniform3fv(u.uPLC, PL.col); }
+  if (u.uShadow) gl.uniform1i(u.uShadow, 1); if (u.uSky) gl.uniform1i(u.uSky, 8); if (u.uMC) gl.uniform1i(u.uMC, 9); if (u.uMN) gl.uniform1i(u.uMN, 10); if (u.uLA) gl.uniform1i(u.uLA, 11); if (u.uLB) gl.uniform1i(u.uLB, 12); if (u.uSplat) gl.uniform1i(u.uSplat, 13);
+  if (u.uWT) gl.uniform1f(u.uWT, ENV.time); if (u.uWind) gl.uniform1f(u.uWind, 0.55 + 0.75 * (typeof AMB !== 'undefined' && AMB ? AMB.gust || 0.4 : 0.4)); return u;
+}
+function rwBind(S, k) { gl.activeTexture(gl.TEXTURE9); gl.bindTexture(gl.TEXTURE_2D_ARRAY, S[k].c.t); gl.activeTexture(gl.TEXTURE10); gl.bindTexture(gl.TEXTURE_2D_ARRAY, S[k].n.t); gl.activeTexture(gl.TEXTURE0); }
+function rwBindAll(S) { const b = (n, t) => { gl.activeTexture(gl.TEXTURE0 + n); gl.bindTexture(gl.TEXTURE_2D, t); }; b(1, SHADOW.tex); b(8, S.sky); b(11, S.la); b(12, S.lb); if (S.splat) b(13, S.splat); gl.activeTexture(gl.TEXTURE0); }
+function rwOrder(list, M, L, far) {   // the cells in view, nearest first
+  const c = CAM.p; L.length = 0;
+  for (const ch of list) { if (!boxInView(M, ch.mn, ch.mx)) continue; const dx = Math.max(ch.mn[0] - c[0], 0, c[0] - ch.mx[0]), dy = Math.max(ch.mn[1] - c[1], 0, c[1] - ch.mx[1]), dz = Math.max(ch.mn[2] - c[2], 0, c[2] - ch.mx[2]); ch.d = Math.sqrt(dx * dx + dy * dy + dz * dz); if (far && ch.d > far) continue; L.push(ch); }
+  return L.sort((a, b) => a.d - b.d);
+}
+const RWL = [[], [], []], RWFT = new Float32Array(16);
+function rwDraw() {
+  const S = RW.cur, M = CAM.vp, st = RW.stat; rwPrograms(); rwBindAll(S); gl.disable(gl.CULL_FACE); if (st) st.tris = st.calls = 0;
+  // small things too far away to see are left out: each cell holds its pieces sorted by size
+  { const u = rwUniforms(P.rw, M); rwBind(S, 'mat'); gl.uniform4fv(u.uGL, S.ground || [0, 0, 0, 0]); gl.uniform4fv(u.uGS, S.gsize || [1, 1, 1, 1]); gl.uniform4fv(u.uGB, S.gbox || [0, 0, 1, 1]); gl.uniform1fv(u.uMet, S.met); if (u.uWet) gl.uniform1f(u.uWet, S.env.wet ?? 1); if (u.uDbg) gl.uniform1f(u.uDbg, RW.dbg || 0);
+    const K = RW.lodK * (R.h / 1080) * (1.2 / (CAM.fovY || 1.2)); gl.bindVertexArray(S.mesh.vao);
+    for (const c of rwOrder(S.chunks, M, RWL[0])) { let b = c.n.length - 1; while (b > 0 && c.d > S.lodR[b - 1] * K) b--; if (!c.n[b]) continue; gl.drawElements(gl.TRIANGLES, c.n[b], gl.UNSIGNED_INT, c.first * 4); if (st) { st.tris += c.n[b] / 3; st.calls++; } } }
+  rwBind(S, 'fol'); gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
+  { rwUniforms(P.rwc, M); gl.bindVertexArray(S.cards.vao); for (const c of rwOrder(S.cchunks, M, RWL[1])) { gl.drawElements(gl.TRIANGLES, c.n, gl.UNSIGNED_INT, c.first * 4); if (st) { st.tris += c.n / 3; st.calls++; } } }
+  if (S.grass && RW.grassR > 0) {
+    const u = rwUniforms(P.rwg, M), G = S.grass; gl.uniform1f(u.uR, RW.grassR); RWFT.fill(0); RWFT.set([CAM.p[0], 0, CAM.p[2], CAM.p[1] < 2.6 ? 1 : 0], 0);
+    let k = 1; for (const e of ENTS) { if (k > 3) break; const b = e.body; if (!b || !b.p || b.p[1] > 0.5) continue; const q = b.p, dd = Math.hypot(q[0] - CAM.p[0], q[2] - CAM.p[2]); if (dd < 0.7 || dd > RW.grassR) continue; RWFT.set([q[0], 0, q[2], 1], k * 4); k++; }
+    gl.uniform4fv(u.uFeet, RWFT); gl.bindVertexArray(G.vao); gl.bindBuffer(gl.ARRAY_BUFFER, G.vb);
+    for (const c of rwOrder(G.chunks, M, RWL[2], RW.grassR)) { const o = c.first * 12; gl.vertexAttribPointer(2, 2, gl.SHORT, false, 12, o); gl.vertexAttribPointer(3, 4, gl.UNSIGNED_BYTE, true, 12, o + 4); gl.vertexAttribPointer(4, 4, gl.UNSIGNED_BYTE, true, 12, o + 8); gl.drawElementsInstanced(gl.TRIANGLES, G.n, gl.UNSIGNED_SHORT, 0, c.n); if (st) { st.tris += c.n * G.n / 3; st.calls++; } }
+  }
+  gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.enable(gl.CULL_FACE); gl.bindVertexArray(null);
+}
+function rwDrawSky(inv) { rwBindAll(RW.cur); const u = rwUniforms(P.rws, CAM.vp); gl.uniformMatrix4fv(u.uInvVP, false, inv); if (u.uCloud) gl.uniform1f(u.uCloud, RW.cur.env.cloud || 0); gl.bindVertexArray(P.skyVao); gl.drawArrays(gl.TRIANGLES, 0, 3); }
+// the world's part of the sun's shadow map (drawn once, see villageShadowCopy)
+function rwShadow() {
+  const S = RW.cur; gl.bindVertexArray(S.mesh.vao); gl.drawElements(gl.TRIANGLES, S.mesh.count, gl.UNSIGNED_INT, 0);
+  gl.useProgram(P.rwcd.p); gl.uniformMatrix4fv(P.rwcd.u.uVP, false, LIGHT_VP); gl.uniform1i(P.rwcd.u.uMC, 9); rwBind(S, 'fol'); gl.bindVertexArray(S.cards.vao); gl.drawElements(gl.TRIANGLES, S.cards.count, gl.UNSIGNED_INT, 0); gl.bindVertexArray(null);
+}
+// the sun's view of a map made this way: wide enough for the trees outside whose shade falls inside
+function rwLightVP(E) {
+  const b = E.lbox, L = E.sunDir, c = [(b[0] + b[3]) / 2, 2, (b[2] + b[5]) / 2], view = m4lookAt(vmad(c, L, 90), c, [0, 1, 0]); let mn = [1e9, 1e9, 1e9], mx = [-1e9, -1e9, -1e9];
+  for (const x of [b[0], b[3]]) for (const y of [b[1], b[4]]) for (const z of [b[2], b[5]]) { const p = m4xf(view, [x, y, z]); for (let i = 0; i < 3; i++) { mn[i] = Math.min(mn[i], p[i]); mx[i] = Math.max(mx[i], p[i]); } }
+  return m4mul(m4ortho(mn[0], mx[0], mn[1], mx[1], -mx[2] - 40, -mn[2] + 5), view);
+}
+// make a loaded map the one on the screen (its light goes into ENV, which every other shader reads)
+function rwUse(name) {
+  const S = RW.sets[name] || null; RW.cur = S; if (!S) return; const E = S.env;
+  Object.assign(ENV, { sunDir: E.sunDir, sunCol: E.sunCol, sky: E.sky, gnd: E.gnd, fog: E.fog, fogDen: E.fogDen });
+}
+// swap the old picture of a map for the new one; false if its files could not be had (the old one is drawn then)
+async function rwTake(name, prog) {
+  try { const S = await rwLoad(name, prog); if (!S) return false; W.mesh = { rw: true, vao: S.mesh.vao, count: S.mesh.count }; W.geo = null; rwUse(name); LIGHT_VP = rwLightVP(S.env); return true; }
+  catch (e) { console.warn('rw', name, e); return false; }
+}
+// what the picture settings mean here: how far small things and the grass are drawn
+function rwQuality() { const q = GAME.opts.quality; RW.lodK = q === 'low' ? 170 : IS_TOUCH ? (q === 'high' ? 340 : 250) : 520; RW.grassR = q === 'low' ? 0 : IS_TOUCH ? (q === 'high' ? 17 : 12) : q === 'high' ? 30 : 22; if (P.rw) rwPrograms(); }
+
 // ---- 03_textures.js ----
 // ===== Procedural textures =====
 const TS = 512; // texture size
@@ -2450,7 +2869,8 @@ function boxInView(M, mn, mx) {
   return o0 < 8 && o1 < 8 && o2 < 8 && o3 < 8 && o4 < 8 && o5 < 8;
 }
 function drawWorld(u) {
-  const mesh = W.mesh; if (!mesh.chunks) { drawLit(u, mesh, IDM); return; }
+  const mesh = W.mesh; if (mesh.rw) { rwDraw(); gl.useProgram(P.lit.p); setLitUniforms(u, CAM.vp); return; }
+  if (!mesh.chunks) { drawLit(u, mesh, IDM); return; }
   gl.uniformMatrix4fv(u.uModel, false, IDM); gl.uniform3fv(u.uTint, [1, 1, 1]); gl.uniform1f(u.uEmis, 0);
   gl.bindVertexArray(mesh.vao);
   const M = CAM.vp, c = CAM.p, L = W.drawL || (W.drawL = []); L.length = 0;
@@ -3938,7 +4358,7 @@ function villageShadowCopy() {
     gl.bindFramebuffer(gl.FRAMEBUFFER, VSH.fb); gl.viewport(0, 0, S, S); gl.clear(gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(2.0, 3.0); gl.disable(gl.CULL_FACE);
     gl.useProgram(P.depth.p); gl.uniformMatrix4fv(P.depth.u.uVP, false, LIGHT_VP); gl.uniformMatrix4fv(P.depth.u.uModel, false, IDM);
-    gl.bindVertexArray(W.mesh.vao); gl.drawArrays(gl.TRIANGLES, 0, W.mesh.count);
+    if (W.mesh.rw) rwShadow(); else { gl.bindVertexArray(W.mesh.vao); gl.drawArrays(gl.TRIANGLES, 0, W.mesh.count); }
     VSH.mesh = W.mesh; VSH.lvp = LIGHT_VP; VSH.valid = false;
   }
   const now = forestCasterRects();
@@ -3992,7 +4412,7 @@ async function useMap(name, prog) {
   if (MAPS.st[name]) mapRestore(MAPS.st[name], name);
   else if (name === 'market') { await buildMarket(prog); TEXARR = MKT.tex; LIGHT_VP = MKT.lightVP; FOR.on = false; }
   else if (name === 'hurtgen') { if (MKT.baseTex) TEXARR = MKT.baseTex; await buildForest(prog); Object.assign(ENV, JSON.parse(JSON.stringify(FENV))); LIGHT_VP = FOR.lightVP; FOR.on = true; }
-  MAPS.cur = name; MKT.on = name === 'market';
+  MAPS.cur = name; MKT.on = name === 'market'; RW.cur = W.mesh && W.mesh.rw ? RW.sets[name] || null : null;
   FOR.lodD = GAME.opts.quality === 'low' ? 12 : GAME.opts.quality === 'high' ? 32 : 22;
   // the things that hang on the map: the HUD's little map, the corpses and marks of the last fight
   MMBASE = null; FX.decals.length = 0; CORPSES.length = 0; HELM.list.length = 0; FX.parts.length = 0; gxClear();
@@ -5591,7 +6011,7 @@ function mktNetIn(q, peer) {
 
 // ---- building it ----
 async function buildMarket(prog) {
-  const ve = MAPS.st.village && MAPS.st.village.env; if (ve) Object.assign(ENV, JSON.parse(JSON.stringify(ve)));
+  Object.assign(ENV, JSON.parse(JSON.stringify(ENV0)));
   const step = (f) => new Promise((r, bad) => setTimeout(() => { try { f(); r(); } catch (e) { bad(e); } }, 16));
   const t0 = performance.now(), R = mktRng(1944);
   let canv, geo, cnt;
@@ -6310,7 +6730,7 @@ function renderInit() {
   const view = m4lookAt(eye, c, [0, 1, 0]);
   let mn = [1e9, 1e9, 1e9], mx = [-1e9, -1e9, -1e9];
   for (const x of [-40, 40]) for (const y of [-1, 12]) for (const z of [-29, 29]) { const p = m4xf(view, [x, y, z]); for (let i = 0; i < 3; i++) { mn[i] = Math.min(mn[i], p[i]); mx[i] = Math.max(mx[i], p[i]); } }
-  LIGHT_VP = m4mul(m4ortho(mn[0], mx[0], mn[1], mx[1], -mx[2] - 5, -mn[2] + 5), view);
+  LIGHT_VP = RW.cur ? rwLightVP(RW.cur.env) : m4mul(m4ortho(mn[0], mx[0], mn[1], mx[1], -mx[2] - 5, -mn[2] + 5), view);
 }
 function resize() {
   const dpr = Math.min(window.devicePixelRatio || 1, 2) * R.dpr * (R.dyn || 1);
@@ -6337,6 +6757,7 @@ function setLitUniforms(u, vp) {
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D_ARRAY, TEXARR); gl.uniform1i(u.uTex, 0);
   gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, SHADOW.tex); gl.uniform1i(u.uShadow, 1);
   if (u.uReflP) { gl.uniform4fv(u.uReflP, u === P.lit.u ? REFL.p : REFL.zero); gl.uniform4fv(u.uReflS, REFL.s); gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, REFL.bind); gl.activeTexture(gl.TEXTURE0); }
+  if (RW.cur) rwAmb(u, CAM.p);   // the light baked at the eye (the hands and the gun); things in the world get their own, see rwAmbD
 }
 const IDM = m4();
 function drawLit(u, mesh, m, tint, emis) {
@@ -6481,10 +6902,10 @@ function renderFrame(drawViewmodel) {
   gl.useProgram(P.lit.p); setLitUniforms(u, CAM.vp);
   drawWorld(u);
   if (FOR.on && FOR.ready) { forestDraw(); setLitUniforms(u, CAM.vp); }
-  for (const d of DYN) if (!d.vm && !d.shadowOnly && !d.bones && !d.ch && !d.mesh.gun) drawLit(u, d.mesh, d.m, d.tint, d.emis);
+  for (const d of DYN) if (!d.vm && !d.shadowOnly && !d.bones && !d.ch && !d.mesh.gun) { rwAmbD(u, d); drawLit(u, d.mesh, d.m, d.tint, d.emis); }
   if (P.gun && DYN.some(d => d.mesh.gun && !d.vm && !d.shadowOnly)) {
     const ug = setGunUniforms(CAM.vp);
-    for (const d of DYN) if (d.mesh.gun && !d.vm && !d.shadowOnly && !d.offV && !d.blend) drawGun(ug, d);
+    for (const d of DYN) if (d.mesh.gun && !d.vm && !d.shadowOnly && !d.offV && !d.blend) { rwAmbD(ug, d); drawGun(ug, d); }
     if (DYN.some(d => d.blend && !d.vm && !d.shadowOnly)) {   // optic glass: blended over the opaque scene, depth tested, not written
       gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.disable(gl.CULL_FACE);
       for (const d of DYN) if (d.blend && !d.vm && !d.shadowOnly && !d.offV) drawGun(ug, d);
@@ -6495,21 +6916,22 @@ function renderFrame(drawViewmodel) {
   // skinned characters
   if (DYN.some(d => d.bones && !d.shadowOnly)) {
     const us = P.lits.u; gl.useProgram(P.lits.p); setLitUniforms(us, CAM.vp); gl.uniformMatrix4fv(us.uModel, false, IDM);
-    for (const d of DYN) { if (!d.bones || d.shadowOnly || d.offV) continue; gl.uniformMatrix4fv(us.uBones, false, d.bones); gl.uniform3fv(us.uTint, d.tint || [1, 1, 1]); gl.uniform1f(us.uEmis, d.emis || 0); gl.bindVertexArray(d.mesh.vao); gl.drawArrays(gl.TRIANGLES, 0, d.mesh.count); }
+    for (const d of DYN) { if (!d.bones || d.shadowOnly || d.offV) continue; rwAmbD(us, d); gl.uniformMatrix4fv(us.uBones, false, d.bones); gl.uniform3fv(us.uTint, d.tint || [1, 1, 1]); gl.uniform1f(us.uEmis, d.emis || 0); gl.bindVertexArray(d.mesh.vao); gl.drawArrays(gl.TRIANGLES, 0, d.mesh.count); }
     gl.useProgram(P.lit.p);
   }
   if (P.char && DYN.some(d => d.ch && !d.shadowOnly && !d.vm)) {
     const uc = setCharUniforms(CAM.vp);
-    for (const d of DYN) if (d.ch && !d.shadowOnly && !d.vm && !d.offV) drawChar(uc, d);
+    for (const d of DYN) if (d.ch && !d.shadowOnly && !d.vm && !d.offV) { rwAmbD(uc, d); drawChar(uc, d); }
     gl.useProgram(P.lit.p);
   }
   if (MKT.on && MKT.ready) mktDrawGoods();
   // ---- sky ---- (after everything solid, at the far plane: only the pixels that really show sky are shaded)
   gl.useProgram(P.sky.p); gl.depthMask(false); gl.depthFunc(gl.LEQUAL);
   const inv = invertM4(CAM.vp);
+  if (RW.cur) rwDrawSky(inv); else {
   gl.uniformMatrix4fv(P.sky.u.uInvVP, false, inv); gl.uniform3fv(P.sky.u.uSunDir, ENV.sunDir); gl.uniform3fv(P.sky.u.uFogCol, ENV.fog);
   gl.uniform3fv(P.sky.u.uZen, ENV.zen); gl.uniform3fv(P.sky.u.uHor, ENV.hor); gl.uniform1f(P.sky.u.uTime, ENV.time); gl.uniform1f(P.sky.u.uHurt, ENV.hurt);
-  gl.bindVertexArray(P.skyVao); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.depthMask(true); gl.depthFunc(gl.LESS);
+  gl.bindVertexArray(P.skyVao); gl.drawArrays(gl.TRIANGLES, 0, 3); } gl.depthMask(true); gl.depthFunc(gl.LESS);
   if (FOR.on && FOR.ready) forestDrawWater();
   if (MKT.on && MKT.ready) mktDrawGlass();
   // ---- decals ----
@@ -19691,7 +20113,7 @@ function applyQuality() {
   const q = GAME.opts.quality;
   R.dpr = IS_TOUCH ? (q === 'low' ? 0.6 : q === 'med' ? 0.82 : 1.0) : (q === 'low' ? 0.6 : q === 'med' ? 0.85 : 1.0);
   const ss = q === 'low' ? 1024 : q === 'med' ? 2048 : 3072;
-  R.shadows = true;
+  R.shadows = true; rwQuality();
   // the HDR frame with its glare and finish (02b_hdr.js): on computers; on phones only if switched on (opts.cine), it costs memory traffic = heat
   TONE.want = GAME.opts.cine === 'on' || (GAME.opts.cine !== 'off' && !IS_TOUCH && q !== 'low') ? 1 : 0;
   // Mixamo soldiers: full 54k-triangle body up close, the 15k version further out (phones switch sooner)
@@ -20626,7 +21048,7 @@ async function boot() {
   await step(() => { tex = buildTextures(); });
   await step(() => { prog(0.45, 'رفع القوام إلى بطاقة الرسوم…'); TEXARR = makeTexArray(tex); PARTTEX = makeTex2D(buildAtlas()); FLASHTEX = makeTex2D(buildFlashAtlas()); tex = null; try { gxInit(); } catch (e) { console.warn("grenade blast", e); } });
   await step(() => { prog(0.6, 'بناء قرية سان-لوران…'); buildMap(); buildGrid(); });
-  await step(() => { prog(0.72, 'حساب الظلال المحيطة…'); bakeMapAO(); });
+  if (!await rwTake('village', x => prog(0.6 + 0.2 * x, 'تحميل القرية: المباني والخامات والضوء…'))) await step(() => { prog(0.72, 'حساب الظلال المحيطة…'); bakeMapAO(); });
   await step(() => { prog(0.82, 'رسم شبكة الملاحة للذكاء الاصطناعي…'); buildNav(); });
   prog(0.88, 'تحميل بندقية Kar98k…'); await karInit(); await puInit(); prog(0.89, 'تحميل رشاشي تومسون وMP40…'); await thmInit(); prog(0.895, 'تحميل منظار نيدار M47…'); await nydarInit(); await hcogInit(); prog(0.897, 'تحميل مسدس ويبلي Mk VI…'); await wbmInit(); prog(0.8975, 'تحميل الصقر ‎.50…'); await hawkInit(); prog(0.898, 'تحميل القوس الخشبي…'); await tkInit();
   await step(() => { prog(0.9, 'تجهيز الأسلحة والجنود…'); buildWeaponModels(); buildOpticMeshes(); animInit(); buildSoldierMeshes(); renderInit(); applyQuality(); });
@@ -20790,7 +21212,7 @@ function loop(t) {
   matchCallTick(); musTick();
   if (window.__noLoop) return;   // tests: frames are stepped and drawn by the test itself
   if (window.__hold && GAME.state === 'play') { renderScene(true, 0); hudUpdate(0); return; }   // tests: redraw the current state without advancing it
-  ENV.time += dt;
+  ENV.time += dt; rwEye(dt);
   // online, the world keeps going behind the pause and armory menus
   if (HXE.on && GAME.state === 'play') { hxeTick(dt); }
   else if (GAME.state === 'play' || (NET.active && GAME.state === 'pause')) { dt = lbWarp(dt); GAME.now += dt; tickPlay(dt); }
@@ -20913,7 +21335,7 @@ function simulate(sec, renderEvery = 0) {
   return (performance.now() - t0) / frames;
 }
 boot().catch((e) => { if (!gpuWatch.gone) SSL.fail(e); });
-window.__AU = AU; window.__AUX = { mkBuf, mkLoop, gunSynth, GUNSND, hitSynth }; window.__G = { VSH, TONE, HDRF, toneSet, MKECHO, roomIR, GYRO, gyroApply, gyroTake, gyroLook, srvAsk, SRVF, cityAr, NETPUB, GX, GXV, gxMarkCanvas, gxTexData, gxBoom, gxBlast, updateFX, HITVOL, BLSND, bulletPass, bulletRic, botShoot, fireBullet, netRemoteShot, FG, fgState, m4trs, FPT, FPG, FPH, FPW, fpElbow, fpArm, fpInit, SLIDEMOVE, SLSND, slideSndTick, slideSndStop, FCAP, FPSM, DYNR, dynResTick, MCALL, matchCall, REVG, PUM, PUC, PUK, puFov, MUS, MUSMIX, musTick, SWSND, switchSnd, FIRESYNC, GUNREC, gunshotRec, netTick, lobbyRoom, NET, openNet, netRooms, rayCharacters, PLY_: () => PLY, netHostStart, netWaitTick, netFrozen, avDefault, avMake, mktTick, MKDRY, gunshot, TAILV: () => TAILV, REFL, mktReflPass, moveChar, GLIDE, mktGeometry, mktRng, ML, L, MK, MKGD, ROOMAC, MKAU, mktDoorSnd, mktHumTick, mkgCatalog, mktDrawGoods, mktLightAt, glc: () => gl, AMB: () => AMB, walkable, floorAt, aabbHit, buildNav, MKT, MKTL, DOORK, mktDoorToggle, mktReset, mktNetOut, mktNetIn, buildMarket, wantMap, hitMarker, AMBMIX, ambLevel, ambApply, killStreak, killSound, killOnce, KILLSND, surfaceAt, footstep, STEP_CREDITS, VOICES, BWS, audioInit, gunshot, updateAmbience, AMBf: () => AMB, AMBPK, AMB_EV, ambWar, ambSfx, ECHO, GUNMIX, HX, HXP, HXW, HXE, HGRIP: () => HGRIP, hgSave, hxInspect, hxeOpen, hxeClose, hxTick, hxDyn, hxContacts, HELM, helmKnock, helmPrep,  gunIcon, hudUpdate, dynResTick, R, DYNR, raycast, LIGHTS, spawnBolt, QB, handPenDetail, handSelfPen, hcDist, hcSDF, handUpdate, m4unit, KPOSE, HANDS, handsInit, handFK, handSolve, handSolve1, handPenetration, karHandCols, renderScene, stepRender: (dt) => { simulate(dt); DYN.length = 0; renderScene(true, 0); }, renderAt: (p, yaw, pitch) => { DYN.length = 0; CAM.p = p; CAM.yaw = yaw; CAM.pitch = pitch; CAM.roll = 0; renderScene(false, 0, true); }, ANIM, VMS, CHR, KARM, KAR, THM, MP4G, UGS, ugsVMState, ugsReloadPlan, ugsKnobHand, karQ, kFrameAt, karDraw, karBoltM, karReloadPlan, karReloadEvents, karVMState, startReload, chNew, chPose, chJoints, chClipAt, chFingers, chArmTo, chPalette, clipAt, animJoints, hitMarker, playerShoot, VMR, handMesh, HAND_POSES, HANDMESH, m4trs, m4mul, m4xf, VM_SKIN, HITSEQ, LAY, throwGrenade, NET, netJoin, netConnect, netLeave, openNet, buildSoldierMeshes, vmProject, camProject, MODELS, FX_FLASH, addWorldFlash, curAds, equipLoadout, openArmory, OPTICS, PLY_OPT: () => PLY.optics, gripHand, GRIP_THUMB, buildHandMesh, UNIF, botGrenade, endMatch, showEnd, simulate, updateBot, botSpawn, makeBot, fireBullet, die, GAME, ENTS, PLY, CAM, W, NAV, RANGE, rangeHud, chTexLoad, useMap, MAPS, FOR, FL, TERR, groundH, moveChar, IN, FX, VM, startMatch, pickSpawn, ffaSpots, FFASP, beginPlay, damageEntity, poseSoldier, R, WEAPONS, CORPSES, GRENS, explode, ARROWS, LB_BODY, LBM, LBC, LBS, LBVM, LBH, LBT, lbK, lbTipAt, lbDZ, TK, tkLine, tkLen, tkLeave, lbLHand, lbRHook, handFrame, HAND_POSES, lbSlowmo, lbPop, lbWarp, IN, VM };
+window.__AU = AU; window.__AUX = { mkBuf, mkLoop, gunSynth, GUNSND, hitSynth }; window.__G = { RW, RWA, rwLight, rwEye, VSH, TONE, HDRF, toneSet, MKECHO, roomIR, GYRO, gyroApply, gyroTake, gyroLook, srvAsk, SRVF, cityAr, NETPUB, GX, GXV, gxMarkCanvas, gxTexData, gxBoom, gxBlast, updateFX, HITVOL, BLSND, bulletPass, bulletRic, botShoot, fireBullet, netRemoteShot, FG, fgState, m4trs, FPT, FPG, FPH, FPW, fpElbow, fpArm, fpInit, SLIDEMOVE, SLSND, slideSndTick, slideSndStop, FCAP, FPSM, DYNR, dynResTick, MCALL, matchCall, REVG, PUM, PUC, PUK, puFov, MUS, MUSMIX, musTick, SWSND, switchSnd, FIRESYNC, GUNREC, gunshotRec, netTick, lobbyRoom, NET, openNet, netRooms, rayCharacters, PLY_: () => PLY, netHostStart, netWaitTick, netFrozen, avDefault, avMake, mktTick, MKDRY, gunshot, TAILV: () => TAILV, REFL, mktReflPass, moveChar, GLIDE, mktGeometry, mktRng, ML, L, MK, MKGD, ROOMAC, MKAU, mktDoorSnd, mktHumTick, mkgCatalog, mktDrawGoods, mktLightAt, glc: () => gl, AMB: () => AMB, walkable, floorAt, aabbHit, buildNav, MKT, MKTL, DOORK, mktDoorToggle, mktReset, mktNetOut, mktNetIn, buildMarket, wantMap, hitMarker, AMBMIX, ambLevel, ambApply, killStreak, killSound, killOnce, KILLSND, surfaceAt, footstep, STEP_CREDITS, VOICES, BWS, audioInit, gunshot, updateAmbience, AMBf: () => AMB, AMBPK, AMB_EV, ambWar, ambSfx, ECHO, GUNMIX, HX, HXP, HXW, HXE, HGRIP: () => HGRIP, hgSave, hxInspect, hxeOpen, hxeClose, hxTick, hxDyn, hxContacts, HELM, helmKnock, helmPrep,  gunIcon, hudUpdate, dynResTick, R, DYNR, raycast, LIGHTS, spawnBolt, QB, handPenDetail, handSelfPen, hcDist, hcSDF, handUpdate, m4unit, KPOSE, HANDS, handsInit, handFK, handSolve, handSolve1, handPenetration, karHandCols, renderScene, stepRender: (dt) => { simulate(dt); DYN.length = 0; renderScene(true, 0); }, renderAt: (p, yaw, pitch) => { DYN.length = 0; CAM.p = p; CAM.yaw = yaw; CAM.pitch = pitch; CAM.roll = 0; renderScene(false, 0, true); }, ANIM, VMS, CHR, KARM, KAR, THM, MP4G, UGS, ugsVMState, ugsReloadPlan, ugsKnobHand, karQ, kFrameAt, karDraw, karBoltM, karReloadPlan, karReloadEvents, karVMState, startReload, chNew, chPose, chJoints, chClipAt, chFingers, chArmTo, chPalette, clipAt, animJoints, hitMarker, playerShoot, VMR, handMesh, HAND_POSES, HANDMESH, m4trs, m4mul, m4xf, VM_SKIN, HITSEQ, LAY, throwGrenade, NET, netJoin, netConnect, netLeave, openNet, buildSoldierMeshes, vmProject, camProject, MODELS, FX_FLASH, addWorldFlash, curAds, equipLoadout, openArmory, OPTICS, PLY_OPT: () => PLY.optics, gripHand, GRIP_THUMB, buildHandMesh, UNIF, botGrenade, endMatch, showEnd, simulate, updateBot, botSpawn, makeBot, fireBullet, die, GAME, ENTS, PLY, CAM, W, NAV, RANGE, rangeHud, chTexLoad, useMap, MAPS, FOR, FL, TERR, groundH, moveChar, IN, FX, VM, startMatch, pickSpawn, ffaSpots, FFASP, beginPlay, damageEntity, poseSoldier, R, WEAPONS, CORPSES, GRENS, explode, ARROWS, LB_BODY, LBM, LBC, LBS, LBVM, LBH, LBT, lbK, lbTipAt, lbDZ, TK, tkLine, tkLen, tkLeave, lbLHand, lbRHook, handFrame, HAND_POSES, lbSlowmo, lbPop, lbWarp, IN, VM };
 
 };</script>
 <script>SSL.start();</script>
