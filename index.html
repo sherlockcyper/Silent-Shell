@@ -339,7 +339,7 @@ body.touch #fpsC{top:94px;left:9px}
 #nyd .gw{position:absolute;transform:translate(-50%,-50%);overflow:visible;filter:drop-shadow(0 0 .16vmin rgba(255,110,40,.95)) drop-shadow(0 0 .7vmin rgba(255,64,20,.55))}
 /* lens sight: dark eyepiece ring around a magnified circle with a post reticle */
 #lns{position:absolute;display:none;border-radius:50%;pointer-events:none;transform:translate(-50%,-50%);
-  box-shadow:inset 0 0 2.4vmin 1.2vmin rgba(0,0,0,.8),0 0 0 1.4vmin rgba(14,14,12,.95),0 0 3.5vmin 2.6vmin rgba(0,0,0,.65);
+  box-shadow:inset 0 0 2.6vmin 1.1vmin rgba(0,0,0,.82),0 0 .5vmin .25vmin rgba(4,4,5,.9);
   background:radial-gradient(circle at 40% 32%,rgba(200,220,255,.08),transparent 45%)}
 #lns svg{position:absolute;left:50%;top:50%;width:100%;height:100%;transform:translate(-50%,-50%)}
 #scope.on{display:block}
@@ -676,7 +676,7 @@ body.touch #ammo .m{font-size:20px}body.touch #ammo .r{font-size:11px}
 // The page itself is small; the big data files come here one piece at a time, with a percentage, a time limit on a stalled
 // connection and retries. A phone whose download breaks off gets a message and a retry button instead of a frozen screen.
 window.SSL = (() => {
-  const FILES = /*DATA*/[["data/anim.9324157da6.json",776216],["data/ch49.42130266b6.json",2522791],["data/spc.14444af433.json",26706],["data/mp40.aa99efcd53.json",1299236],["data/pu.a18f800ac5.json",2095266],["data/nydar.805d606ad8.json",2109846],["data/thompson.ae6d9db6e5.json",847800],["data/snd0.a72245fa1f.json",1629712],["data/snd1.76a3196129.json",1634738],["data/snd2.396af6560b.json",1641544],["data/snd3.a183b47d9e.json",10950]]/*END*/;
+  const FILES = /*DATA*/[["data/anim.9324157da6.json",776216],["data/ch49.42130266b6.json",2522791],["data/spc.14444af433.json",26706],["data/pu.a18f800ac5.json",2095266],["data/nydar.805d606ad8.json",2109846],["data/snd0.a72245fa1f.json",1629712],["data/snd1.76a3196129.json",1634738],["data/snd2.396af6560b.json",1641544],["data/snd3.a183b47d9e.json",10950]]/*END*/;
   const S = { lite: false, bad: 0, data: null, done: false }, $ = (id) => document.getElementById(id), LS = (f) => { try { return f(localStorage); } catch (e) { return null; } };
   S.ios = /iPhone|iPod|iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
   // Did the last start on this device die half way (iOS closes a page that takes too much memory, without a word)?
@@ -1333,14 +1333,43 @@ void main(){
   o = vec4(col, 1.0);
 }`;
 // textured weapon models (glTF metal-roughness materials): colour, normal and metal/rough maps per material
+const VM_ENV = `// what a remade weapon mirrors: hazy bright horizon and deeper sky with soft clouds, the glare round the sun, a broken dark
+// line of trees and walls, the lit ground, the soldier's own dark shape low behind; under a roof the sky gives way to the ceiling
+vec3 armEnv(vec3 r, float rough){
+  float w = 0.03 + rough*0.42, sd = max(dot(r, uSunDir), 0.0), az = atan(r.z, r.x);
+  float cl = 0.5 + 0.5*sin(r.x*4.3 + 1.1 + 2.0*sin(r.z*2.7))*sin(r.z*3.9 + r.y*5.0);
+  vec3 sky = mix(uHor*1.05, uZen*1.35 + 0.10, smoothstep(0.0, 0.85, r.y)); sky = mix(sky, vec3(0.92, 0.86, 0.78)*(0.4 + dot(uHor, vec3(0.8))), cl*0.55*(1.0 - 0.6*rough));
+  sky += uSunCol*(pow(sd, mix(22.0, 3.0, rough))*mix(0.55, 0.16, rough));
+  if (uSkyO < 0.99) {   // indoors: a darker ceiling with the soft pools of its lamps, walls lighter on the window's side
+    vec2 q = abs(fract(r.xz/max(r.y, 0.12)*0.55 + 0.5) - 0.5); float lm = smoothstep(0.30 + rough*0.30, 0.06*(1.0 - rough), length(q))*smoothstep(0.10, 0.45, r.y);
+    vec3 room = (uGndCol*0.50 + uSkyCol*0.10)*mix(0.45 + 1.25*(0.5 + 0.5*sin(az*2.0 + 0.6))*(1.0 - 0.4*rough), 0.55, smoothstep(0.15, 0.7, r.y)) + vec3(1.0, 0.86, 0.64)*lm*mix(1.5, 0.42, rough);
+    sky = mix(room, sky, uSkyO);
+  }
+  float hz = 0.10 + 0.045*sin(az*3.0 + 0.7) + 0.035*sin(az*7.0 + 2.1) + 0.02*sin(az*17.0);
+  vec3 gnd = uGndCol*0.50 + uSunCol*0.030*uSkyO, far = uGndCol*0.24 + uSkyCol*0.05;
+  vec3 e = mix(gnd, far, smoothstep(-0.32 - w, -0.02, r.y));
+  return mix(e, sky, smoothstep(hz - w, hz + w, r.y));
+}`;
 const GUN_VS = `#version 300 es
 layout(location=0) in vec3 aPos; layout(location=1) in vec2 aUV; layout(location=2) in vec4 aNrm; layout(location=3) in vec4 aTan; layout(location=4) in vec4 aMat;
-uniform mat4 uVP, uModel, uLightVP;
+uniform mat4 uVP, uModel, uLightVP; uniform float uSO; uniform int uHOn; uniform vec4 uHO[60], uHS[2]; uniform vec3 uCam; out float vHO;
 out vec3 vW; out vec3 vN; out vec3 vT; out vec2 vUV; flat out int vMat; out float vHS; out vec4 vLP; out vec3 vM; out vec3 vVC; invariant gl_Position;
 void main(){
   vM = aPos; vVC = aMat.y + aMat.z + aMat.w > 0.5 ? aMat.yzw/255.0 : vec3(1.0); vec4 wp = uModel*vec4(aPos, 1.0); mat3 R = mat3(uModel);
   vN = normalize(R*aNrm.xyz); vT = R*aTan.xyz; vHS = aTan.w < 0.0 ? -1.0 : 1.0; vUV = aUV; vMat = int(aMat.x + 0.5); vW = wp.xyz;
-  vLP = uLightVP*vec4(wp.xyz + vN*0.02, 1.0);
+  vLP = uLightVP*vec4(wp.xyz + vN*0.02*uSO, 1.0);
+  // the hands closed round it: how much of the sky and the surroundings the fingers take away here
+  // (uHS: a sphere round each hand's reach; what lies outside both, or faces away from the eye, needs no count)
+  float ho = 1.0; vec3 te = uCam - wp.xyz; bool away = dot(vN, te) < -0.35*length(te);
+  for (int h = 0; h < 2; h++) {
+    if (away || h*15 >= uHOn) break; vec3 c = wp.xyz - uHS[h].xyz; if (dot(c, c) > uHS[h].w) continue;
+    for (int i = h*15; i < h*15 + 15; i++) {
+      vec3 a = uHO[i*2].xyz, ab = uHO[i*2+1].xyz - a; float r = uHO[i*2].w;
+      vec3 d = a + ab*clamp(dot(wp.xyz - a, ab)/max(dot(ab, ab), 1e-8), 0.0, 1.0) - wp.xyz; float l2 = dot(d, d); if (l2 > 0.0081) continue;
+      ho *= 1.0 - 0.8*clamp(dot(vN, d)/sqrt(l2 + 1e-9)*0.75 + 0.25, 0.0, 1.0)*min(r*r/(l2 + 1e-9), 1.0);
+    }
+  }
+  vHO = ho;
   gl_Position = uVP*wp;
 }`;
 const GUN_FS = `#version 300 es
@@ -1351,6 +1380,7 @@ uniform float uFogDen, uEmis, uShadowOn, uHurt;
 uniform vec4 uPL[2]; uniform vec3 uPLC[2]; uniform vec4 uVML;
 uniform vec4 uMB[12]; uniform vec4 uMP[12];   // base colour factor + colour layer | metallic, roughness, normal layer, metal-rough layer
 uniform float uMNS[12]; uniform vec4 uMX[12]; uniform vec4 uHole;   // a peep aperture through a sight plate: centre xy, plate z, radius (model space)
+uniform float uArm, uSkyO; uniform vec3 uHor, uZen; in float vHO;   // uArm: a remade weapon (10i); uSkyO: open sky over the soldier
 uniform float uAlphaK;   // see-through materials (uMX.z = glass opacity): overall opacity scale of this draw
 in vec3 vW; in vec3 vN; in vec3 vT; in vec2 vUV; flat in int vMat; in float vHS; in vec4 vLP; in vec3 vM; in vec3 vVC;
 out vec4 o;
@@ -1368,6 +1398,7 @@ vec3 gunEnv(vec3 r, float rough){
   vec3 e = mix(uGndCol*0.22, uSkyCol*0.13, smoothstep(-0.12 - w, 0.0 + w, r.y));
   return mix(e, uSkyCol*1.9, smoothstep(0.48 - w, 0.58 + w, r.y));
 }
+${VM_ENV}
 void main(){
   if (uHole.w > 0.0 && abs(vM.z - uHole.z) < 0.0018 && length(vM.xy - uHole.xy) < uHole.w) discard;
   vec4 mb = uMB[vMat], mp = uMP[vMat], mx = uMX[vMat];
@@ -1390,7 +1421,7 @@ void main(){
   float a = rough*rough;
   float nd = max(dot(n, uSunDir), 0.0), sh = 1.0;
   if (uShadowOn > 0.5 && nd > 0.0) sh = shad();
-  float ao = (0.55 + 0.45*clamp(vW.y*0.6 + 0.35, 0.0, 1.0))*mao;
+  mao *= mix(1.0, vHO, 0.92); float ao = (0.55 + 0.45*clamp(vW.y*0.6 + 0.35, 0.0, 1.0))*mao;
   vec3 hemi = mix(uGndCol, uSkyCol, n.y*0.5 + 0.5)*ao;
   vec3 col = kd*(hemi + uSunCol*nd*sh);
   for (int i = 0; i < 2; i++) { vec3 d = uPL[i].xyz - vW; float L = length(d); col += kd*uPLC[i]*(uPL[i].w/(1.0 + L*L*0.6))*max(dot(n, d/max(L, 0.001))*0.7 + 0.3, 0.0); }
@@ -1403,7 +1434,11 @@ void main(){
   vec3 r = reflect(-v, n), env = mix(uGndCol*0.6, uSkyCol*1.3, smoothstep(-0.25, 0.45, r.y));
   env = mix(env, (uGndCol + uSkyCol)*0.5, rough*0.7);
   vec3 Fe = F0 + (max(vec3(1.0 - rough), F0) - F0)*pow(1.0 - nv, 5.0);
-  if (pkd) {   // polished steel and lacquer live from what they mirror: dark ground, a dim horizon, the bright open sky above, the sun's side a little brighter
+  if (uArm > 0.5) {   // measured steel: split-sum reflection with the light lost between the scratches given back, dimmed in the corners
+    vec4 q4 = rough*vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04); float a4 = min(q4.x*q4.x, exp2(-9.28*nv))*q4.x + q4.y; vec2 ab = vec2(-1.04, 1.04)*a4 + q4.zw;
+    float so = clamp(pow(nv + mao, exp2(-14.0*rough - 1.0)) - 1.0 + mao, 0.0, 1.0);
+    vec3 rr = normalize(mix(r, n, rough*rough*0.6)); col += armEnv(rr, rough)*(F0*ab.x + ab.y)*(1.0 + F0*(1.0/max(ab.x + ab.y, 0.2) - 1.0))*so;
+  } else if (pkd) {   // polished steel and lacquer live from what they mirror: dark ground, a dim horizon, the bright open sky above, the sun's side a little brighter
     float az = 1.0 + 0.35*dot(normalize(r.xz + 1e-4), normalize(uSunDir.xz + 1e-4));
     col += gunEnv(r, rough)*az*Fe*mao;
   } else col += env*Fe*(1.0 - rough*0.6)*ao;
@@ -1411,14 +1446,15 @@ void main(){
   float ct = pkd ? mx.w - 1.0 : 0.0; vec3 nc = N0; float fc = 0.0;
   if (ct > 0.0) {
     nc = normalize(mix(N0, n, 0.3)); float nvc = max(dot(nc, v), 0.001); fc = (0.04 + 0.96*pow(1.0 - nvc, 5.0))*ct;
-    vec3 rc = reflect(-v, nc), ec = gunEnv(rc, 0.12)*1.25;
+    vec3 rc = reflect(-v, nc), ec = uArm > 0.5 ? armEnv(rc, 0.22) : gunEnv(rc, 0.12)*1.25;
     col = mix(col, ec*ao, fc*0.8) + uSunCol*sh*max(dot(nc, uSunDir), 0.0)*ggx(max(dot(nc, h), 0.0), 0.05)*0.25*(0.04 + 0.96*pow(1.0 - vh, 5.0))*ct;
   }
   col += base*uEmis;
   if (uVML.w > 0.0) {   // first-person key light
+    float kk = uArm > 0.5 ? 0.45*mao : mix(1.0, vHO, 0.8);
     vec3 h2 = normalize(v + uVML.xyz); float d2 = max(dot(n, uVML.xyz), 0.0), n2 = max(dot(n, h2), 0.0), v2 = max(dot(v, h2), 0.0);
     vec3 F2 = F0 + (1.0 - F0)*pow(1.0 - v2, 5.0);
-    col += uVML.w*vec3(1.0, 0.96, 0.9)*(kd*d2*0.22 + d2*ggx(n2, max(a, 0.02))*0.25/((d2*(1.0 - k) + k)*(nv*(1.0 - k) + k))*F2*0.55);
+    col += kk*uVML.w*vec3(1.0, 0.96, 0.9)*(kd*d2*0.22 + d2*ggx(n2, max(a, 0.02))*0.25/((d2*(1.0 - k) + k)*(nv*(1.0 - k) + k))*F2*0.55);
     if (ct > 0.0) col += uVML.w*vec3(1.0, 0.96, 0.9)*max(dot(nc, uVML.xyz), 0.0)*ggx(max(dot(nc, h2), 0.0), 0.06)*0.012*ct;
   }
   float d = length(vW - uCam), f = 1.0 - exp(-d*uFogDen); f *= clamp(1.0 - (vW.y - 2.0)*0.02, 0.6, 1.0);
@@ -6796,7 +6832,8 @@ function setLitUniforms(u, vp) {
   gl.uniformMatrix4fv(u.uVP, false, vp); gl.uniformMatrix4fv(u.uLightVP, false, LIGHT_VP);
   gl.uniform3fv(u.uSunDir, ENV.sunDir); gl.uniform3fv(u.uSunCol, ENV.sunCol); gl.uniform3fv(u.uSkyCol, ENV.sky); gl.uniform3fv(u.uGndCol, ENV.gnd);
   gl.uniform3fv(u.uFogCol, ENV.fog); gl.uniform1f(u.uFogDen, ENV.fogDen); gl.uniform3fv(u.uCam, CAM.p); if (u.uFogK) gl.uniform1f(u.uFogK, FOR.on ? 1 : 0);
-  gl.uniform1f(u.uShadowOn, R.shadows ? 1 : 0); gl.uniform1f(u.uHurt, ENV.hurt);
+  gl.uniform1f(u.uShadowOn, R.shadows ? 1 : 0); gl.uniform1f(u.uHurt, ENV.hurt); if (u.uSO) gl.uniform1f(u.uSO, 1);
+  if (u.uHOn) gl.uniform1i(u.uHOn, 0); if (u.uZen) { gl.uniform3fv(u.uZen, ENV.zen); gl.uniform3fv(u.uHor, ENV.hor); gl.uniform1f(u.uSkyO, 1); }
   gl.uniform4fv(u.uPL, PL.pos); gl.uniform3fv(u.uPLC, PL.col);
   if (u.uVML) gl.uniform4f(u.uVML, 0, 0, 0, 0);
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D_ARRAY, TEXARR); gl.uniform1i(u.uTex, 0);
@@ -6820,7 +6857,7 @@ function drawGun(u, d, emis) {
   if (u._set !== S) {   // each user model brings its own textures and material table
     gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D_ARRAY, S.ct);
     gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D_ARRAY, S.dt); gl.activeTexture(gl.TEXTURE0);
-    gl.uniform4fv(u.uMB, S.mb); gl.uniform4fv(u.uMP, S.mp); gl.uniform1fv(u.uMNS, S.mns); gl.uniform4fv(u.uMX, S.mx); gl.uniform4fv(u.uHole, S.hole || [0, 0, 0, 0]); u._set = S;
+    gl.uniform4fv(u.uMB, S.mb); gl.uniform4fv(u.uMP, S.mp); gl.uniform1fv(u.uMNS, S.mns); gl.uniform4fv(u.uMX, S.mx); gl.uniform4fv(u.uHole, S.hole || [0, 0, 0, 0]); if (u.uArm) gl.uniform1f(u.uArm, S.arm ? 1 : 0); u._set = S;
   }
   gl.uniformMatrix4fv(u.uModel, false, d.m); gl.uniform3fv(u.uTint, d.tint || [1, 1, 1]); gl.uniform1f(u.uEmis, d.emis ?? emis ?? 0); gl.uniform1f(u.uAlphaK, d.alphaK ?? 1);
   gl.bindVertexArray(d.mesh.vao); gl.drawElements(gl.TRIANGLES, d.mesh.count, gl.UNSIGNED_SHORT, 0);
@@ -6853,23 +6890,24 @@ function vmSolid(vvp) {
   const u = P.lit.u;
   if (VM.puLens) puLensDraw(vvp);
   gl.useProgram(P.lit.p); setLitUniforms(u, vvp);
-  gl.uniform1f(u.uShadowOn, 0); gl.uniform3fv(u.uSunCol, vscale(ENV.sunCol, VM.sunK ?? 1));
+  vmLight(u); gl.uniform3fv(u.uSunCol, vscale(ENV.sunCol, VM.sunK ?? 1));
   if (u.uVML) { const kl = vnorm(vadd(vadd(CAM.up, vscale(CAM.fwd, 0.6)), vscale(CAM.right, 0.15))); gl.uniform4f(u.uVML, kl[0], kl[1], kl[2], 1.1 * (0.45 + 0.55 * (VM.sunK ?? 1))); }
   for (const d of DYN) if (d.vm && !d.ch && !d.mesh.gun) drawLit(u, d.mesh, d.m, d.tint, d.emis ?? 0.14 + (1 - (VM.sunK ?? 1)) * 0.25);
   if (P.gun && DYN.some(d => d.mesh.gun && d.vm)) {
     const ug = setGunUniforms(vvp);
-    gl.uniform1f(ug.uShadowOn, 0); gl.uniform3fv(ug.uSunCol, vscale(ENV.sunCol, VM.sunK ?? 1));
+    vmLight(ug); gl.uniform3fv(ug.uSunCol, vscale(ENV.sunCol, VM.sunK ?? 1));
     const kl = vnorm(vadd(vadd(CAM.up, vscale(CAM.fwd, 0.6)), vscale(CAM.right, 0.15))); gl.uniform4f(ug.uVML, kl[0], kl[1], kl[2], 1.1 * (0.45 + 0.55 * (VM.sunK ?? 1)));
+    if (ug.uSkyO) gl.uniform1f(ug.uSkyO, VM.skyO ?? 1);
     for (const d of DYN) if (d.mesh.gun && d.vm && !d.blend) drawGun(ug, d, 0.06 + (1 - (VM.sunK ?? 1)) * 0.2);
-    gl.useProgram(P.lit.p); setLitUniforms(u, vvp); gl.uniform1f(u.uShadowOn, 0); gl.uniform3fv(u.uSunCol, vscale(ENV.sunCol, VM.sunK ?? 1));
+    gl.useProgram(P.lit.p); setLitUniforms(u, vvp); vmLight(u); gl.uniform3fv(u.uSunCol, vscale(ENV.sunCol, VM.sunK ?? 1));
   }
-  if (DYN.some(d => d.fp)) { fpDrawAll(vvp); gl.useProgram(P.lit.p); setLitUniforms(u, vvp); gl.uniform1f(u.uShadowOn, 0); gl.uniform3fv(u.uSunCol, vscale(ENV.sunCol, VM.sunK ?? 1)); }
+  if (DYN.some(d => d.fp)) { fpDrawAll(vvp); gl.useProgram(P.lit.p); setLitUniforms(u, vvp); vmLight(u); gl.uniform3fv(u.uSunCol, vscale(ENV.sunCol, VM.sunK ?? 1)); }
   if (P.char && DYN.some(d => d.ch && d.vm && !d.fp)) {
     const uc = setCharUniforms(vvp);
-    gl.uniform1f(uc.uShadowOn, 0); gl.uniform3fv(uc.uSunCol, vscale(ENV.sunCol, VM.sunK ?? 1));
+    vmLight(uc); gl.uniform3fv(uc.uSunCol, vscale(ENV.sunCol, VM.sunK ?? 1));
     const kl = vnorm(vadd(vadd(CAM.up, vscale(CAM.fwd, 0.6)), vscale(CAM.right, 0.15))); gl.uniform4f(uc.uVML, kl[0], kl[1], kl[2], 1.1 * (0.45 + 0.55 * (VM.sunK ?? 1)));
     for (const d of DYN) if (d.ch && d.vm && !d.fp) drawChar(uc, d);
-    gl.useProgram(P.lit.p); setLitUniforms(u, vvp); gl.uniform1f(u.uShadowOn, 0); gl.uniform3fv(u.uSunCol, vscale(ENV.sunCol, VM.sunK ?? 1));
+    gl.useProgram(P.lit.p); setLitUniforms(u, vvp); vmLight(u); gl.uniform3fv(u.uSunCol, vscale(ENV.sunCol, VM.sunK ?? 1));
   }
 }
 // Soldiers, their weapons and helmets outside the view were still sent to the graphics chip every frame, in the picture and
@@ -6931,6 +6969,7 @@ function renderFrame(drawViewmodel) {
     gl.disable(gl.POLYGON_OFFSET_FILL); gl.enable(gl.CULL_FACE);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
+  if (drawViewmodel) vsmDraw();
   toneSet(0, TONE.expo); mktReflPass();
   hdrBegin();
   gl.viewport(0, 0, R.w, R.h);
@@ -7328,9 +7367,9 @@ function muzzleWorldFX(p, d, big = 1, wk = 'mp40', up = null) {
 }
 // ---- casings (simple rigid points, rendered as tiny brass cylinders) ----
 let CASING_MESH = null, CASING_MESH_BIG = null;
-function ejectCasing(p, v, big) {
+function ejectCasing(p, v, big, w) {
   if (FX.casings.length > 26) FX.casings.shift();
-  FX.casings.push({ p: p.slice(), v: v.slice(), r: [rand(0, TAU), rand(0, TAU)], w: [rand(-30, 30), rand(-30, 30)], t: 0, big, b: 0 });
+  FX.casings.push({ p: p.slice(), v: v.slice(), r: [rand(0, TAU), rand(0, TAU)], w: [rand(-30, 30), rand(-30, 30)], t: 0, big, b: 0, gun: w });
 }
 function updateCasings(dt) {
   for (let i = FX.casings.length - 1; i >= 0; i--) {
@@ -7348,8 +7387,9 @@ function updateCasings(dt) {
 }
 function drawCasings() {
   for (const c of FX.casings) {
-    const m = m4trs(c.p, c.r[1], c.r[0], 0);
-    DYN.push({ mesh: c.big ? CASING_MESH_BIG : CASING_MESH, m, tint: [1, 1, 1], noShadow: true });
+    const m = m4trs(c.p, c.r[1], c.r[0], 0), q = armCase(c);
+    if (q) DYN.push({ mesh: q[0], m: m4mul(m, m4mul(m4trs([0, 0, 0], 0, PI / 2, 0), m4trs([0, 0, q[1]], 0, 0, 0))), noShadow: true });
+    else DYN.push({ mesh: c.big ? CASING_MESH_BIG : CASING_MESH, m, tint: [1, 1, 1], noShadow: true });
   }
 }
 // ---- update + build quads ----
@@ -9122,7 +9162,7 @@ const SCOPE_RETICLE = { kar98: 'post', garand: 'cross' };
 const OPTIC_NAME = { kar98: { scope4: { ar: 'منظار PU للقنص', d: 'منظار قنص بشعيرتين رفيعتين على قاعدة جانبية — للكاراباينر فقط' }, iron: { ar: 'بدون منظار', d: 'نزع المنظار والتصويب بالحديدي' } } };
 const opticInfo = (wk, ok) => Object.assign({}, OPTICS[ok], (OPTIC_NAME[wk] && MODELS[wk] && MODELS[wk].kar && OPTIC_NAME[wk][ok]) || {});
 const OPTIC_MESH = {};
-const opticAx = (wk, ok) => (OPTIC_AX[wk] && OPTIC_AX[wk][ok]) || OPTICS[ok].ax;
+const opticAx = (wk, ok) => ARMS.S.optics && ok === 'scope4' ? 0.037 : (OPTIC_AX[wk] && OPTIC_AX[wk][ok]) || OPTICS[ok].ax;
 const opticOk = (wk, ok) => (WEAPON_OPTICS[wk] || ['iron']).includes(ok);
 const defaultOptic = (wk) => (WEAPON_OPTICS[wk] || ['iron'])[0];
 
@@ -9173,6 +9213,7 @@ function buildOptic(kind, ax) {
 function opticMesh(wk, ok) {
   if (!ok || ok === 'iron' || !OPTICS[ok] || OPTICS[ok].user) return null;
   if (ok === 'scope4' && MODELS[wk] && MODELS[wk].kar) return null;   // drawn with the rifle's parts
+  const re = OPTIC_MESH['arm_' + ok]; if (re) return re;
   const ax = opticAx(wk, ok), key = ok + ax;
   return OPTIC_MESH[key] || (OPTIC_MESH[key] = buildOptic(ok, ax));
 }
@@ -9192,7 +9233,8 @@ function adsParams(wk, ok) {
   if (ok === 'scope4' && mdl.kar && PUM.ready) return puAds(w, o);
   if (ok === 'scope4' && mdl.adsScope) return { ok, sightY: mdl.adsScope.sightY, adsZ: -mdl.adsScope.eyeZ, fov: o.fov, sens: o.sens, adsT: w.adsT + o.adsT, scope: true, ax: 0 };
   const ax = opticAx(wk, ok);
-  return { ok, sightY: mdl.rail[1] + ax, adsZ: -o.eye - (mdl.rail[2] + o.eyeRef), fov: o.fov, sens: o.sens, adsT: w.adsT + o.adsT, scope: !!o.scope, ax };
+  const rl = opticAt(wk, ok);
+  return { ok, sightY: rl[1] + ax, adsZ: -o.eye - (rl[2] + o.eyeRef), fov: o.fov, sens: o.sens, adsT: w.adsT + o.adsT, scope: !!o.scope, ax };
 }
 
 // ===== Nydar Model 47 (user model, drawn with its own textures) =====
@@ -9945,6 +9987,7 @@ function buildWeaponModels() {
   if (WBM.ready) wbModel();   // the user's Webley in place of the procedural one
   hawkModel();
   lbBuild();
+  armModels();   // the remade ones (10i_arms)
 }
 
 // ---- 10f_webley.js ----
@@ -11071,9 +11114,9 @@ const THM = {
       rack: { go: [0.6, 0.68], pull: [0.69, 0.75], hold: 0.78, back: [0.78, 0.9], tilt: [0.58, 0.95] } },
   },
   model(S) {
-    const A = S.A;
+    const A = S.A, N = A.ADS || A.ADS_Iron, F = A.Post || [0, N[1], N[2] - 0.5], sl = (F[1] - N[1]) / (N[2] - F[2]);   // peep and post: the weapon pitched by the line through them
     return {
-      muzzle: A.Muzzle, eject: [0.017, 0.03, -0.022], sightY: A.ADS_Iron[1], adsZ: -A.ADS_Iron[2],
+      muzzle: A.Muzzle, eject: [0.017, 0.03, -0.022], sightY: N[1] + N[2] * sl, adsZ: A.ADS ? -0.313 : -N[2], adsPitch: -Math.atan(sl),
       hip: [0.080, -0.0693, -0.4335], vmRot: [0.0247, -0.0009, 0.011], work: { hip: [0.082, -0.056, -0.365], vmRot: [0.045, -0.01, 0.02] }, run: { hip: [0.078, -0.088, -0.385], vmRot: [0.045, -0.01, 0.02] }, rail: [0, 0.036, 0.12],
       hands: {
         // firing hand round the pistol grip, index finger on the trigger
@@ -11283,6 +11326,7 @@ const MP4G = {
 };
 const UGS = { thompson: THM, mp40: MP4G };
 async function ugsInit(C) {
+  if (armUGS(C)) return;   // the remade weapon (10i_arms)
   const D = C.data(); if (!D || typeof DecompressionStream === 'undefined' || typeof createImageBitmap === 'undefined') return;
   try { C.S = await ugLoad(D); if (C.hole) C.S.hole = C.hole; C.ready = true; } catch (err) { console.warn(C.key + ' model unavailable:', err && err.message); C.ready = false; }
 }
@@ -11290,7 +11334,7 @@ async function thmInit() { for (const k in UGS) await ugsInit(UGS[k]); }
 function ugsModel(C) {
   const S = C.S, PT = S.parts, base = C.model(S);
   MODELS[C.key] = Object.assign({
-    ug: true, ugs: C, openBolt: true, parts: PT, body: PT.body, bodyTP: PT.body, col: S.cols.col, mag: PT.mag,
+    ug: true, ugs: C, openBolt: true, parts: PT, body: PT.body || PT.far, bodyTP: PT.body || PT.far, col: S.cols.col, get mag() { return S.arm && !S.arm.full ? PT.farMag : PT.mag; },
     ugDraw: (push, M, st) => ugsDraw(C, push, M, st), vmState: (ws, now, hs) => ugsVMState(C, ws, now, hs),
     handCols: (KS) => ugsHandCols(C, KS), reloadPlan: (optic, mag, res, cap) => ugsReloadPlan(C, mag, res, cap), reloadEvents: (plan) => C.events(plan), tpReload: (r) => ugsTPReload(C, r),
   }, base);
@@ -11317,6 +11361,7 @@ const ugsTrigM = (C, tr) => pivotM(C.trigP, 0, -tr * 0.25, 0);
 const ugsMagX = (C, d, pitch = 0, yaw = 0, roll = 0) => m4mul(m4trs(vadd(C.magPivot, d), yaw, pitch, roll), m4trs(vscale(C.magPivot, -1), 0, 0, 0));
 // parts at matrix M. st: { back (bolt / handle travel from forward), trig, magM (magazine in weapon space, null = seated), noMag, tp, reloadT, lhMag }
 function ugsDraw(C, push, M, st = {}) {
+  if (C.S.arm) return armUGSDraw(C, push, M, st);
   const P = C.S.parts;
   push(P.body, M);
   push(P.trigger, st.trig ? m4mul(M, ugsTrigM(C, st.trig)) : M);
@@ -11470,6 +11515,393 @@ function mpReload(C, out, k, mode, X) {
   if (k > T.push[0] && k < T.push[1] + 0.05) { const b = Math.sin(clamp((k - T.push[0]) / 0.07, 0, 1) * PI); out.tilt = out.tilt.map((v, i) => v + (i === 1 ? 0.006 : i === 5 ? -0.02 : 0) * b); }
   return out;
 }
+
+// ---- 10i_arms.js ----
+// ===== The remade weapons (2026-12-28): M1 Garand, Thompson M1A1, MP40, Luger P08, Mk 2 grenade, three sights =====
+// Every part is a solid modelled after the real weapon, painted texel by texel on the true surface (wear on the edges,
+// dirt in the corners, grain, stampings), like the Kar98k. Files beside the page (arms5/): <gun>.json (gzip in base64: a
+// JSON header, quantised vertices, 16-bit indices) and its JPEG pages. A weapon is always there in its 'far' form (about
+// 5 000 triangles, one 512 page: other soldiers' hands, shadows, icons); its full pages (2048) are fetched when it is
+// first drawn close (armFull), so only the weapons really carried stay in the graphics memory: phones keep ARMS.keep sets.
+// Sources and rebuild: Library, weapons-remake/README.md.
+const ARMS = { dir: 'arms5/', names: ['garand', 'thompson', 'mp40', 'luger', 'mk2', 'optics'], S: {}, keep: 4, use: 0, q: Promise.resolve() };
+const ARMK = { wood: [0.86, 0.86, 0.90], metal: [0.95, 0.92, 0.88], bake: [0.80, 0.86, 0.92], paint: [0.40, 0.42, 0.33], coat: 0.35 };   // tints; the lacquer's own shine on wood
+async function armInit() {
+  if (typeof DecompressionStream === 'undefined' || typeof createImageBitmap === 'undefined' || typeof fetch === 'undefined') return;
+  if (!P.gun) P.gun = program(GUN_VS, GUN_FS);
+  await Promise.all(ARMS.names.map(async (n) => {
+    for (let i = 0; i < 3 && !ARMS.S[n]; i++) try { ARMS.S[n] = await armGeo(n); } catch (err) { console.warn(n + ' model unavailable:', err && err.message); await new Promise(r => setTimeout(r, 400)); }
+  }));
+}
+async function armGet(f) { const r = await fetch(ARMS.dir + f); if (!r.ok) throw new Error(f + ' HTTP ' + r.status); return r; }
+const ARM_BMP = { colorSpaceConversion: 'none', premultiplyAlpha: 'none' };
+// (a phone with 4 GB of memory or less takes the pages at half size: a weapon's set is about 100 MB on the graphics chip)
+const armHalf = () => IS_TOUCH && !SSL.lite && (navigator.deviceMemory || 8) <= 4;
+const armImg = (f) => async () => { const b = await createImageBitmap(await (await armGet(f + '.jpg')).blob(), ARM_BMP); if (!armHalf() || b.width < 2048) return b; const h = await createImageBitmap(b, { resizeWidth: b.width / 2, resizeHeight: b.height / 2, resizeQuality: 'high', ...ARM_BMP }); b.close(); return h; };
+// material table: base colour, colour layer | metal, rough, data layer, - | normal scale | -, occlusion, -, 1 + lacquer (packed data)
+function armTable(ms) {
+  const T = { arm: true, mb: new Float32Array(48), mp: new Float32Array(48), mns: new Float32Array(12), mx: new Float32Array(48) };
+  ms.forEach((m, i) => { T.mb.set([...m.base, i], i * 4); T.mp.set([m.metal, m.rough ?? 1, m.nl ?? i, m.orm ?? -1], i * 4); T.mns[i] = m.ns ?? 1; T.mx.set([0, 1, 0, m.coat ?? 0], i * 4); });
+  return T;
+}
+// The numbers come as steps from one to the next, low and high bytes apart (gexport.py: pack): back to plain vertices
+function armUnpack(ab) {
+  const dv = new DataView(ab), hl = dv.getUint32(4, true), H = JSON.parse(new TextDecoder().decode(new Uint8Array(ab, 8, hl)));
+  if (!H.pk) return ab;
+  for (const k in H.parts) {
+    const p = H.parts[k], n = p.nv, vo = 8 + hl + p.vb, s = new Uint8Array(ab, vo, n * 24).slice(), m = p.ni, io = 8 + hl + p.ib, q = new Uint8Array(ab, io, m * 2).slice();
+    for (let c = 0; c < 8; c++) for (let i = 0, v = 0; i < n; i++) { const z = s[c * n + i] | s[(c + 8) * n + i] << 8; v = v + ((z >>> 1) ^ -(z & 1)) & 65535; dv.setUint16(vo + i * 24 + c * 2, v, true); }
+    for (let c = 16; c < 24; c++) for (let i = 0, v = 0; i < n; i++) { v = v + s[c * n + i] & 255; dv.setUint8(vo + i * 24 + c, v); }
+    for (let i = 0, v = 0; i < m; i++) { const z = q[i] | q[m + i] << 8; v = v + ((z >>> 1) ^ -(z & 1)) & 65535; dv.setUint16(io + i * 2, v, true); }
+  }
+  return ab;
+}
+async function armGeo(n) {
+  const [j, ...far] = await Promise.all([armGet(n + '.json').then(r => r.json()), armImg(n + '_far_col')(), armImg(n + '_far_orm')()]);
+  const s = atob(j.gz), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
+  const ab = await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(), S = gunParts(armUnpack(ab)), H = S.H;
+  S.name = n; S.piv = H.piv; S.full = false; S.busy = null; S.last = 0;
+  S.far = Object.assign(armTable([{ base: [1.5, 1.45, 1.4], metal: 1, nl: -1, orm: 0 }]), { ct: await chTexArray([async () => far[0]], gl.SRGB8_ALPHA8), dt: await chTexArray([async () => far[1]], gl.RGBA8) });
+  S.gun = armTable(H.pages.map((a, i) => H.kinds[i] === 'wood' ? { base: ARMK.wood, metal: 0, coat: 1 + ARMK.coat } : H.kinds[i] === 'metal' ? { base: ARMK.metal, metal: 0.97, coat: 1 } : { base: H.kinds[i] === 'bake' ? ARMK.bake : ARMK.paint, metal: 0, coat: H.kinds[i] === 'bake' ? 1.25 : 1 }));
+  S.ammo = armTable([{ base: [1, 1, 1], metal: 0.97, coat: 1 }]);
+  for (const k in S.parts) S.parts[k].set = S[H.parts[k].set];
+  const [o, c] = H.col; S.col = new Float32Array(ab.slice(S.B0 + o, S.B0 + o + c * 4));
+  return S;
+}
+// the full pages of one weapon; the promise is kept, so asking again costs nothing
+function armFull(n) {
+  const S = ARMS.S[n]; if (!S || S.full) return Promise.resolve(!!S);
+  return S.busy || (S.busy = ARMS.q = ARMS.q.then(async () => {   // one weapon after the other: no pile of open pictures in memory
+    try {
+      const pg = S.H.pages, set = async (L) => ({ ct: await chTexArray(L.map(a => armImg(n + '_' + a + '_col')), gl.SRGB8_ALPHA8), dt: await k98Pack(L.map(a => [armImg(n + '_' + a + '_nrm'), armImg(n + '_' + a + '_orm')])) });
+      const g = await set(pg), a = S.H.ammo ? await set(['ammo']) : null;
+      Object.assign(S.gun, g); if (a) Object.assign(S.ammo, a); for (const k in S.glass || {}) Object.assign(S.glass[k], g); S.full = true; S.last = ++ARMS.use; armTrim(n);
+    } catch (err) { console.warn(n + ' pages:', err && err.message); }
+    S.busy = null; return S.full;
+  }));
+}
+// the player's own weapons in full before the loading picture goes away (but never waits longer than 12 s for them, 3 s online: the others are playing already)
+function armHold() {
+  const o = GAME.opts, L = [o.primary, sidearmKey(), 'mk2'].map(w => w === 'colt' ? 'luger' : w); if ([o.primary, sidearmKey()].some(w => ARMO[(o.optics || {})[w]])) L.push('optics');
+  return Promise.race([Promise.all(L.map(n => armFull(n))), new Promise(r => setTimeout(r, GAME.mode === 'online' ? 3000 : 12000))]);
+}
+// the weapon longest unused gives its pages back (phones)
+function armTrim(n) {
+  if (!IS_TOUCH && !SSL.lite) return;
+  const L = Object.values(ARMS.S).filter(S => S.full && S.name !== n).sort((a, b) => a.last - b.last);
+  while (L.length >= ARMS.keep) { const S = L.shift(); S.full = false; for (const T of [S.gun, S.ammo]) if (T.ct) { gl.deleteTexture(T.ct); gl.deleteTexture(T.dt); T.ct = T.dt = null; } for (const k in S.glass || {}) S.glass[k].ct = S.glass[k].dt = null; }
+}
+// may this weapon be drawn in full now? (asks for its pages if they are not here yet)
+function armReady(S) { S.last = ++ARMS.use; if (!S.full) armFull(S.name); return S.full; }
+// one part or the magazine as it can be drawn now: the full one once the pages are here, the far one until then
+const armPart = (S, a, far) => S.full ? S.parts[a] : S.parts[far];
+// a stretch of the far mesh's triangles by part name (colliders)
+function armTris(S, ...L) {
+  const o = []; for (const n of L) { const r = S.H.colR && S.H.colR[n]; if (r) for (let i = 0; i < r[1]; i++) o.push(S.col[r[0] + i]); }
+  return new Float32Array(o);
+}
+const armRest = (S, ...L) => armTris(S, ...Object.keys(S.H.colR).filter(n => !L.includes(n)));
+
+// ---- Thompson and MP40: the new parts put in the place of the old ones; reloads, knobs and pouches stay as they were timed ----
+function armUGS(C) {
+  const S = ARMS.S[C.key]; if (!S) return false;
+  C.S = { arm: S, parts: S.parts, A: S.A, cols: { col: S.col, magCol: armTris(S, 'mag', 'magfoll', 'magcase', 'magbull'), knobCol: armTris(S, 'knob', 'handle') } };
+  C.hole = C.fixed = C.fixedM = null; C.hc = null; C.boltPart = 'bolt'; C.ready = true; return true;
+}
+function armUGSDraw(C, push, M, st) {
+  const S = C.S.arm, P = S.parts;
+  if (st.tp || !armReady(S)) {
+    push(P.far, M); const mm = st.tp ? ugsTPMag(st) : st.noMag ? null : st.magM || true;
+    if (mm) push(P.farMag, mm === true ? M : m4mul(M, mm)); return;
+  }
+  for (const a of S.H.pages) push(P[a], M);
+  push(P.trigger, st.trig ? m4mul(M, ugsTrigM(C, st.trig)) : M);
+  const back = st.back ?? C.travel; push(P.bolt, back ? m4mul(M, m4trs([0, 0, back], 0, 0, 0)) : M);
+  if (!st.noMag) push(P.mag, st.magM ? m4mul(M, st.magM) : M);
+}
+
+// ---- M1 Garand ----
+// The bolt and the operating rod are thrown back by every shot (the bolt 108 mm, the rod's handle 76), the clip and what is
+// left in it show in the open action, the last shot throws the clip out and leaves the bolt back. The reload is the
+// soldier's: the right hand pulls the rod's handle, fetches a clip of eight from the belt, sets it on the open action,
+// presses it down with the thumb until it catches, lifts off, and the bolt slams home. Every hit lies on its own sound
+// (ga_open, garand_ping, ga_clip, ga_close), the 2.2 seconds are unchanged.
+const GAR = {
+  bolt: 0.108, tail: 0.06, rod: 0.076, foll: 0.04, d: 2.2,
+  knob: [0.0385, 0.0365, -0.0935],      // the rod's handle, forward
+  clip: [0, 0.018, -0.032],             // the clip's own origin (rim of the top left round) when it is home
+  rise: 0.05,                           // the clip stands this high on the open action before it is pressed
+  T: { grab: 0.17, pull: [0.185, 0.3], fly: 0.29, pouch: [0.36, 0.56], bring: [0.62, 0.95], set: 1.034, press: [1.07, 1.222], lift: [1.34, 1.47], shut: [1.485, 1.54], home: [1.5, 1.92] },
+  // the rifle through the reload: offsets [dx, dy, dz, yaw, pitch, roll] at seconds
+  tilt: [[0, [0, 0, 0, 0, 0, 0]], [0.18, [-0.02, 0.0, 0.02, 0.1, 0.05, -0.02]], [0.32, [-0.03, -0.004, 0.035, 0.16, 0.08, 0.02]], [0.6, [-0.055, -0.012, 0.02, 0.33, 0.2, 0.1]], [1.0, [-0.06, -0.016, 0.018, 0.36, 0.24, 0.12]],
+    [1.1, [-0.06, -0.02, 0.018, 0.36, 0.225, 0.12]], [1.22, [-0.06, -0.03, 0.018, 0.35, 0.19, 0.1]], [1.34, [-0.056, -0.018, 0.018, 0.33, 0.22, 0.1]], [1.5, [-0.045, -0.012, 0.018, 0.25, 0.16, 0.08]], [1.56, [-0.04, -0.012, 0.008, 0.22, 0.13, 0.06]], [2.02, [0, 0, 0, 0, 0, 0]]],
+};
+function garModel(S) {
+  const A = S.A, H = (K, pa, pn, pose) => ({ K, pa, pn, pose }), P = S.parts, mv = ['bolt', 'boltr', 'oprod'];
+  S.hcB = null; S.hcSrc = { body: armRest(S, ...mv), rod: armTris(S, 'oprod') };
+  MODELS.garand = {
+    ug: true, garand: true, parts: P, body: P.far, bodyTP: P.far, col: S.col, get mag() { return P.clip; }, clipOnlyReload: true,
+    ugDraw: (push, M, st) => garDraw(S, push, M, st), vmState: (ws, now, hs) => garVM(S, ws, now, hs),
+    reloadPlan: (o, mag, res, cap) => ({ mode: mag === 0 ? 'empty' : 'tac', n: cap, d: WEAPONS.garand[mag === 0 ? 'reloadEmpty' : 'reload'] }),
+    reloadEvents: (plan) => RELOAD_FOLEY.garand[plan.mode].map(e => Object.assign({}, e)),
+    handCols: (KS) => garCols(S, KS),
+    muzzle: A.Muzzle, eject: A.Eject, sightY: A.ADS[1] + A.ADS[2] * (A.Post[1] - A.ADS[1]) / (A.ADS[2] - A.Post[2]), adsPitch: -Math.atan((A.Post[1] - A.ADS[1]) / (A.ADS[2] - A.Post[2])), adsZ: -0.172,
+    hip: [0.0637, -0.0782, -0.281], vmRot: [0.0092, -0.0083, 0.16], work: { hip: [0.0657, -0.0831, -0.3292], vmRot: [0.011, 0.004, 0.179] },
+    rail: [0, 0.058, -0.075],
+    hands: {
+      R: H([0.016, -0.048, 0.124], [0, -0.55, -0.835], [-1, 0, 0], 'wrist'), L: H([0.012, -0.028, -0.27], [0.65, 0.1, -0.75], [0.35, 0.94, 0], 'supportWide'),
+      M: H([0.0, 0.07, 0.0], [0.25, -0.1, -0.96], [0, -1, 0], 'pinch'),
+    },
+  };
+}
+// st: { u: action open 0..1, n: rounds in the rifle (-1: no clip), trig }
+function garDraw(S, push, M, st = {}) {
+  const P = S.parts, at = (x, y, z) => m4mul(M, m4trs([x, y, z], 0, 0, 0));
+  if (st.tp || !armReady(S)) { push(P.far, M); return; }
+  const u = st.u || 0;
+  push(P.metal, M); push(P.wood, M);
+  push(P.bolt, u ? at(0, 0, GAR.bolt * u) : M); push(P.boltr, u ? at(0, 0, Math.min(GAR.tail, GAR.bolt * u)) : M); push(P.rod, u ? at(0, 0, GAR.rod * u) : M);
+  { const p = S.A.Trigger; push(P.trigger, st.trig ? m4mul(M, pivotM(p, 0, -st.trig * 0.2, 0)) : M); }
+  if (u > 0.03) {
+    const n = st.n ?? -1, G = GAR.clip; push(P.foll, n > 0 ? at(0, -GAR.foll * Math.min(1, n / 8), 0) : M);
+    if (n >= 0) { push(P.clip, at(G[0], G[1], G[2])); garRounds(S, n, (m, w) => push(m, m4mul(M, w)), G); }
+  }
+}
+function garRounds(S, n, add, G) { const R = S.A.RP; for (let i = 0; i < n; i++) add(S.parts.round, m4trs([G[0] + R[i][0], G[1] + R[i][1], G[2]], 0, 0, 0)); }
+function garCols(S, KS) {
+  const H = S.hcB || (S.hcB = { body: hcMesh(hcTris(S.hcSrc.body)), rod: hcTris(S.hcSrc.rod) }), c = [H.body, hcMesh(H.rod, m4trs([0, 0, GAR.rod * (KS.u || 0)], 0, 0, 0))];
+  if (KS.clipM) c.push(hcBox(m4mul(KS.clipM, m4trs([0, -0.0175, -0.038], 0, 0, 0)), [0.0125, 0.0265, 0.041]));
+  return c;
+}
+function garVM(S, ws, now, hs) {
+  const mdl = MODELS.garand, HF = mdl.hands, A = PLY.ammo.garand, P = S.parts, mag = A ? A.mag : 8, tc = now - VM.cycT0, T = GAR.T;
+  const grip = handFrame(HF.R, hs), PG = HF.R.solved || HAND_POSES.wrist, PL = HF.L.solved || HAND_POSES.supportWide;
+  let u = tc < 0.006 ? 0 : tc < 0.03 ? smooth((tc - 0.006) / 0.024) : tc < 0.042 ? 1 : tc < 0.096 ? 1 - ((tc - 0.042) / 0.054) ** 1.5 : 0;
+  const dry = mag === 0; if (dry && !(tc >= 0 && tc < 0.03)) u = 1;
+  const out = { u, n: dry ? -1 : mag, trig: clamp(1 - (now - PLY.lastFire) / 0.1, 0, 1) * (ws.s === 'idle' ? 1 : 0), parts: [], clipM: null, rh: { M: grip, pose: PG, name: HF.R.pose }, lh: { M: handFrame(HF.L, hs), pose: PL, name: HF.L.pose }, tilt: [0, 0, 0, 0, 0, 0] };
+  if (!armReady(S)) return out;
+  // the empty clip thrown out: up, a little back and to the right, turning over
+  const fly = (t, n) => { if (t < 0 || t > 0.6) return; const G = GAR.clip, m = m4mul(m4trs([G[0] + 0.75 * t, G[1] + 2.5 * t - 4.9 * t * t, G[2] + 0.5 * t], 0, 0, 0), m4mul(m4trs([0, -0.017, -0.012], -4 * t, 13 * t, -5 * t), m4trs([0, 0.017, 0.012], 0, 0, 0))); out.parts.push([P.clip, m]); if (n > 0) garRounds(S, n, (a, w) => out.parts.push([a, m4mul(m, w)]), [0, 0, 0]); };
+  if (dry && ws.s !== 'reload') fly(tc - 0.026, 0);
+  if (ws.s !== 'reload' || !ws.kar) return out;
+  const t = ws.t, tac = ws.kar.mode === 'tac', C0 = GAR.knob;
+  out.tilt = kTrack(GAR.tilt, t); out.trig = 0;
+  // the action: pulled open (on an empty rifle the rod is only drawn against its stop), held, let go
+  const open = tac ? seg(t, T.pull[0], T.pull[1]) : 1 + 0.035 * Math.sin(clamp((t - T.pull[0]) / (T.pull[1] - T.pull[0]), 0, 1) * PI);
+  out.u = t < T.shut[0] ? open : 1 - clamp((t - T.shut[0]) / (T.shut[1] - T.shut[0]), 0, 1) ** 1.6;
+  out.n = tac && t < T.fly ? mag : -1; if (tac) fly(t - T.fly, mag);
+  // the fresh clip: from the belt low on the right, lying over in the fingers, turned level above the action, set on it, pressed home
+  const G = GAR.clip, top = [0, G[1] + GAR.rise, G[2]];
+  const clipAt = (s) => m4mul(m4trs(vlerp([0.2, -0.17, 0.14], vadd(top, [0.004, 0.03, 0.004]), s), 0, 0, 0), m4trs([0, 0, 0], (1 - s) * 0.4, (1 - s) * 0.5, -(1 - s) * 0.9));
+  let CM = null;
+  if (t >= T.pouch[1] && t < T.bring[1]) CM = kPath(clipAt(0), clipAt(1), seg(t, T.bring[0], T.bring[1]), [0.02, 0.05, 0.02], 1);
+  else if (t >= T.bring[1] && t < T.press[1]) { const y = t < T.set ? lerp(top[1] + 0.03, top[1], ((t - T.bring[1]) / (T.set - T.bring[1])) ** 1.6) : lerp(top[1], G[1], seg(t, T.press[0], T.press[1])); CM = m4trs([t < T.set ? 0.004 * (1 - (t - T.bring[1]) / (T.set - T.bring[1])) : 0, y, G[2]], 0, 0, 0); }
+  if (CM) { out.parts.push([P.clip, CM]); garRounds(S, 8, (a, w) => out.parts.push([a, m4mul(CM, w)]), [0, 0, 0]); out.clipM = CM; }
+  else if (t >= T.press[1]) {
+    // home: the bolt takes the top round along into the chamber
+    out.n = 8; if (out.u < 0.999 && out.u > 0.02) { out.n = 7; const s = 1 - out.u, R = S.A.RP[0]; out.parts.push([P.round, m4trs([lerp(R[0], 0, smooth(clamp(s * 2.2, 0, 1))), lerp(G[1], 0.03, smooth(clamp(s * 2, 0, 1))), G[2] - GAR.bolt * s * 0.97], 0, 0.05 * Math.sin(s * PI), 0)]); }
+    out.clipM = m4trs(G, 0, 0, 0);
+  }
+  // the right hand: hooked in front of the rod's handle; round the clip; the thumb on the top round, the fingers down the right of the receiver
+  const HK = KPOSE.hook, OP = KPOSE.open, CL = KPOSE.clipF, PT = KPOSE.pressT, onRod = (d = [0, 0, 0]) => m4mul(m4trs([0, 0, GAR.rod * Math.min(1, out.u)], 0, 0, 0), kFrameAt(vadd(C0, d), karQ('hook', 'loop'), GAR.hk[0], GAR.hk[1], hs));
+  const onClip = (m) => m4mul(m, kFrameAt([0, 0.004, -0.03], karQ('clipF', 'pinch'), GAR.cl[0], GAR.cl[1], hs));
+  const press = (m) => m4mul(m, kFrameAt([0, 0.0075, -0.03], karQ('pressT', 'thumb'), GAR.pr[0], GAR.pr[1], hs));
+  const now_ = CM || (t < T.press[1] ? clipAt(0) : m4trs(G, 0, 0, 0));
+  const F = { grip, near: onRod([0.03, 0.015, -0.03]), rod: onRod(), belt: kHand([0.22, -0.4, 0.1], [-0.2, 0.5, -0.85], [-0.8, 0.1, 0.2], hs), clip: onClip(now_), push: press(now_), rel: m4mul(m4trs([0.05, 0.03, 0.035], 0, 0, 0), press(m4trs(G, 0, 0, 0))) };
+  out.rh = kHandSeq([
+    { t: 0, k: 'grip', p: PG }, { t: 0.12, k: 'near', p: OP, arc: [[0.03, 0.01, 0.0], 1] }, { t: T.grab, k: 'rod', p: HK }, { t: T.pull[1] + 0.02, k: 'rod', p: HK },
+    { t: T.pouch[1] - 0.04, k: 'belt', p: KPOSE.relax, arc: [[0.05, 0.02, 0.02], 1] }, { t: T.bring[0], k: 'clip', p: CL }, { t: T.set + 0.01, k: 'clip', p: CL },
+    { t: T.press[0] + 0.01, k: 'push', p: PT, arc: [[0.01, 0.02, 0], 0.5] }, { t: T.lift[0], k: 'push', p: PT }, { t: T.lift[1], k: 'rel', p: OP }, { t: T.home[1], k: 'grip', p: PG, arc: [[0.04, -0.01, 0.02], 1] },
+  ], t, F);
+  return out;
+}
+Object.assign(GAR, { hk: [[-0.42, 0.3, -0.86], [-0.72, -0.62, 0.14]], cl: [[-0.55, -0.6, -0.58], [-0.6, -0.1, 0.6]], pr: [[-0.45, -0.1, -0.88], [-0.1, -0.98, 0.12]] });
+
+// ---- Luger P08: the new parts on the same pins (lugerToggle), its reload and holds as they were ----
+function armLuger(S) {
+  const W = MODELS.colt, D = W.lg, P = S.parts, A = S.A;
+  D.arm = S; Object.assign(D, { rc: P.rc, bb: P.bb, tf: P.tf, tr: P.tr, trig: P.trigger, mags: [P.mag, P.magw].filter(Boolean) });
+  const mg = Object.keys(S.H.colR).filter(n => n.startsWith('mag'));
+  Object.assign(W, { body: P.far, bodyTP: P.far, col: S.col, colBody: armRest(S, ...mg), colMag: armTris(S, ...mg), hcol: null, muzzle: A.Muzzle });
+  if (A.Notch && A.Post) { const N = A.Notch, F = A.Post, sl = (F[1] - N[1]) / (N[2] - F[2]); W.sightY = N[1] + N[2] * sl; W.adsPitch = -Math.atan(sl); }
+  W.work = { hip: W.hip, vmRot: W.vmRot || [0, 0, 0] };   // loading and running were drawn for the old carry
+  W.hip = [0.088, -0.076, -0.505]; W.vmRot = [0.22, 0.04, 0.07];   // a little nearer and turned, so that the pistol is seen past the hands
+  W.ugDraw = (push, wm, st = {}) => {   // on show (st.icon) the action, the trigger and the magazine at rest go with it; in the hand lugerVM moves them
+    if (st.tp || !armReady(S)) return push(P.far, wm);
+    for (const a of S.H.pages) push(P[a], wm); if (st.icon) for (const q of [D.rc, D.bb, D.tf, D.tr, D.trig, ...D.mags]) push(q, wm);
+  };
+}
+// ---- the Mk 2 grenade and the cases ----
+function armGrenade(S) {
+  const P = S.parts; GREN.S = S; MODELS.grenade = P.far;
+}
+const GREN = { S: null };
+// the grenade as it is drawn at m: in the hand with its lever and ring, in flight without them
+function grenDraw(m, held, o = {}) {
+  const S = GREN.S; if (!S) { DYN.push(Object.assign({ mesh: MODELS.grenade, m }, o)); return; }
+  if (!armReady(S)) { DYN.push(Object.assign({ mesh: S.parts.far, m }, o)); return; }
+  for (const a of S.H.pages) DYN.push(Object.assign({ mesh: S.parts[a], m }, o));
+  if (held && S.parts.lever) DYN.push(Object.assign({ mesh: S.parts.lever, m: S.piv.lever ? m4mul(m, m4trs(S.piv.lever, 0, 0, 0)) : m }, o));
+}
+// on show in the weapon browser: the grenade with its lever, and a sight on its weapon, in full
+function armShow(k, ok, m, far, add) {
+  if (k === 'grenade') { const S = GREN.S; if (!S || far || !armReady(S)) return add(MODELS.grenade, m); for (const a of S.H.pages) add(S.parts[a], m); return add(S.parts.lever, S.piv.lever ? m4mul(m, m4trs(S.piv.lever, 0, 0, 0)) : m); }
+  const om = MODELS[k].rail && opticMesh(k, ok); if (!om) return; const M = m4mul(m, m4trs(opticAt(k, ok), 0, 0, 0));
+  if (!om.arm || far || !armReady(om.arm)) return add(om.body, M);
+  const P = om.arm.parts, [b, , g] = ARMO[om.k]; add(P[b], M); if (om.k === 'lens') add(P.lnB, M); add(P[g], M, 'glass');
+}
+// a spent case of the weapon that fired, once its full parts are here (its own axis along -Z, the rim at the origin)
+const ARMC = { garand: ['garand', 0.0316], kar98: ['garand', 0.0285], thompson: ['thompson', 0.0114], mp40: ['mp40', 0.0096], colt: ['luger', 0.0096] };
+function armCase(c) {
+  const k = ARMC[c.gun] || ARMC[c.big ? 'garand' : 'thompson'], S = ARMS.S[k[0]];
+  return S && S.full && S.parts.case ? [S.parts.case, k[1]] : null;
+}
+function armModels() {
+  const G = ARMS.S; if (G.garand) garModel(G.garand); if (G.luger && MODELS.colt.lg) armLuger(G.luger); if (G.mk2) armGrenade(G.mk2); if (G.optics) armOptics(G.optics);
+}
+// ---- the three sights that were boxes and plain tubes: the reflector, the short tube, the Garand's x4 ----
+// Same sight lines, same windows, same distance to the eye as before, so aiming with them is unchanged. at: how far the mount
+// stands from the rail's middle (on the Thompson the short tube ahead of the rear sight, which would otherwise fill the view; on the
+// Garand the x4 to the left, as on the real one, so that the clip goes in past it).
+const ARMO = { reflex: ['rx', 'farRx', 'rxG'], lens: ['lnA', 'farLn', 'lnG'], scope4: ['sc', 'farSc', 'scG'], at: { thompson: { lens: [0, 0, -0.055] }, garand: { scope4: [-0.018, -0.004, -0.05] } } };
+function opticAt(wk, ok) { const r = MODELS[wk].rail, d = ARMS.S.optics && ARMO.at[wk] && ARMO.at[wk][ok]; return d ? vadd(r, d) : r; }
+function armOptics(S) {
+  S.glass = {};
+  for (const [k, o, c] of [['rxG', 0.10, [0.5, 0.62, 0.6]], ['lnG', 0.86, [0.22, 0.25, 0.42]], ['scG', 0.93, [0.2, 0.22, 0.36]]]) {
+    const T = S.glass[k] = armTable([{ base: c, metal: 0, rough: 0.16, ns: 0, coat: 1 }]); T.mx[2] = o; S.parts[k].set = T;
+  }
+  for (const k of ['reflex', 'lens', 'scope4']) OPTIC_MESH['arm_' + k] = { arm: S, k, body: S.parts[ARMO[k][1]], glass: null };
+}
+// the eye right behind the short tube sees its eyepiece only: the tube ahead of it would close the view the lens opens
+function armOpticDraw(om, m) {
+  const P = om.arm.parts, [b, f, g] = ARMO[om.k], a = PLY.ads;
+  if (!armReady(om.arm)) { if (om.k !== 'lens' || a < 0.85) DYN.push({ mesh: P[f], m, vm: true }); return; }
+  DYN.push({ mesh: P[b], m, vm: true }); if (om.k === 'lens' && a < 0.85) DYN.push({ mesh: P.lnB, m, vm: true });
+  if (om.k !== 'lens' || a < 0.6) DYN.push({ mesh: P[g], m, vm: true, blend: true, noShadow: true, alphaK: om.k === 'reflex' ? 1 - 0.55 * smooth(clamp((a - 0.5) / 0.4, 0, 1)) : 1 });
+}
+// the pages of what a soldier carries, asked for before he needs them
+function armWant(L) { if (L.some(w => ARMO[PLY.optics && PLY.optics[w]])) armFull('optics'); for (const w of L) { const n = w === 'colt' ? 'luger' : w; if (ARMS.S[n]) armFull(n); } }
+// ---- end 10i_arms.js ----
+
+// ---- 10j_vmlight.js ----
+// ===== Light on the weapon in the hands (2026-12-28) =====
+// The weapon and the hands had no shadow of their own. Now, each frame:
+//  * a small shadow map of their own (VSM): the weapon's light 'far' form and both hands seen from the sun, 1.2 m across.
+//    It stands in for the world's shadow map (texture unit 1) while the view model is drawn, so every shader uses it as is.
+//  * the hands take light from the metal and wood they close round (capsules of the finger bones, per vertex), and the weapon
+//    takes light from the hands (capsules fitted to the weapon's own shape, armOcc).
+//  * how open the sky is over the soldier (VM.skyO): under a roof the steel stops mirroring the bright sky.
+const VSM = { on: true, n: 1024, r: 0.6, at: [0, -0.1, -0.42], fb: null, tex: null, size: 0, vp: null, ok: false };
+const VOC = { hand: new Float32Array(240), nh: 0, sph: new Float32Array(8), gun: new Float32Array(96), ng: 0 };   // 30 finger capsules, up to 12 of the weapon (world)
+function vsmInit(n) {
+  if (VSM.tex) { gl.deleteTexture(VSM.tex); gl.deleteFramebuffer(VSM.fb); }
+  const keep = SHADOW; SHADOW = null; initShadow(n); VSM.tex = SHADOW.tex; VSM.fb = SHADOW.fb; VSM.size = n; SHADOW = keep;
+}
+// the weapon's shape as a few capsules (weapon space), cut from its collider triangles in slices along the barrel
+function armOcc(mdl) {
+  if (mdl.occ) return mdl.occ;
+  const T = mdl.col, S = new Map(), dz = 0.085; if (!T || !T.length) return (mdl.occ = []);
+  for (let i = 0; i < T.length; i += 9) {   // points spread over each triangle, so that long thin ones count in every slice they cross
+    for (let a = 0; a <= 4; a++) for (let b = 0; a + b <= 4; b++) { const u = a / 4, v = b / 4, w = 1 - u - v, p = [0, 1, 2].map(j => T[i + j] * w + T[i + 3 + j] * u + T[i + 6 + j] * v), k = Math.floor(p[2] / dz); let s = S.get(k); if (!s) S.set(k, s = [9, -9, 9, -9, 9, -9]); for (let j = 0; j < 3; j++) { if (p[j] < s[j * 2]) s[j * 2] = p[j]; if (p[j] > s[j * 2 + 1]) s[j * 2 + 1] = p[j]; } }
+  }
+  const L = [...S.values()].sort((a, b) => a[4] - b[4]).map(s => { const r = clamp(Math.min(s[1] - s[0], s[3] - s[2]) * 0.46, 0.006, 0.03), x = (s[0] + s[1]) / 2, y0 = s[2] + r, y1 = Math.max(y0, s[3] - r); return s[3] - s[2] > 0.06 ? [[x, y1, (s[4] + s[5]) / 2], [x, y0, (s[4] + s[5]) / 2], r] : [[x, (s[2] + s[3]) / 2, s[4]], [x, (s[2] + s[3]) / 2, s[5]], r]; });
+  return (mdl.occ = L.slice(0, 12));
+}
+// the light forms that throw the weapon's shadow, from what is drawn of it this frame
+function vsmCasters() {
+  const mdl = MODELS[PLY.cur], L = [], wm = VM.wm; if (!mdl || !wm || VM.hide) return L;
+  const S = mdl.ugs ? mdl.ugs.S.arm : mdl.lg && mdl.lg.arm || mdl.garand && ARMS.S.garand, ks = VM.KS || {};
+  if (mdl.ugs && S) { L.push([S.parts.far, wm]); if (!ks.noMag) L.push([S.parts.farMag, ks.magM ? m4mul(wm, ks.magM) : wm]); }
+  else if (S || mdl.kar) L.push([mdl.body, wm]);
+  else for (const d of DYN) if (d.vm && !d.ch && !d.blend && d.mesh.count < 60000) L.push([d.mesh, d.m]);
+  if (S || mdl.kar) for (const d of DYN) if (d.vm && !d.ch && !d.blend && !d.mesh.gun) L.push([d.mesh, d.m]);   // an optic of the old kind
+  return L;
+}
+function vsmDraw() {
+  VSM.ok = false; VOC.nh = VOC.ng = 0;
+  const H = DYN.filter(d => d.fp && d.oc); H.slice(0, 2).forEach((d, i) => VOC.hand.set(d.oc.subarray(0, 120), i * 120)); VOC.nh = Math.min(2, H.length) * 15;
+  for (let h = 0; h * 15 < VOC.nh; h++) {   // a sphere round each hand, 9 cm wider: beyond it the fingers take no light away
+    const q = VOC.hand, o = h * 120, c = [0, 0, 0]; for (let i = 0; i < 30; i++) for (let j = 0; j < 3; j++) c[j] += q[o + i * 4 + j] / 30;
+    let r = 0; for (let i = 0; i < 30; i++) r = Math.max(r, Math.hypot(q[o + i * 4] - c[0], q[o + i * 4 + 1] - c[1], q[o + i * 4 + 2] - c[2])); r += 0.105; VOC.sph.set([c[0], c[1], c[2], r * r], h * 4);
+  }
+  const mdl = MODELS[PLY.cur];
+  if (mdl && VM.wm && !VM.hide) { const O = armOcc(mdl); O.forEach(([a, b, r], i) => { const p = m4xf(VM.wm, a), q = m4xf(VM.wm, b); VOC.gun.set([p[0], p[1], p[2], r, q[0], q[1], q[2], 0], i * 8); }); VOC.ng = O.length; }
+  if (!VSM.on || !R.shadows || (VM.sunK ?? 1) < 0.12 || !P.chard) return;
+  const n = IS_TOUCH ? 768 : VSM.n; if (VSM.size !== n) vsmInit(n);
+  const C = [0, 1, 2].map(i => CAM.p[i] + CAM.right[i] * VSM.at[0] + CAM.up[i] * VSM.at[1] - CAM.fwd[i] * VSM.at[2]), Z = ENV.sunDir, X = vnorm(vcross(Math.abs(Z[1]) > 0.95 ? [1, 0, 0] : [0, 1, 0], Z)), Y = vcross(Z, X), r = VSM.r, zr = 0.9;
+  VSM.vp = new Float32Array([X[0] / r, Y[0] / r, -Z[0] / zr, 0, X[1] / r, Y[1] / r, -Z[1] / zr, 0, X[2] / r, Y[2] / r, -Z[2] / zr, 0, -vdot(X, C) / r, -vdot(Y, C) / r, vdot(Z, C) / zr, 1]);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, VSM.fb); gl.viewport(0, 0, n, n); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT);
+  gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 2); gl.disable(gl.CULL_FACE);
+  gl.useProgram(P.depth.p); gl.uniformMatrix4fv(P.depth.u.uVP, false, VSM.vp);
+  for (const [mesh, m] of vsmCasters()) { gl.uniformMatrix4fv(P.depth.u.uModel, false, m); gl.bindVertexArray(mesh.vao); if (mesh.gun) gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0); else gl.drawArrays(gl.TRIANGLES, 0, mesh.count); }
+  if (H.length) { gl.useProgram(P.chard.p); gl.uniformMatrix4fv(P.chard.u.uVP, false, VSM.vp); for (const d of H) { const q = d.mesh === FPH.mesh.L ? FPH.low.L : FPH.low.R; gl.uniform4fv(P.chard.u.uB, d.pal); gl.bindVertexArray(q.vao); gl.drawElements(gl.TRIANGLES, q.count, gl.UNSIGNED_SHORT, 0); } }
+  gl.disable(gl.POLYGON_OFFSET_FILL); gl.enable(gl.CULL_FACE); gl.bindFramebuffer(gl.FRAMEBUFFER, null); VSM.ok = true;
+}
+// a hand's triangles with the vertices of each 7 mm cube of one bone drawn together: a tenth of them, enough for its shadow
+function fpLow(v, x) {
+  const d = new DataView(v.buffer, v.byteOffset), n = v.length / 28, at = new Map(), to = new Uint16Array(n), o = [];
+  for (let i = 0; i < n; i++) { const k = [0, 2, 4].map(j => Math.round(d.getInt16(i * 28 + j, true) / 112)).join() + ',' + v[i * 28 + 20]; let r = at.get(k); if (r === undefined) at.set(k, r = i); to[i] = r; }
+  for (let i = 0; i < x.length; i += 3) { const a = to[x[i]], b = to[x[i + 1]], c = to[x[i + 2]]; if (a !== b && b !== c && a !== c) o.push(a, b, c); }
+  return new Uint16Array(o);
+}
+// the view model's own light for the program in use: its shadow map in place of the world's, what the hands and the weapon hide from each other
+function vmLight(u) {
+  if (VSM.ok) {
+    gl.uniform1f(u.uShadowOn, 1); gl.uniformMatrix4fv(u.uLightVP, false, VSM.vp); if (u.uSO) gl.uniform1f(u.uSO, 0.16);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, VSM.tex); gl.activeTexture(gl.TEXTURE0);
+  } else gl.uniform1f(u.uShadowOn, 0);
+  if (u.uHOn) { gl.uniform1i(u.uHOn, VOC.nh); if (VOC.nh) { gl.uniform4fv(u.uHO, VOC.hand); gl.uniform4fv(u.uHS, VOC.sph); } }
+  if (u.uGOn) { gl.uniform1i(u.uGOn, VOC.ng); if (VOC.ng) gl.uniform4fv(u.uGO, VOC.gun); }
+}
+// how much open sky there is over the soldier: a few short rays, one a frame
+const SKYO = { d: [[0, 1, 0], [0.5, 0.85, 0.1], [-0.4, 0.88, 0.25], [0.1, 0.85, -0.5], [-0.15, 0.6, 0.75], [0.75, 0.6, -0.2]].map(vnorm), i: 0, h: [1, 1, 1, 1, 1, 1] };
+function skyOpen(dt) {
+  if (MKT.on && !(CAM.p[1] > 6)) SKYO.h.fill(0.12); else { const i = SKYO.i = (SKYO.i + 1) % 6; SKYO.h[i] = raycast(CAM.p, SKYO.d[i], 25, {}) ? 0 : 1; }
+  VM.skyO = damp(VM.skyO ?? 1, SKYO.h.reduce((a, b) => a + b, 0) / 6, 5, dt);
+}
+// ---- end 10j_vmlight.js ----
+
+// ---- 10k_weight.js ----
+// ===== The weapon's weight in the hands (2026-12-28) =====
+// Only what is seen: the round still goes exactly where the camera looks, and fully aimed the sights stand still on the target.
+// The carried pose (bob, sprint, crouch, landing, reload tilts, drawing and putting away) used to be set from one frame to the next;
+// now it is where the arms WANT the weapon, and the weapon follows as a mass on a spring: a heavy rifle starts late and swings past,
+// a pistol snaps after the hand. The muzzle trails a turn of the view and comes back past the middle, the weapon lifts when the body
+// falls and sinks on landing, and a magazine driven home, a clip pressed in or a bolt let go shoves it.
+const WGT = {
+  on: true, kg: { garand: 4.3, kar98: 3.9, thompson: 4.9, mp40: 4.0, colt: 0.87, webley: 1.1, hawk: 1.7 },
+  z: 0.66, zt: 0.46,                                     // damping of the follow and of the turn
+  turn: 0.017, tmax: [0.085, 0.06], cant: 0.30,          // seconds the muzzle trails a turn, its limits (rad), how much of it cants the weapon
+  hit: { magIn: [0, 0.30, 0, 0, 1.0, 0.35], magOut: [0, -0.10, 0, 0, -0.45, -0.2], clipIn: [0, -0.30, 0, 0, -0.8, 0], boltBack: [0, 0, 0.26, -0.25, 0.35, 0.3], boltFwd: [0, 0, -0.24, 0.12, -0.6, -0.15] },   // m/s and rad/s given by each jolt of a reload
+  x: new Float64Array(6), v: new Float64Array(6), t: new Float64Array(6), l: [0, 0], lv: [0, 0], yaw: null, pit: 0, key: '', vy: 0, land: 0.055,                          // land: m/s of drop given for each m/s of the fall
+};
+const wgtW = (k) => 40 - 9.2 * Math.sqrt(WGT.kg[k] || 3);    // rad/s: 31 for a pistol, 20 for the Thompson
+function wgtHit(a, v = 1) { const h = WGT.hit[a]; if (!h || !WGT.on) return; const s = v * Math.pow(3 / (WGT.kg[PLY.cur] || 3), 0.4); for (let i = 0; i < 6; i++) WGT.v[i] += h[i] * s; }
+// P: the pose wanted this frame [x, y, z, yaw, pitch, roll] with the recoil K in it (the recoil has springs of its own and is not delayed)
+function wgtPose(P, K, a, dt, sy) {
+  const W = WGT, wep = PLY.cur, x = W.x, v = W.v, t = W.t, w = wgtW(wep), n = Math.max(1, Math.ceil(dt * 240)), h = Math.min(dt, 0.1) / n, kg = W.kg[wep] || 3;
+  const vy = clamp(PLY.ent.body.v ? PLY.ent.body.v[1] : 0, -7, 5), u = smooth(clamp((a - 0.3) / 0.6, 0, 1));
+  for (let i = 0; i < 6; i++) t[i] = P[i] - K[i];
+  t[1] -= vy * 0.0042 * (1 - u); t[4] -= vy * 0.007 * (1 - u);
+  t[3] += (0.0036 * Math.sin(GAME.now * 0.63 + 1) + 0.0022 * Math.sin(GAME.now * 1.13)) * (1 - u); t[4] += 0.0026 * Math.sin(GAME.now * 0.81 + 2) * (1 - u);
+  if (W.key !== wep || dt > 0.25)   // (a frame of no length, drawn twice, leaves everything where it is)
+    { for (let i = 0; i < 6; i++) { x[i] = t[i]; v[i] *= W.key === wep ? 0 : 0.4; } W.key = wep; W.yaw = null; }
+  if (dt > 0) { if (W.vy < -1.5 && vy > -0.5) { const j = Math.min(-W.vy, 7) * W.land * Math.pow(kg / 3, 0.25); v[1] -= j; v[4] -= j * 1.6; v[5] += j * 0.8; } W.vy = vy; }
+  // how fast the view turns (rad/s)
+  let dy = 0, dp = 0;
+  if (dt > 0) { if (W.yaw !== null) { dy = angWrap(PLY.yaw - W.yaw) / Math.max(dt, 1e-3); dp = (PLY.pitch - W.pit) / Math.max(dt, 1e-3); } W.yaw = PLY.yaw; W.pit = PLY.pitch; }
+  const tk = W.turn * Math.sqrt(kg / 3), wt = 21 / Math.sqrt(Math.sqrt(kg)), g0 = clamp(-dy * tk, -W.tmax[0], W.tmax[0]), g1 = clamp(-dp * tk, -W.tmax[1], W.tmax[1]);
+  for (let s = 0; s < n; s++) {
+    for (let i = 0; i < 6; i++) { v[i] += ((t[i] - x[i]) * w * w - 2 * W.z * w * v[i]) * h; x[i] += v[i] * h; }
+    for (let i = 0; i < 2; i++) { W.lv[i] += (((i ? g1 : g0) - W.l[i]) * wt * wt - 2 * W.zt * wt * W.lv[i]) * h; W.l[i] += W.lv[i] * h; }
+  }
+  const o = new Array(6), k = 1 - u; for (let i = 0; i < 6; i++) o[i] = lerp(x[i], t[i], u) + K[i];
+  o[3] += W.l[0] * k; o[4] += W.l[1] * k; o[0] -= W.l[0] * 0.10 * k; o[1] += W.l[1] * 0.08 * k;
+  // aimed, a turn only cants the weapon a little about the line of its own sights
+  const r = -W.l[0] * W.cant * lerp(1, 0.32, u); o[5] += r; if (u > 0) { o[0] += sy * Math.sin(r) * u; o[1] += sy * (1 - Math.cos(r)) * u; }
+  return o;
+}
+// ---- end 10k_weight.js ----
 
 // ---- 11_soldier.js ----
 // ===== Soldiers: detailed lofted bodies, gait-driven animation, hitboxes, ragdolls =====
@@ -12002,14 +12434,14 @@ function drawSoldier(e, opt = {}) {
   if (opt.legsOnly) return;
   if (!e.rag && e.gunM && !opt.noGun && MODELS[e.weapon].ug) karPushTP(e, e.gunM, tint, so);
   else if (e.rag && e.rag.gun && MODELS[e.weapon].ug) karPushTP(e, e.rag.gun.m, tint, false);
-  else if (!e.rag && e.gunM && !opt.noGun) { const mdl = MODELS[e.weapon]; DYN.push({ mesh: mdl.bodyTP || mdl.body, m: e.gunM, tint, shadowOnly: so }); const ok_ = e.isPlayer ? curOptic() : e.optic, om = mdl.rail && opticMesh(e.weapon, ok_); if (om) DYN.push({ mesh: om.body, m: m4mul(e.gunM, m4trs(mdl.rail, 0, 0, 0)), tint, shadowOnly: so }); if (ok_ === 'nydar') nydarTP(e.weapon, e.gunM, tint, so); if (!(e.reloadT > 0.2 && e.reloadT < 0.8) && !mdl.clipOnlyReload) DYN.push({ mesh: mdl.mag, m: e.gunM, tint, shadowOnly: so }); if (mdl.bolt) DYN.push({ mesh: mdl.bolt, m: m4mul(e.gunM, m4trs(mdl.boltAt, 0, 0, 0)), tint, shadowOnly: so }); }
-  else if (e.rag && e.rag.gun) { const mdl = MODELS[e.weapon]; DYN.push({ mesh: mdl.bodyTP || mdl.body, m: e.rag.gun.m, tint }); { const ok_ = e.isPlayer ? curOptic() : e.optic, om = mdl.rail && opticMesh(e.weapon, ok_); if (om) DYN.push({ mesh: om.body, m: m4mul(e.rag.gun.m, m4trs(mdl.rail, 0, 0, 0)), tint }); if (ok_ === 'nydar') nydarTP(e.weapon, e.rag.gun.m, tint, false); } DYN.push({ mesh: mdl.mag, m: e.rag.gun.m, tint }); if (mdl.bolt) DYN.push({ mesh: mdl.bolt, m: m4mul(e.rag.gun.m, m4trs(mdl.boltAt, 0, 0, 0)), tint }); }
+  else if (!e.rag && e.gunM && !opt.noGun) { const mdl = MODELS[e.weapon]; DYN.push({ mesh: mdl.bodyTP || mdl.body, m: e.gunM, tint, shadowOnly: so }); const ok_ = e.isPlayer ? curOptic() : e.optic, om = mdl.rail && opticMesh(e.weapon, ok_); if (om) DYN.push({ mesh: om.body, m: m4mul(e.gunM, m4trs(opticAt(e.weapon, ok_), 0, 0, 0)), tint, shadowOnly: so }); if (ok_ === 'nydar') nydarTP(e.weapon, e.gunM, tint, so); if (!(e.reloadT > 0.2 && e.reloadT < 0.8) && !mdl.clipOnlyReload) DYN.push({ mesh: mdl.mag, m: e.gunM, tint, shadowOnly: so }); if (mdl.bolt) DYN.push({ mesh: mdl.bolt, m: m4mul(e.gunM, m4trs(mdl.boltAt, 0, 0, 0)), tint, shadowOnly: so }); }
+  else if (e.rag && e.rag.gun) { const mdl = MODELS[e.weapon]; DYN.push({ mesh: mdl.bodyTP || mdl.body, m: e.rag.gun.m, tint }); { const ok_ = e.isPlayer ? curOptic() : e.optic, om = mdl.rail && opticMesh(e.weapon, ok_); if (om) DYN.push({ mesh: om.body, m: m4mul(e.rag.gun.m, m4trs(opticAt(e.weapon, ok_), 0, 0, 0)), tint }); if (ok_ === 'nydar') nydarTP(e.weapon, e.rag.gun.m, tint, false); } DYN.push({ mesh: mdl.mag, m: e.rag.gun.m, tint }); if (mdl.bolt) DYN.push({ mesh: mdl.bolt, m: m4mul(e.rag.gun.m, m4trs(mdl.boltAt, 0, 0, 0)), tint }); }
 }
 // the Kar98k in a soldier's hands (or dropped): its parts, the scope or a rail optic
 function karPushTP(e, M, tint, so) {
   const mdl = MODELS[e.weapon], ok = e.isPlayer ? curOptic() : e.optic;
   mdl.ugDraw((mesh, m) => DYN.push({ mesh, m, tint, shadowOnly: so }), M, { optic: ok, tp: true, reloadT: e.reloadT || 0, lhMag: e._ugMag });
-  const om = mdl.rail && opticMesh(e.weapon, ok); if (om) DYN.push({ mesh: om.body, m: m4mul(M, m4trs(mdl.rail, 0, 0, 0)), tint, shadowOnly: so });
+  const om = mdl.rail && opticMesh(e.weapon, ok); if (om) DYN.push({ mesh: om.body, m: m4mul(M, m4trs(opticAt(e.weapon, ok), 0, 0, 0)), tint, shadowOnly: so });
   if (ok === 'nydar') nydarTP(e.weapon, M, tint, so);
   if (ok === 'hcog') hcogDraw(e.weapon, M, (mesh, m, glow) => DYN.push({ mesh, m, tint, shadowOnly: so, emis: glow }), true);
 }
@@ -14825,15 +15257,15 @@ window.addEventListener('touchstart', (e) => {
 
 // ---- 11j_fphands.js ----
 // ===== First-person arms, modelled in Blender =====
-// One arm (hands4/arm.json, base64: 28-byte vertices as the soldier's, 40 bones) serves both sides, mirrored for the left. Its
+// One arm (hands5/arm.json, base64: 28-byte vertices as the soldier's, 40 bones) serves both sides, mirrored for the left. Its
 // skeleton: upper arm, three forearm bones (so the forearm twists along its length like radius and ulna), the carpus, four
 // moving metacarpals (the palm folds round what it holds), fifteen finger bones, and a half-way bone in every joint that
 // turns half the angle (knuckles keep their volume when bent, the wrist does not wring). Everything is measured from this mesh: the contact solver (11g) gets this hand's
 // joints, skin thickness and palm, so any weapon that lists its colliders is gripped by it without further work.
 // Files missing: the soldier's own arms are used, as before.
-const FPH = { tint: [0.76, 0.70, 0.66], ready: false, off: false, B: 40, tex: 2048, st: { R: {}, L: {} } };
+const FPH = { tint: [0.68, 0.635, 0.58], ready: false, off: false, B: 40, tex: 2048, st: { R: {}, L: {} } };
 const fpOn = () => FPH.ready && !FPH.off;
-async function fpInit(dir = 'hands4/') {
+async function fpInit(dir = 'hands5/') {
   if (FPH.ready || !CHR.ready) return;
   try {
     const get = async (f) => { const r = await fetch(dir + f); if (!r.ok) throw new Error(f + ' HTTP ' + r.status); return r; };
@@ -14853,7 +15285,7 @@ async function fpInit(dir = 'hands4/') {
     const img = (f) => async () => createImageBitmap(await (await get(f)).blob(), CH_BMP);
     FPH.dif = await chTexArray([img('dif_0.jpg'), img('dif_1.jpg'), img('dif_2.jpg')], gl.SRGB8_ALPHA8);
     FPH.nrm = await chTexArray([img('nrm_0.jpg'), img('nrm_1.jpg'), img('nrm_2.jpg')], gl.RGBA8);
-    FPH.mesh = { R: mk(vb, ib), L: mk(vl, il) }; FPH.D = D;
+    FPH.mesh = { R: mk(vb, ib), L: mk(vl, il) }; FPH.low = { R: mk(vb, fpLow(vb, ib)), L: mk(vl, fpLow(vl, il)) }; FPH.D = D;
     P.fparm = program(FP_VS, FP_FS);
     fpRig(); FPH.ready = true;
     HANDS.ready = false; HANDS.cache = {}; HANDS.state = {};   // the solver re-reads the hand
@@ -14990,6 +15422,7 @@ const FG_MAP = {   // what the reload's own names mean, weapon by weapon (anythi
   colt: { L: { pinch: (k) => k < 0.62 ? 'mag' : 'toggle' } },
   webley: { L: { palm: (k) => k < 0.4 ? 'top' : 'under', round: 'loader' } },
   hawk: { L: { cyl: 'cyl', push: 'push' } },
+  garand: { R: { near: 'rod', rod: 'rod', belt: 'clip', clip: 'clip', push: 'push', rel: 'push' } },
 };
 const FG_ID = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
 const FG_STICK = { loader: 1, clip: 1, grenade: 1 };   // in the hand from the pouch on: never opened on the way
@@ -15196,9 +15629,16 @@ function fpElbow(side, S, E, W, Hm, dt) {
   st.f = st.f ? vnorm(vlerp(st.f, g, 1 - Math.exp(-(dt || 1 / 60) * FPW.lag))) : g;
   return vadd(W, vscale(st.f, FPW.FA));
 }
-// ---- shading: the soldier's shader with the hand's own shade ----
-// per vertex, how much of the sky and of the sun the fingers take from the palm and from each other (15 capsules)
-const FP_VS = CHAR_VS.replace('out vec4 vLP;', `out vec4 vLP; out vec2 vOC; uniform vec4 uOc[30]; uniform vec3 uSunDir, uKeyDir;
+// ---- shading: living skin, its own shaders (2026-12-28; no longer cut from the soldier's) ----
+// Vertex: 4 bones; how much of the sky and of the sun the fingers take from the palm and from each other (15 capsules), and
+// how much the weapon in the hand hides (uGO, its own shape as capsules, see 10j_vmlight).
+const FP_VS = `#version 300 es
+layout(location=0) in vec4 aPos; layout(location=1) in vec4 aNrm; layout(location=2) in vec4 aTan; layout(location=3) in vec2 aUV; layout(location=4) in vec4 aBI; layout(location=5) in vec4 aBW;
+uniform vec4 uB[159];
+vec3 bx(int i, vec4 p){ return vec3(dot(uB[i], p), dot(uB[i+1], p), dot(uB[i+2], p)); }
+vec3 skin3(vec4 p, ivec4 b){ return bx(b.x,p)*aBW.x + bx(b.y,p)*aBW.y + bx(b.z,p)*aBW.z + bx(b.w,p)*aBW.w; }
+uniform mat4 uVP, uLightVP; uniform float uSO; uniform vec4 uOc[30]; uniform vec3 uSunDir, uCam; uniform int uGOn; uniform vec4 uGO[24];
+out vec3 vW; out vec3 vN; out vec3 vT; out vec2 vUV; flat out float vLay; out float vSkin; out float vHS; out vec4 vLP; out vec3 vOC;
 vec2 fpShade(vec3 p, vec3 n){
   float ao = 1.0, su = 1.0; vec3 q = p + n*0.0012;
   for (int i = 0; i < 15; i++) {
@@ -15212,22 +15652,97 @@ vec2 fpShade(vec3 p, vec3 n){
     float m = length(q + L*t - a - ab*s); if (t > r*0.5) su *= mix(1.0, smoothstep(r*0.55, r*1.15 + t*0.12, m), 0.9);
   }
   return vec2(ao, su);
-}`).replace('vLay = aNrm.w > 0.5 ? 1.0 : 0.0', 'vLay = floor(aNrm.w*2.0 + 0.5)').replace('vLP = uLightVP', 'vOC = aBI.x > 3.5 ? fpShade(wp, n) : vec2(1.0); vLP = uLightVP');
-const FP_FS = CHAR_FS.replace('nxy.y *= uNY;', 'nxy.y *= uNY; nxy *= 1.0 - 0.42*vSkin;').replace('vec3(0.2, 0.06, 0.03)', 'vec3(0.12, 0.06, 0.04)').replace('rgb*uTint', 'rgb*mix(vec3(1.0), uTint, vSkin)').replace('in vec4 vLP;', 'in vec4 vLP; in vec2 vOC;')
-  .replace('float occ = ao*cav;', 'float occ = ao*cav*vOC.x; sh *= vOC.y*mix(1.0, vOC.x, 0.35);')
-  .replace('col += uVML.w*vec3(1.0, 0.96, 0.9)*(', 'col += uVML.w*vOC.x*vec3(1.0, 0.96, 0.9)*(');
+}
+float gunShade(vec3 p, vec3 n){
+  float ao = 1.0;
+  for (int i = 0; i < 12; i++) {
+    if (i >= uGOn) break; vec3 a = uGO[i*2].xyz, ab = uGO[i*2+1].xyz - a; float r = uGO[i*2].w;
+    vec3 d = a + ab*clamp(dot(p - a, ab)/max(dot(ab, ab), 1e-8), 0.0, 1.0) - p; float l2 = dot(d, d) + 1e-8;
+    if (l2 < 0.04) ao *= 1.0 - 0.72*clamp(dot(n, d)/sqrt(l2)*0.72 + 0.28, 0.0, 1.0)*min(r*r/l2, 1.0);
+  }
+  return ao;
+}
+void main(){
+  ivec4 b = ivec4(aBI + 0.5)*3; vec4 rp = vec4(aPos.xyz*(1.0/16000.0), 1.0);
+  vec3 wp = skin3(rp, b), n = normalize(skin3(vec4(aNrm.xyz, 0.0), b));
+  vW = wp; vN = n; vT = skin3(vec4(aTan.xyz, 0.0), b); vUV = aUV; vLay = floor(aNrm.w*2.0 + 0.5); vSkin = aPos.w; vHS = aTan.w < 0.0 ? -1.0 : 1.0;
+  vec3 te = uCam - wp; vOC = dot(n, te) < -0.35*length(te) ? vec3(1.0) : vec3(aBI.x > 3.5 ? fpShade(wp, n) : vec2(1.0), gunShade(wp, n));   // turned away: not seen, not counted
+  vLP = uLightVP*vec4(wp + n*0.05*uSO, 1.0); gl_Position = uVP*vec4(wp, 1.0);
+}`;
+// Skin: red light travels furthest inside it, so red is lit by a softer form than blue (one normal for each colour), the edge
+// of a shadow runs red, creases and contacts darken warm instead of grey; two layers of shine (skin and its thin film of oil)
+// and the surroundings mirrored by Fresnel, never where the weapon or another finger covers it. The sleeve is wool.
+const FP_FS = `#version 300 es
+precision highp float; precision highp sampler2DArray; precision highp sampler2DShadow;
+uniform sampler2DArray uDif, uNrm; uniform sampler2DShadow uShadow;
+uniform vec3 uSunDir, uSunCol, uSkyCol, uGndCol, uFogCol, uCam, uTint, uHor, uZen;
+uniform float uFogDen, uEmis, uShadowOn, uHurt, uNY, uDbg, uFogK, uSkyO;
+uniform vec4 uPL[2]; uniform vec3 uPLC[2]; uniform vec4 uVML;
+in vec3 vW; in vec3 vN; in vec3 vT; in vec2 vUV; flat in float vLay; in float vSkin; in float vHS; in vec4 vLP; in vec3 vOC;
+out vec4 o;
+float shad(){
+  vec3 p = vLP.xyz/vLP.w*0.5+0.5;
+  if(p.x<0.0||p.x>1.0||p.y<0.0||p.y>1.0||p.z>1.0) return 1.0;
+  vec2 ts = 1.6/vec2(textureSize(uShadow,0)); float s = 0.0, a = fract(52.9829189*fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))*6.2832, c = cos(a), d = sin(a); mat2 R = mat2(c, d, -d, c);
+  s += texture(uShadow, vec3(p.xy + R*vec2(-0.35,-0.95)*ts, p.z)); s += texture(uShadow, vec3(p.xy + R*vec2(0.95,-0.35)*ts, p.z));
+  s += texture(uShadow, vec3(p.xy + R*vec2( 0.35, 0.95)*ts, p.z)); s += texture(uShadow, vec3(p.xy + R*vec2(-0.95, 0.35)*ts, p.z)); s += texture(uShadow, p);
+  return s*0.2;
+}
+${VM_ENV}
+float ggx(vec3 n, vec3 v, vec3 L, float rough, float F0){
+  vec3 h = normalize(v + L); float nh = max(dot(n, h), 0.0), nl = max(dot(n, L), 0.0), nv = max(dot(n, v), 1e-3), vh = max(dot(v, h), 0.0), a = rough*rough, a2 = a*a;
+  float d = nh*nh*(a2 - 1.0) + 1.0, k = a*0.5; return a2/(3.14159*d*d)*0.25/((nl*(1.0 - k) + k)*(nv*(1.0 - k) + k))*(F0 + (1.0 - F0)*pow(1.0 - vh, 5.0))*nl;
+}
+void main(){
+  vec3 tc = vec3(vUV, vLay); float skin = step(0.5, vSkin);
+  vec3 base = texture(uDif, tc).rgb*mix(vec3(1.0), uTint, skin); vec4 nt = texture(uNrm, tc);
+  vec2 nxy = nt.rg*2.0 - 1.0; nxy.y *= uNY; nxy *= mix(1.0, 1.1, skin);
+  vec3 N0 = normalize(vN), T = vT - N0*dot(vT, N0); T = dot(T,T) > 1e-8 ? normalize(T) : vec3(1.0,0.0,0.0); vec3 Bt = cross(N0, T)*vHS, dn = T*nxy.x + Bt*nxy.y;
+  float nz = sqrt(max(1.0 - dot(nxy, nxy), 0.0)); vec3 n = normalize(dn + N0*nz);
+  if (uDbg > 0.5) { o = vec4(uDbg < 1.5 ? pow(base, vec3(1.0/2.2)) : uDbg < 2.5 ? n*0.5+0.5 : uDbg < 3.5 ? N0*0.5+0.5 : vec3(nt.b), 1.0); return; }
+  float dist = length(uCam - vW); vec3 v = (uCam - vW)/dist; float nv = max(dot(n, v), 1e-3), rough = clamp(1.0 - nt.b, 0.25, 1.0);
+  // what covers this point: the folds, the other fingers, the weapon
+  float cav = mix(1.0, smoothstep(0.55, 1.0, nz), 0.6), vis = vOC.x*vOC.z, occ = cav*vis;
+  float sh = uShadowOn > 0.5 ? shad()*mix(vOC.y, 1.0, 0.65) : vOC.y; sh *= mix(1.0, vis, 0.25);
+  vec3 occ3 = mix(vec3(occ), pow(vec3(occ), vec3(0.62, 0.95, 1.08)), skin), sh3 = mix(vec3(sh), pow(vec3(sh), vec3(0.62, 1.05, 1.25)), skin);
+  // the sun through skin: a softer form for red than for green and blue
+  vec3 nr = normalize(dn*0.30 + N0), ng = normalize(dn*0.75 + N0), ndl = mix(vec3(dot(n, uSunDir)), vec3(dot(nr, uSunDir), dot(ng, uSunDir), dot(n, uSunDir)), skin), wr = mix(vec3(0.12), vec3(0.34, 0.13, 0.07), skin);
+  vec3 dL = clamp((ndl + wr)/(1.0 + wr), 0.0, 1.0); dL *= mix(vec3(1.0), mix(vec3(1.0), dL, 0.45), skin);
+  vec3 na = normalize(mix(n, N0, 0.4*skin)); float up = na.y*0.5 + 0.5;
+  vec3 hemi = mix(uGndCol*1.05, uSkyCol*1.15, up) + uSunCol*uSkyO*0.045*vec3(1.0, 0.92, 0.70)*(1.0 - up);   // the lit ground throws some of the sun back up
+  vec3 Ed = hemi*occ3*1.1 + uSunCol*dL*sh3*0.92;
+  float F0 = mix(0.03, 0.028, skin), sp = 0.0;
+  vec3 col = vec3(0.0);
+  for(int i=0;i<2;i++){
+    vec3 d = uPL[i].xyz - vW; float L = length(d); vec3 Ld = d/max(L,0.001); float att = uPL[i].w/(1.0 + L*L*0.6);
+    Ed += uPLC[i]*att*max(dot(n, Ld)*0.75+0.25, 0.0)*mix(1.0, vis, 0.6); col += uPLC[i]*att*ggx(n, v, Ld, rough, F0)*0.5;
+  }
+  float fv = F0 + (max(1.0 - rough, F0) - F0)*pow(1.0 - nv, 5.0);
+  col += base*(Ed*(1.0 - fv) + uEmis*occ3);
+  float r2 = max(rough*0.58, 0.24); sp = skin > 0.5 ? ggx(n, v, uSunDir, rough, F0)*0.82 + ggx(normalize(dn*0.6 + N0), v, uSunDir, r2, F0)*0.18 : ggx(n, v, uSunDir, rough, F0)*0.6;
+  col += uSunCol*sp*sh*cav;
+  // the surroundings on the skin's film of oil
+  vec4 q4 = rough*vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04); float a4 = min(q4.x*q4.x, exp2(-9.28*nv))*q4.x + q4.y; vec2 ab = vec2(-1.04, 1.04)*a4 + q4.zw;
+  col += armEnv(normalize(mix(reflect(-v, n), n, rough*rough*0.6)), rough)*max(F0*ab.x + ab.y, 0.0)*mix(0.7, 1.0, skin)*occ*vis;
+  // wool: a faint fuzz where it turns away
+  col += (1.0 - skin)*pow(1.0 - nv, 4.0)*rough*0.1*(hemi*occ + uSunCol*max(dot(n, uSunDir), 0.0)*sh*0.6)*mix(base, vec3(0.5), 0.5);
+  if (uVML.w > 0.0) col += uVML.w*0.62*mix(0.35, 1.0, occ)*vec3(1.0, 0.96, 0.9)*(base*max(dot(n, uVML.xyz), 0.0)*0.22 + ggx(n, v, uVML.xyz, rough, F0)*0.5);   // the eye's own soft light
+  float hf = exp(-max(min(vW.y, uCam.y) + 1.0, 0.0)*0.22), f = 1.0 - exp(-dist*uFogDen*mix(1.0, 0.55 + 0.9*hf, uFogK));
+  col = mix(col, uFogCol, f*mix(0.25, 1.0, uFogK));
+  col = toneOut(col, uHurt);
+  o = vec4(col, 1.0);
+}`;
 function fpDrawAll(vvp) {
   const u = P.fparm.u; gl.useProgram(P.fparm.p); setLitUniforms(u, vvp);
   gl.uniform1f(u.uNY, 1); gl.uniform1f(u.uDbg, CHR.dbg || 0);
   gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D_ARRAY, FPH.dif); gl.uniform1i(u.uDif, 2);
   gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D_ARRAY, FPH.nrm); gl.uniform1i(u.uNrm, 3);
-  gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D_ARRAY, FPH.spc || (FPH.spc = fpSpc())); gl.uniform1i(u.uSpc, 6);
+  gl.uniform1f(u.uSkyO, VM.skyO ?? 1);
   gl.activeTexture(gl.TEXTURE0);
-  gl.uniform1f(u.uShadowOn, 0); gl.uniform3fv(u.uSunCol, vscale(ENV.sunCol, VM.sunK ?? 1));
+  vmLight(u); gl.uniform3fv(u.uSunCol, vscale(ENV.sunCol, VM.sunK ?? 1));
   const kl = vnorm(vadd(vadd(CAM.up, vscale(CAM.fwd, 0.6)), vscale(CAM.right, 0.15))); gl.uniform4f(u.uVML, kl[0], kl[1], kl[2], 1.1 * (0.45 + 0.55 * (VM.sunK ?? 1)));
   for (const d of DYN) if (d.fp) { gl.uniform4fv(u.uOc, d.oc); drawChar(u, d); }
 }
-function fpSpc() { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.R8, 1, 1, 3); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, 0, 1, 1, 3, gl.RED, gl.UNSIGNED_BYTE, new Uint8Array(3)); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.NEAREST); return t; }
 // ---- end 11j_fphands.js ----
 
 // ---- 11h_helmet.js ----
@@ -15660,6 +16175,7 @@ function sidearmKey() { return GAME.opts && GAME.opts.sidearm === 'colt' ? 'colt
 function playerSetup(ent, primary) {
   PLY.ent = ent; PLY.weps = [primary, sidearmKey()]; PLY.cur = primary; PLY.apK = null;
   PLY.optics = {}; for (const w of PLY.weps) { const o = (GAME.opts.optics || {})[w]; PLY.optics[w] = o && opticOk(w, o) ? o : defaultOptic(w); }
+  armWant([primary, sidearmKey(), 'mk2']);
   PLY.ammo = {}; for (const w of PLY.weps) PLY.ammo[w] = { mag: WEAPONS[w].mag, res: WEAPONS[w].res };
   ent.weapon = primary;
   PLY.ws = { s: 'raise', t: 0, d: 0.45 }; PLY.gren = 2; PLY.ads = 0; PLY.climb = 0; PLY.bloom = 0; PLY.crouch = false; PLY.slideT = 0; PLY.mantle = null;
@@ -16245,9 +16761,9 @@ function updateWeapon(dt, now, sprinting) {
   }
   // timed sounds in reload / bolt
   if (ws.s === 'reload' && ws.ev) {
-    for (const ev of ws.ev) if (!ev.done && ws.t >= ev.t * ws.d) { ev.done = true; sfx(ev.s, { alt: ev.a, vol: (ev.v || 0.7) * 0.8, rate: rand(0.98, 1.02), norand: true, pan: ev.p || 0, rev: AMB && AMB.indoor ? 0.1 : 0 }); if (ev.eject) ejectFromVM(true); }
+    for (const ev of ws.ev) if (!ev.done && ws.t >= ev.t * ws.d) { ev.done = true; wgtHit(ev.a, ev.v); sfx(ev.s, { alt: ev.a, vol: (ev.v || 0.7) * 0.8, rate: rand(0.98, 1.02), norand: true, pan: ev.p || 0, rev: AMB && AMB.indoor ? 0.1 : 0 }); if (ev.eject) ejectFromVM(true); }
   }
-  if (ws.s === 'bolt' && ws.ev) for (const ev of ws.ev) if (!ev.done && ws.t >= ev.t * ws.d) { ev.done = true; sfx(ev.s, { alt: ev.a, vol: (ev.v || 0.7) * 0.8, rate: rand(0.98, 1.02), norand: true, pan: 0.15 }); if (ev.eject) ejectFromVM(true); }
+  if (ws.s === 'bolt' && ws.ev) for (const ev of ws.ev) if (!ev.done && ws.t >= ev.t * ws.d) { ev.done = true; wgtHit(ev.a, (ev.v || 0.7) * 0.7); sfx(ev.s, { alt: ev.a, vol: (ev.v || 0.7) * 0.8, rate: rand(0.98, 1.02), norand: true, pan: 0.15 }); if (ev.eject) ejectFromVM(true); }
   if (ws.s === 'switch' && !ws.put) { ws.put = true; if (!ws.swapped) switchSnd(PLY.cur, false); }
   if (ws.s === 'switch' && !ws.swapped && ws.t >= ws.d * 0.45) { ws.swapped = true; PLY.cur = ws.to; PLY.ent.weapon = PLY.cur; switchSnd(PLY.cur, true); }
   if (ws.s === 'grenade' && !ws.thrown && ws.t >= 0.42) { ws.thrown = true; throwGrenade(PLY.ent, vadd(CAM.p, vadd(vscale(CAM.right, -0.15), vscale(CAM.fwd, 0.3))), vadd(vadd(vscale(CAM.fwd, 15.5), [0, 3.2, 0]), vscale(PLY.ent.body.v, 0.6)), 3.4 - 0.42); }
@@ -16405,7 +16921,7 @@ function playerShoot(now) {
   }
   else if (w.fire === 'bolt') { PLY.boltReady = false; PLY.ws = { s: 'bolt', t: -0.12, d: w.bolt, ev: [{ t: 0.19, s: 'ka_up', a: 'boltBack', v: 0.6 }, { t: 0.33, s: 'ka_back', a: 'boltBack' }, { t: 0.4, s: '', eject: true }, { t: 0.5, s: 'ka_fwd', a: 'boltFwd' }, { t: 0.64, s: 'ka_down', a: 'clipIn', v: 0.6 }] }; }
   else if (!MODELS[PLY.cur].revolver) ejectFromVM(w.casing === 1);   // a revolver keeps its cases until it is broken open
-  if (PLY.cur === 'garand' && A.mag === 0) { sfx('garand_ping', { alt: 'ping', vol: 0.6, delay: 0.05, rev: 0.12, norand: true, rate: rand(0.98, 1.02) }); spawnP({ p: vmMuzzleWorld(0.55), v: vadd(vadd(vscale(CAM.up, 3.5), vscale(CAM.right, 0.8)), PLY.ent.body.v), life: 1.2, s0: 0.03, s1: 0.03, spr: SPR.CHUNK, c: [0.9, 0.75, 0.4, 1], g: 12, vr: 20 }); }
+  if (PLY.cur === 'garand' && A.mag === 0) { sfx('garand_ping', { alt: 'ping', vol: 0.6, delay: 0.05, rev: 0.12, norand: true, rate: rand(0.98, 1.02) }); if (!MODELS.garand.garand) spawnP({ p: vmMuzzleWorld(0.55), v: vadd(vadd(vscale(CAM.up, 3.5), vscale(CAM.right, 0.8)), PLY.ent.body.v), life: 1.2, s0: 0.03, s1: 0.03, spr: SPR.CHUNK, c: [0.9, 0.75, 0.4, 1], g: 12, vr: 20 }); }
 }
 // world position of a point along the viewmodel (frac 0=muzzle)
 function vmMuzzleWorld(back = 0) {
@@ -16423,7 +16939,7 @@ function ejectFromVM(big) {
   const mdl = MODELS[PLY.cur]; if (!VM.wm) return;
   const p = m4xf(VM.wm, mdl.eject);
   const v = vadd(vadd(vadd(vscale(CAM.right, rand(1.6, 2.4)), vscale(CAM.up, rand(1.2, 2))), vscale(CAM.fwd, rand(-0.6, 0.1))), PLY.ent.body.v);
-  ejectCasing(p, v, big);
+  ejectCasing(p, v, big, PLY.cur);
 }
 // ===== Webley Mk VI in first person: the double-action cycle and the top-break reload =====
 // Each frame one state for the view model: the barrel assembly on its hinge, how far the cylinder has turned, the
@@ -16585,8 +17101,8 @@ function lugerVM(W_, ws, now, hs) {
         lh = s_ < 0.25 ? { M: m4blend(m4mul(TR, onTog), away, s_ / 0.25), pose: KPOSE.open, name: 'open' } : back(away, (s_ - 0.25) / 0.75); }
     }
   }
-  if (MG2) parts.push([D.mag, MG2]);
-  if (magVis) parts.push([D.mag, MG]);
+  for (const mg of D.mags || [D.mag]) { if (MG2) parts.push([mg, MG2]); if (magVis) parts.push([mg, MG]); }
+  if (D.arm && !D.arm.full) parts.length = 0;
   const MI = MG2 || MG, mo = magIn ? [MI[12], MI[13], MI[14]] : [0, -0.5, 0];
   return { tilt, parts, rh, lh, lhLock, gen: { magOff: mo, magVis: magIn, cu: 0 } };
 }
@@ -16886,7 +17402,7 @@ function lbBuild() {
   const brk = new Geo(); brk.cyl(0, 0, R, 0, 0.36, 7, { l: ST, c: ASH, m: m4trs([0, 0, 0], 0, -PI / 2, 0) }); for (let k = 0; k < 3; k++) lbFeather(brk, k, R, true);
   Object.assign(LBM, { ready: true, T, dyn, lm, lmBr, lmTP, handle: h.build(), str: str.build(), srv: srv.build(), red: red.build(), loop: loop.build(), arrow: a.build(), arrowLo: alo.build(), broken: brk.build(), rotZ: m4trs([0, 0, 0], 0, 0, PI) });
   const W_ = MODELS.bow = {
-    ug: true, bow: true, body: LBM.handle, bodyTP: LBM.handle, mag: null, cyc: null,
+    ug: true, bow: true, showTP: true, body: LBM.handle, bodyTP: LBM.handle, mag: null, cyc: null,
     grip: [0, 0, 0.01], fore: [0, 0, 0.01], muzzle: [0, 0.6, -0.05], eject: [0, 0, 0], sightY: 0.07, adsZ: -0.6,
     hip: [-0.06, -0.16, -0.5], vmRot: [0, 0, 0], vmFov: 0.98, vmFovA: 0.9, rail: null,
     vmState: lbVMState, ugDraw: lbUgDraw, handCols: lbHandCols, vmPose: lbVMPose,
@@ -17878,16 +18394,18 @@ function updateViewmodel(dt, now) {
   // crouch/slide/mantle/landing
   pos[1] += PLY.land * 0.25 * lo; if (PLY.slideT > 0) { roll += 0.25 * lo; pos[0] -= 0.03 * lo; }
   if (PLY.mantle) { const k = Math.sin(clamp(PLY.mantle.t / PLY.mantle.d, 0, 1) * PI); pos[1] -= 0.15 * k; pitch -= 0.5 * k; roll += 0.3 * k; }
+  const wP0 = [pos[0], pos[1], pos[2], yaw, pitch, roll];
   // kick
   {
     const rk_ = pu ? 1 - a : 1, r = (k) => VM.rc[k] ? VM.rc[k][0] * rk_ : 0, fl = r('p') + r('ps'), pv = (VMR[PLY.cur] || VMR.mp40).pv;
     pos[2] += r('zf') + r('zs'); pos[1] += r('y') + fl * pv; pitch += fl; yaw += r('yw'); roll += r('rl');
   }
   let puRet = null; if (pu) { puRet = puPose(pos, a); roll += puRet.rl; }   // the scope's own kick
+  const wKick = [pos[0] - wP0[0], pos[1] - wP0[1], pos[2] - wP0[2], yaw - wP0[3], pitch - wP0[4], roll - wP0[5]];
   // states
   let magOff = [0, 0, 0], magVis = true, lhT = 0, rhT = 0, boltRot = 0, boltBack = 0;
   const k = ws.d > 0 ? clamp(ws.t / ws.d, 0, 1) : 0;
-  const KS = mdl.vmState ? mdl.vmState(ws, now, 1.06) : null;
+  const KS = VM.KS = mdl.vmState ? mdl.vmState(ws, now, 1.06) : null;
   if (KS && (ws.s === 'reload' || ws.s === 'bolt')) {
     const T = KS.tilt; pos = vadd(pos, [T[0], T[1], T[2]]); yaw += T[3]; pitch += T[4]; roll += T[5];
   } else if (ws.s === 'reload') {
@@ -17924,6 +18442,7 @@ function updateViewmodel(dt, now) {
   }
   if (mdl.clipOnlyReload && ws.s !== 'reload') magVis = false;
   if (PLY.cur === 'garand' && PLY.ammo.garand && PLY.ammo.garand.mag === 0 && ws.s !== 'reload') magVis = false;
+  if (WGT.on && !mdl.vmPose) { const o = wgtPose([pos[0], pos[1], pos[2], yaw, pitch, roll], wKick, a, dt, ap.ok === 'iron' ? ap.sightY : 0); pos = [o[0], o[1], o[2]]; [yaw, pitch, roll] = [o[3], o[4], o[5]]; } else WGT.key = '';   // carried by arms, not by the frame
   // inspecting the weapon (11i_handpro), and the grip editor's turntable
   VM.dtLast = dt;
   { const io = hxInspectPose(dt, ws); if (io && !(mdl.hawk && HWK.ready)) { pos = vadd(pos, [io[0], io[1], io[2]]); yaw += io[3]; pitch += io[4]; roll += io[5]; } }
@@ -17960,8 +18479,9 @@ function updateViewmodel(dt, now) {
     if (ap.ok === 'hcog') { const hm = hcogDraw(PLY.cur, wm, (mesh, m, glow) => DYN.push({ mesh, m, vm: true, emis: glow })); if (hm) VM.optScr = opticScreen(hm, ap); }
     const om = opticMesh(PLY.cur, ap.ok);
     if (om) {
-      const mm = m4mul(wm, m4trs(mdl.rail, 0, 0, 0));
-      if (ap.ok !== 'lens' || PLY.ads < 0.85) DYN.push({ mesh: om.body, m: mm, vm: true });   // fully aimed, the eyepiece overlay replaces the tube
+      const mm = m4mul(wm, m4trs(opticAt(PLY.cur, ap.ok), 0, 0, 0));
+      if (om.arm) armOpticDraw(om, mm);
+      else if (ap.ok !== 'lens' || PLY.ads < 0.85) DYN.push({ mesh: om.body, m: mm, vm: true });   // fully aimed, the eyepiece overlay replaces the tube
       if (om.glass && (ap.ok !== 'lens' || PLY.ads < 0.6)) DYN.push({ mesh: om.glass, m: mm, vm: true, emis: 0.25 });
       VM.optScr = opticScreen(mm, ap);
     }
@@ -17991,7 +18511,7 @@ function updateViewmodel(dt, now) {
       // the whole hand wraps the grenade (body ~31 mm round, fuze on top): it closes onto it rather than taking a set curl
       pL = VM.grenPose || (VM.grenPose = Object.assign({}, HAND_POSES.hold, { g: [1, 1, 1, 1, 1] }));
       const gc = vadd(gp, [0.01, 0, 0]); VM.grenC = d > 0.15 ? [[vadd(gc, [0, -0.012, 0]), vadd(gc, [0, 0.012, 0]), 0.031], [vadd(gc, [0, 0.042, 0]), vadd(gc, [0, 0.064, 0]), 0.009]] : null;
-      if (!(ws.thrown && fpOn())) DYN.push({ mesh: MODELS.grenade, m: m4mul(CAM.world, m4trs(vadd(gp, [0.01, 0.0, 0.0]), 0, 0, 0)), vm: true });
+      if (!(ws.thrown && fpOn())) grenDraw(m4mul(CAM.world, m4trs(vadd(gp, [0.01, 0.0, 0.0]), 0, 0, 0)), true, { vm: true });
     }
     // ---- living hands (11i_handpro): motion layers for this frame, the editor's grip overrides ----
     hxTick(dt, { mdl, ws, a, sIn, KS, lhT, rhT });
@@ -18058,7 +18578,7 @@ function updateViewmodel(dt, now) {
   }
   // sunlight on the weapon: one ray toward the sun (no self-shadowing)
   const sunHit = raycast(vadd(CAM.p, vscale(CAM.fwd, 0.3)), ENV.sunDir, 60, {});
-  VM.sunK = damp(VM.sunK ?? 1, sunHit ? 0.08 : 1, 6, dt);
+  VM.sunK = damp(VM.sunK ?? 1, sunHit ? 0.08 : 1, 6, dt); skyOpen(dt);
 }
 
 // screen footprint of the reflex window / lens eyepiece (normalised 0..1 coords) for the reticle overlay
@@ -18285,7 +18805,7 @@ function botShoot(e, tgt, now) {
   spawnBolt(muzzle, hit.p, e, e.weapon, !!(hit.ent || hit.n));
   muzzleWorldFX(muzzle, dir, w.fire === 'bolt' ? 1.4 : 1, e.weapon, e.gunM ? vnorm(m4xd(e.gunM, [0, 1, 0])) : null);
   shotFrom(e, w.snd, muzzle, 'b');
-  if (e.gunM) ejectCasing(m4xf(e.gunM, MODELS[e.weapon].eject), vadd(vadd(vscale(right, 2), [0, 1.5, 0]), b.v), w.casing === 1);
+  if (e.gunM) ejectCasing(m4xf(e.gunM, MODELS[e.weapon].eject), vadd(vadd(vscale(right, 2), [0, 1.5, 0]), b.v), w.casing === 1, e.weapon);
   if (hit.ent !== PLY.ent) bulletPass(eye, dir, hit.p, e.weapon);   // past the player's head
 }
 
@@ -18610,7 +19130,7 @@ function corpseSink(co, dt, k) {
   for (const k in R0.pts) { R0.pts[k][1] -= dy; if (R0.prev[k]) R0.prev[k][1] -= dy; }
   if (R0.gun && R0.gun.m) R0.gun.m[13] -= dy;
 }
-function drawGrenades() { for (const g of GRENS) DYN.push({ mesh: MODELS.grenade, m: m4basis(vscale(g.X, 1.2), vscale(g.Y, 1.2), vscale(g.Z, 1.2), vsub(g.p, [0, (0.06 - GX.r) * (g.low || 0), 0])) }); }
+function drawGrenades() { for (const g of GRENS) grenDraw(m4basis(vscale(g.X, 1.2), vscale(g.Y, 1.2), vscale(g.Z, 1.2), vsub(g.p, [0, (0.06 - GX.r) * (g.low || 0), 0])), false); }
 // ---- per-frame world update ----
 function updateWorld(dt) {
   const now = GAME.now;
@@ -18960,7 +19480,7 @@ function netRemoteShot(e, dir, raw) {
   spawnBolt(muzzle, end, e, e.weapon, !!(ch || wh));
   muzzleWorldFX(muzzle, d, w.fire === 'bolt' ? 1.4 : 1, e.weapon, e.gunM ? vnorm(m4xd(e.gunM, [0, 1, 0])) : null);
   shotFrom(e, w.snd, muzzle, 'r');
-  if (e.gunM && !MODELS[e.weapon].revolver) ejectCasing(m4xf(e.gunM, MODELS[e.weapon].eject), vadd(vadd(vscale(rightYaw(e.yaw), 2), [0, 1.5, 0]), b.v), w.casing === 1);
+  if (e.gunM && !MODELS[e.weapon].revolver) ejectCasing(m4xf(e.gunM, MODELS[e.weapon].eject), vadd(vadd(vscale(rightYaw(e.yaw), 2), [0, 1.5, 0]), b.v), w.casing === 1, e.weapon);
   if (!ch || ch.ent !== PLY.ent) bulletPass(eye, d, end, e.weapon);   // past our head
 }
 function netReloadSound(e) {
@@ -20357,7 +20877,7 @@ function gunIcon(k, ok) {
     }
     const L = [], add = (mesh, m) => { if (mesh) L.push({ mesh, m }); };
     if (mdl.ug) mdl.ugDraw(add, IDM, { optic: ok, tp: true, reloadT: 0, icon: true }); else add(mdl.bodyTP || mdl.body, IDM);
-    const om = mdl.rail && opticMesh(k, ok); if (om) add(om.body, m4trs(mdl.rail, 0, 0, 0));
+    const om = mdl.rail && opticMesh(k, ok); if (om) add(om.body, m4trs(opticAt(k, ok), 0, 0, 0));
     if (ok === 'nydar') nydarDraw(k, IDM, (mesh, m) => add(mesh, m));
     if (ok === 'hcog') hcogDraw(k, IDM, (mesh, m) => add(mesh, m), true);
     // side view from +x: screen right = -z (the muzzle), up = +y
@@ -20844,9 +21364,9 @@ function initTouch() {
 async function loadEnter() {
   if (LDS.on) return;
   audioInit(); IN.sens = GAME.opts.sens; if (IS_TOUCH) reqFS(); else lockPointer();   // while the tap still counts for the browser
-  loadShow(wantMap()); await new Promise(r => requestAnimationFrame(() => setTimeout(r, 40)));
+  loadShow(wantMap()); await new Promise(r => requestAnimationFrame(() => setTimeout(r, 40))); const arms = armHold();
   if (wantMap() !== MAPS.cur) await new Promise(r => switchMapThen(wantMap(), r)); else await loadHold();
-  LDS.on = false;
+  LDS.on = true; await arms; LDS.on = false;
   if (GAME.mode === 'online' && !NET.active) { if (document.pointerLockElement) document.exitPointerLock(); showScr('menu'); return; }   // the room went away meanwhile
   if (IS_TOUCH) campFree(); LDS.go = true; try { beginPlay(true); } finally { LDS.go = false; }
 }
@@ -21408,11 +21928,11 @@ function campFx(dt) {
   }
 }
 // ---- the game's own models in this light ----
-const CAMP_ENV = ['sunDir', 'sunCol', 'sky', 'gnd', 'fog', 'fogDen', 'hurt'];
+const CAMP_ENV = ['sunDir', 'sunCol', 'sky', 'gnd', 'zen', 'hor', 'fog', 'fogDen', 'hurt'];
 function campLight(o, fn) {   // run fn with another light over the game's shaders, and put everything back
   const E = {}; for (const k of CAMP_ENV) E[k] = ENV[k]; const s = SHADOW, l = LIGHT_VP, sh = R.shadows, pp = PL.pos.slice(), pc = PL.col.slice(), rp = REFL.p, dbg = FOR.on, tn = typeof TONE !== 'undefined' ? [TONE.hdr, TONE.expo] : null, rw = RW.cur;
   try {
-    RW.cur = null; Object.assign(ENV, { sunDir: o.dir, sunCol: o.col, sky: o.sky, gnd: o.gnd, fog: [0, 0, 0], fogDen: 0, hurt: 0 }); if (o.sh) SHADOW = o.sh; if (o.vp) LIGHT_VP = o.vp; R.shadows = !!o.sh; REFL.p = REFL.zero; FOR.on = false; if (tn) toneSet(0, 1);
+    RW.cur = null; Object.assign(ENV, { sunDir: o.dir, sunCol: o.col, sky: o.sky, gnd: o.gnd, zen: vscale(o.sky, 0.7), hor: o.sky, fog: [0, 0, 0], fogDen: 0, hurt: 0 }); if (o.sh) SHADOW = o.sh; if (o.vp) LIGHT_VP = o.vp; R.shadows = !!o.sh; REFL.p = REFL.zero; FOR.on = false; if (tn) toneSet(0, 1);
     PL.pos.fill(0); PL.col.fill(0); (o.pl || []).forEach((q, i) => { PL.pos.set(q[0], i * 4); PL.col.set(q[1], i * 3); });
     fn();
   } finally { RW.cur = rw; Object.assign(ENV, E); SHADOW = s; LIGHT_VP = l; R.shadows = sh; PL.pos.set(pp); PL.col.set(pc); REFL.p = rp; FOR.on = dbg; if (tn) toneSet(tn[0], tn[1]); }
@@ -21488,10 +22008,10 @@ function campBare(dt) {
 // ---- the weapon on show: turns by itself, a finger or the mouse takes it over ----
 function campGunParts(k, ok, m, far) {
   const mdl = k === 'grenade' ? null : MODELS[k], add = (mesh, mm, x) => { if (mesh) DYN.push({ mesh, m: mm, blend: x === 'glass', noShadow: x === 'glass', emis: typeof x === 'number' ? x : undefined }); };
-  if (!mdl) { add(MODELS.grenade, m); return; }
-  if (mdl.ug) mdl.ugDraw((mesh, mm, x) => add(mesh, mm, typeof x === 'number' ? x : 0), m, { optic: ok, tp: !!far || !!mdl.showTP, reloadT: 0, icon: true });
+  if (!mdl) { armShow(k, ok, m, far, add); return; }
+  if (mdl.ug || mdl.lg && mdl.lg.arm) mdl.ugDraw((mesh, mm, x) => add(mesh, mm, typeof x === 'number' ? x : 0), m, { optic: ok, tp: !!far || !!mdl.showTP, reloadT: 0, icon: true });
   else { add(mdl.bodyTP || mdl.body, m); if (mdl.mag && mdl.mag !== mdl.body) add(mdl.mag, m); }
-  const om = mdl.rail && opticMesh(k, ok); if (om) add(om.body, m4mul(m, m4trs(mdl.rail, 0, 0, 0)));
+  armShow(k, ok, m, far, add);
   if (ok === 'nydar') nydarDraw(k, m, (mesh, mm, gls) => add(mesh, mm, gls ? 'glass' : 0));
   if (ok === 'hcog') hcogDraw(k, m, (mesh, mm, glow) => add(mesh, mm, glow || 0), false);
 }
@@ -21745,7 +22265,7 @@ async function boot() {
   await step(() => { prog(0.6, 'بناء قرية سان-لوران…'); buildMap(); buildGrid(); });
   if (!await rwTake('village', x => prog(0.6 + 0.2 * x, 'تحميل القرية: المباني والخامات والضوء…'))) await step(() => { prog(0.72, 'حساب الظلال المحيطة…'); bakeMapAO(); });
   await step(() => { prog(0.82, 'رسم شبكة الملاحة للذكاء الاصطناعي…'); buildNav(); });
-  prog(0.88, 'تحميل بندقية Kar98k…'); await karInit(); await puInit(); prog(0.89, 'تحميل رشاشي تومسون وMP40…'); await thmInit(); prog(0.895, 'تحميل منظار نيدار M47…'); await nydarInit(); await hcogInit(); prog(0.897, 'تحميل مسدس ويبلي Mk VI…'); await wbmInit(); prog(0.8975, 'تحميل الصقر ‎.50…'); await hawkInit(); prog(0.898, 'تحميل القوس الخشبي…'); await tkInit();
+  prog(0.88, 'تحميل بندقية Kar98k…'); await karInit(); await puInit(); prog(0.89, 'تحميل رشاشي تومسون وMP40…'); prog(0.893, 'تحميل الأسلحة الجديدة…'); await armInit(); await thmInit(); prog(0.895, 'تحميل منظار نيدار M47…'); await nydarInit(); await hcogInit(); prog(0.897, 'تحميل مسدس ويبلي Mk VI…'); await wbmInit(); prog(0.8975, 'تحميل الصقر ‎.50…'); await hawkInit(); prog(0.898, 'تحميل القوس الخشبي…'); await tkInit();
   await step(() => { prog(0.9, 'تجهيز الأسلحة والجنود…'); buildWeaponModels(); buildOpticMeshes(); animInit(); buildSoldierMeshes(); renderInit(); applyQuality(); });
   prog(0.92, 'تحميل الجندي الأمريكي…'); { const tc = performance.now(); await charInit(); await fpInit(); hawkHands(); window.__chMs = performance.now() - tc; }
   await step(() => { prog(0.93, 'تشكيل الأيدي والأصابع…'); const th0 = performance.now(); for (const ps in HAND_POSES) for (const sd of ['R', 'L']) for (const k of ['vm', 'us']) handMesh(ps, sd, k); window.__handMs = performance.now() - th0; const tg0 = performance.now(); for (const w in WEAPONS) for (const sd of ['R', 'L']) gripHand(w, sd); if (MODELS.kar98.kar) gripHand('kar98', 'B'); for (const w in WEAPONS) if (MODELS[w].hands && MODELS[w].hands.LH) gripHand(w, 'LH'); for (const k in UGS) if (MODELS[k].ugs) gripHand(k, 'M'); window.__gripMs = performance.now() - tg0; });
@@ -22013,7 +22533,7 @@ function simulate(sec, renderEvery = 0) {
   return (performance.now() - t0) / frames;
 }
 boot().catch((e) => { if (!gpuWatch.gone) SSL.fail(e); });
-window.__AU = AU; window.__AUX = { mkBuf, mkLoop, gunSynth, GUNSND, hitSynth }; window.__G = { SPACE, STEP, stepGround, stepGroundRead, stepsDecode, stepSurf, stepTake, stepPlay, stepScuff, landStep, PROP, propagate, propField, shotFrom, audioListener, doppler, sfx, roofed, blMove, CAMP, CAMPK, MUI, LDS, menuOpen, armsShow, campFrame, campPortrait, campHero, campInit, loadShow, showScr, toMenu, campGunBox, CFSND, worldShot, ENV, spawnP, SPR, VSH, TONE, HDRF, toneSet, GYRO, gyroApply, gyroTake, gyroLook, srvAsk, SRVF, cityAr, NETPUB, GX, GXV, gxMarkCanvas, gxTexData, gxBoom, gxBlast, updateFX, HITVOL, BLSND, bulletPass, bulletRic, botShoot, fireBullet, netRemoteShot, FG, fgState, m4trs, FPT, FPG, FPH, FPW, fpElbow, fpArm, fpInit, SLIDEMOVE, SLSND, slideSndTick, slideSndStop, FCAP, FPSM, DYNR, dynResTick, MCALL, matchCall, REVG, PUM, PUC, PUK, puFov, MUS, MUSMIX, musTick, SWSND, switchSnd, FIRESYNC, GUNREC, netTick, lobbyRoom, NET, openNet, netRooms, rayCharacters, PLY_: () => PLY, netHostStart, netWaitTick, netFrozen, avDefault, avMake, mktTick, gunshot, REFL, mktReflPass, moveChar, GLIDE, mktGeometry, mktRng, ML, L, MK, MKGD, ROOMAC, MKAU, mktDoorSnd, mktHumTick, mkgCatalog, mktDrawGoods, mktLightAt, glc: () => gl, AMB: () => AMB, walkable, floorAt, aabbHit, buildNav, MKT, MKTL, DOORK, mktDoorToggle, mktReset, mktNetOut, mktNetIn, buildMarket, wantMap, hitMarker, AMBMIX, ambLevel, ambApply, killStreak, killSound, killOnce, KILLSND, surfaceAt, footstep, STEP_CREDITS, VOICES, BWS, audioInit, gunshot, updateAmbience, AMBf: () => AMB, AMBPK, AMB_EV, ambWar, ambSfx, ECHO, GUNMIX, HX, HXP, HXW, HXE, HGRIP: () => HGRIP, hgSave, hxInspect, hxeOpen, hxeClose, hxTick, hxDyn, hxContacts, HELM, helmKnock, helmPrep,  gunIcon, hudUpdate, dynResTick, R, DYNR, raycast, LIGHTS, spawnBolt, QB, handPenDetail, handSelfPen, hcDist, hcSDF, handUpdate, m4unit, KPOSE, HANDS, handsInit, handFK, handSolve, handSolve1, handPenetration, karHandCols, renderScene, stepRender: (dt) => { simulate(dt); DYN.length = 0; renderScene(true, 0); }, renderAt: (p, yaw, pitch) => { DYN.length = 0; CAM.p = p; CAM.yaw = yaw; CAM.pitch = pitch; CAM.roll = 0; renderScene(false, 0, true); }, ANIM, VMS, CHR, KARM, KAR, THM, MP4G, UGS, ugsVMState, ugsReloadPlan, ugsKnobHand, karQ, kFrameAt, karDraw, karBoltM, karReloadPlan, karReloadEvents, karVMState, startReload, chNew, chPose, chJoints, chClipAt, chFingers, chArmTo, chPalette, clipAt, animJoints, hitMarker, playerShoot, VMR, handMesh, HAND_POSES, HANDMESH, m4trs, m4mul, m4xf, VM_SKIN, HITSEQ, LAY, throwGrenade, NET, netJoin, netConnect, netLeave, openNet, buildSoldierMeshes, vmProject, camProject, MODELS, FX_FLASH, addWorldFlash, curAds, equipLoadout, openArmory, OPTICS, PLY_OPT: () => PLY.optics, gripHand, GRIP_THUMB, buildHandMesh, UNIF, botGrenade, endMatch, showEnd, simulate, updateBot, botSpawn, makeBot, fireBullet, die, GAME, ENTS, PLY, CAM, W, NAV, RANGE, rangeHud, chTexLoad, useMap, MAPS, FOR, FL, TERR, groundH, moveChar, IN, FX, VM, startMatch, pickSpawn, ffaSpots, FFASP, beginPlay, damageEntity, poseSoldier, R, WEAPONS, CORPSES, GRENS, explode, ARROWS, LB_BODY, LBM, LBC, LBS, LBVM, LBH, LBT, lbK, lbTipAt, lbDZ, TK, tkLine, tkLen, tkLeave, lbLHand, lbRHook, handFrame, HAND_POSES, lbSlowmo, lbPop, lbWarp, IN, VM };
+window.__AU = AU; window.__AUX = { mkBuf, mkLoop, gunSynth, GUNSND, hitSynth }; window.__G = { WGT, VSM, VOC, vsmInit, ARMS, ARMK, GAR, armFull, armReady, armInit, armGeo, SPACE, STEP, stepGround, stepGroundRead, stepsDecode, stepSurf, stepTake, stepPlay, stepScuff, landStep, PROP, propagate, propField, shotFrom, audioListener, doppler, sfx, roofed, blMove, CAMP, CAMPK, MUI, LDS, menuOpen, armsShow, campFrame, campPortrait, campHero, campInit, loadShow, showScr, toMenu, campGunBox, CFSND, worldShot, ENV, spawnP, SPR, VSH, TONE, HDRF, toneSet, GYRO, gyroApply, gyroTake, gyroLook, srvAsk, SRVF, cityAr, NETPUB, GX, GXV, gxMarkCanvas, gxTexData, gxBoom, gxBlast, updateFX, HITVOL, BLSND, bulletPass, bulletRic, botShoot, fireBullet, netRemoteShot, FG, fgState, m4trs, FPT, FPG, FPH, FPW, fpElbow, fpArm, fpInit, SLIDEMOVE, SLSND, slideSndTick, slideSndStop, FCAP, FPSM, DYNR, dynResTick, MCALL, matchCall, REVG, PUM, PUC, PUK, puFov, MUS, MUSMIX, musTick, SWSND, switchSnd, FIRESYNC, GUNREC, netTick, lobbyRoom, NET, openNet, netRooms, rayCharacters, PLY_: () => PLY, netHostStart, netWaitTick, netFrozen, avDefault, avMake, mktTick, gunshot, REFL, mktReflPass, moveChar, GLIDE, mktGeometry, mktRng, ML, L, MK, MKGD, ROOMAC, MKAU, mktDoorSnd, mktHumTick, mkgCatalog, mktDrawGoods, mktLightAt, glc: () => gl, AMB: () => AMB, walkable, floorAt, aabbHit, buildNav, MKT, MKTL, DOORK, mktDoorToggle, mktReset, mktNetOut, mktNetIn, buildMarket, wantMap, hitMarker, AMBMIX, ambLevel, ambApply, killStreak, killSound, killOnce, KILLSND, surfaceAt, footstep, STEP_CREDITS, VOICES, BWS, audioInit, gunshot, updateAmbience, AMBf: () => AMB, AMBPK, AMB_EV, ambWar, ambSfx, ECHO, GUNMIX, HX, HXP, HXW, HXE, HGRIP: () => HGRIP, hgSave, hxInspect, hxeOpen, hxeClose, hxTick, hxDyn, hxContacts, HELM, helmKnock, helmPrep,  gunIcon, hudUpdate, dynResTick, R, DYNR, raycast, LIGHTS, spawnBolt, QB, handPenDetail, handSelfPen, hcDist, hcSDF, handUpdate, m4unit, KPOSE, HANDS, handsInit, handFK, handSolve, handSolve1, handPenetration, karHandCols, renderScene, stepRender: (dt) => { simulate(dt); DYN.length = 0; renderScene(true, 0); }, renderAt: (p, yaw, pitch) => { DYN.length = 0; CAM.p = p; CAM.yaw = yaw; CAM.pitch = pitch; CAM.roll = 0; renderScene(false, 0, true); }, ANIM, VMS, CHR, KARM, KAR, THM, MP4G, UGS, ugsVMState, ugsReloadPlan, ugsKnobHand, karQ, kFrameAt, karDraw, karBoltM, karReloadPlan, karReloadEvents, karVMState, startReload, chNew, chPose, chJoints, chClipAt, chFingers, chArmTo, chPalette, clipAt, animJoints, hitMarker, playerShoot, VMR, handMesh, HAND_POSES, HANDMESH, m4trs, m4mul, m4xf, VM_SKIN, HITSEQ, LAY, throwGrenade, NET, netJoin, netConnect, netLeave, openNet, buildSoldierMeshes, vmProject, camProject, MODELS, FX_FLASH, addWorldFlash, curAds, equipLoadout, openArmory, OPTICS, PLY_OPT: () => PLY.optics, gripHand, GRIP_THUMB, buildHandMesh, UNIF, botGrenade, endMatch, showEnd, simulate, updateBot, botSpawn, makeBot, fireBullet, die, GAME, ENTS, PLY, CAM, W, NAV, RANGE, rangeHud, chTexLoad, useMap, MAPS, FOR, FL, TERR, groundH, moveChar, IN, FX, VM, startMatch, pickSpawn, ffaSpots, FFASP, beginPlay, damageEntity, poseSoldier, R, WEAPONS, CORPSES, GRENS, explode, ARROWS, LB_BODY, LBM, LBC, LBS, LBVM, LBH, LBT, lbK, lbTipAt, lbDZ, TK, tkLine, tkLen, tkLeave, lbLHand, lbRHook, handFrame, HAND_POSES, lbSlowmo, lbPop, lbWarp, IN, VM };
 Object.assign(window.__G, { RW, RWA, rwLight, rwEye });   // the realistic world
 
 };</script>
