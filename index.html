@@ -152,7 +152,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .aBars b{font:500 14px/1 var(--lt);min-width:3.2em;text-align:left;direction:ltr}
 .aFacts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:5px;overflow:hidden}
 .aFacts div{background:#15120f;padding:8px 11px;font-size:12px;color:var(--dim)}.aFacts b{display:block;font:600 15px/1.5 Cairo,sans-serif;color:var(--ink)}
-.mHint{position:absolute;bottom:calc(var(--gap) + 4px);left:0;transform:translateX(-50%);font-size:12.5px;color:var(--dim);text-shadow:0 1px 6px #000;pointer-events:none;opacity:0;transition:opacity .3s;white-space:nowrap}.mHint.on{opacity:1}
+.mHint{position:absolute;bottom:calc(var(--gap) + 4px);left:0;transform:translateX(-50%);font-size:12.5px;line-height:1.5;color:var(--ink);background:rgba(10,8,7,.62);border-radius:4px;padding:4px 12px;pointer-events:none;opacity:0;transition:opacity .3s;white-space:nowrap}.mHint.on{opacity:1}
 /* characters */
 .cList{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .cCard{position:relative;border:1px solid var(--line);border-radius:6px;padding:0;overflow:hidden;background:radial-gradient(ellipse at 50% 35%,#3a2a1d,#14100d 75%);text-align:right;display:flex;flex-direction:column}
@@ -13608,7 +13608,7 @@ function poseAnimSoldier(e, dt) {
   const pitch = aiming ? clamp(e.aimPitch ?? 0, -0.8, 0.8) * 0.85 : 0;
   if (full) { const ch = e.ch || (e.ch = chNew()); chPose(ch, SA, b.p, C.yawL, e.yaw, pitch, false); if (m) locoFeet(e, ch, C, m, st, A.dt); if (e.stance === 'camp') locoCamp(e, ch); chJoints(ch, J); }
   else { animJoints(SA, b.p, C.yawL, e.yaw, pitch, J); e.clipFeet = J._feet; }
-  animWeapon(e, J, C, aiming);
+  if (!(e.stance === 'camp' && full && campHold(e, J))) animWeapon(e, J, C, aiming);
   animFootsteps(e, J, st);
 }
 // rifle in the animated hands; our own hands grip it (left hand off the gun while reloading)
@@ -21377,7 +21377,7 @@ function netDeepLink() {
 const $ = (id) => document.getElementById(id);
 const IS_TOUCH = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0 && matchMedia('(pointer:coarse)').matches);
 let HUDC = {};
-function showScr(id) { for (const s of ['load', 'menu', 'pause', 'end', 'arm', 'net', 'wroom']) $(s).classList.toggle('on', s === id); resUI(); campLayout(); }
+function showScr(id) { for (const s of ['load', 'menu', 'pause', 'end', 'arm', 'net', 'wroom']) $(s).classList.toggle('on', s === id); resUI(); campLayout(); if (id === 'menu' && !MUI.p) menuHint('hero'); }
 function loadSettings() { try { const s = JSON.parse(localStorage.getItem('fl44') || '{}'); Object.assign(GAME.opts, s); } catch (e) { } optsOnce(); }
 function saveSettings() { GAME.opts._ts = Date.now(); try { localStorage.setItem('fl44', JSON.stringify(GAME.opts)); } catch (e) { } cloudSave(); }
 function chips(el, items, key, fmt) {
@@ -21450,11 +21450,11 @@ function equipLoadout(wk, ok, pk, sk = ARM.s) {
 function buildMenu() {
   if (IS_TOUCH) document.body.classList.add('touch');
   GAME.opts.optics = GAME.opts.optics || {};
-  const pickMenu = () => { gunGrid($('guns'), GAME.opts.primary, (k) => { GAME.opts.primary = k; saveSettings(); pickMenu(); });
-    opticChips($('optics'), GAME.opts.primary, GAME.opts.optics[GAME.opts.primary], (o) => { GAME.opts.optics[GAME.opts.primary] = o; saveSettings(); pickMenu(); });
+  const pickMenu = () => { gunGrid($('guns'), GAME.opts.primary, (k) => { GAME.opts.primary = k; CAMP.show = null; saveSettings(); pickMenu(); });
+    opticChips($('optics'), GAME.opts.primary, GAME.opts.optics[GAME.opts.primary], (o) => { GAME.opts.optics[GAME.opts.primary] = o; CAMP.show = null; saveSettings(); pickMenu(); });
     const sk = sidearmKey();
-    pistolChips($('pisS'), sk, (k) => { GAME.opts.sidearm = k; saveSettings(); pickMenu(); });
-    opticChips($('optPis'), sk, GAME.opts.optics[sk], (o) => { GAME.opts.optics[sk] = o; saveSettings(); pickMenu(); });
+    pistolChips($('pisS'), sk, (k) => { GAME.opts.sidearm = k; CAMP.show = k; saveSettings(); pickMenu(); });
+    opticChips($('optPis'), sk, GAME.opts.optics[sk], (o) => { GAME.opts.optics[sk] = o; CAMP.show = sk; saveSettings(); pickMenu(); });
     $('optPisSec').style.display = (WEAPON_OPTICS[sk] || ['iron']).length > 1 ? '' : 'none'; };
   MUI.kit = pickMenu; menuShell(); if (MUI.p === 'kit') pickMenu();
   chips($('hpP'), [[100, '100'], [150, '150'], [200, '200'], [300, '300']], 'hpP');
@@ -22438,7 +22438,8 @@ const CAMPK = {
   fire: 4.0, moon: 7.0, ember: 0.9, haze: 0.030, mist: 0.020, glow: 0.012,   // how bright each light of the picture is, and the air
   key: [3.3, 1.42, 0.50], keyK: 1.0, sky: [0.030, 0.042, 0.070], gnd: [0.115, 0.055, 0.022], rim: [0.42, 0.60, 1.0], rimK: 26, fillK: 1.5
 };
-const CAMP = { ready: false, on: false, t: 0, L: [1, 1, 1], I: 1, fx: 0, fy: 0.4, ox: 0, oy: 0, px: 0, py: 0, u0: 0.45, zoom: 1, sc: 0.5, blur: 0, mode: 'hero', e: null, sparks: [], gun: null, gk: 0, P: {} };
+const CAMP = { ready: false, on: false, t: 0, L: [1, 1, 1], I: 1, fx: 0, fy: 0.4, ox: 0, oy: 0, px: 0, py: 0, u0: 0.45, zoom: 1, sc: 0.5, blur: 0, mode: 'hero', e: null, sparks: [], gun: null, gk: 0, P: {},
+  spin: 0, sv: 0, turned: 0, cz: 1, czt: 1, cv: null, cvt: null, hold: false };   // the character turned by hand (angle, speed) and looked at from near (how near, and the height in the picture)
 const CAMP_VS = `#version 300 es
 const vec2 Q[3] = vec2[3](vec2(-1.0,-1.0), vec2(3.0,-1.0), vec2(-1.0,3.0));
 out vec2 vQ; void main(){ vQ = Q[gl_VertexID]; gl_Position = vec4(vQ, 0.0, 1.0); }`;
@@ -22450,7 +22451,7 @@ precision highp float; precision highp sampler2DShadow;
 uniform sampler2D uF, uW, uM, uE, uZ; uniform sampler2DShadow uShadow;
 uniform vec4 uWin;                       // the window on the picture: centre and half size, in its -1..1
 uniform vec2 uTan, uOff, uZN; uniform vec4 uEB; uniform mat4 uLVP; uniform mat3 uRot; uniform vec3 uEye, uFire, uL, uK; uniform vec4 uFeet[5];
-uniform float uT, uHaze, uBlur, uShK, uDim; uniform vec2 uAir;
+uniform float uT, uHaze, uBlur, uShK, uDim; uniform vec2 uAir, uDof;
 in vec2 vQ; out vec4 o;
 ` + CAMP_TONE + `
 vec2 im(vec2 p){ return vec2(p.x*0.5+0.5, 0.5-p.y*0.5); }   // the pictures have their first row at the top
@@ -22463,7 +22464,8 @@ void main(){
   vec2 uv = im(p); float z = 1.0/max(iz, 0.006);
   // the tops of the trees stir a little
   uv.x += 0.00055*sin(uT*0.8 + p.x*7.0 + z)*smoothstep(0.0, 1.0, p.y)*step(5.0, z);
-  vec3 F = dec(textureLod(uF, uv, uBlur)), M = dec(textureLod(uM, uv, uBlur)), w = textureLod(uW, uv, uBlur*0.6).rgb;
+  float bl = uBlur + uDof.x*smoothstep(0.25, 2.6, abs(z - uDof.y));   // looked at from near, what is behind and in front goes soft as in a portrait
+  vec3 F = dec(textureLod(uF, uv, bl)), M = dec(textureLod(uM, uv, bl)), w = textureLod(uW, uv, bl*0.6).rgb;
   vec3 P = uEye + uRot*vec3(p*uTan*z, -z);
   float li = dot(w, uL)/max(dot(w, vec3(1.0)), 0.01), sh = 1.0, ao = 1.0;
   if (uShK > 0.0 && z < 12.0) {
@@ -22550,7 +22552,7 @@ async function campMake() {
 function campShadowMap() { if (!CAMP.sh) { const s = SHADOW; SHADOW = null; initShadow(1024); CAMP.sh = SHADOW; SHADOW = s; } return CAMP.sh; }
 const campChar = () => (typeof CHARS !== 'undefined' && CHARS.some(c => c.id === GAME.opts.char)) ? GAME.opts.char : 'us';
 function campHero(dt) {
-  const w = GAME.opts.primary, id = campChar(); let e = CAMP.e;
+  const w = CAMP.show && MODELS[CAMP.show] ? CAMP.show : GAME.opts.primary, id = campChar(); let e = CAMP.e;   // show: the pistol just picked in the loadout
   if (!e || e.char !== id) {
     e = CAMP.e = newSoldier({ name: '', uni: 'us', weapon: w, char: id, lowReady: 1, stance: 'camp' }); e.body.p = CAMPK.hero.slice(); e.yaw = CAMPK.yaw; e.isBot = false;
     const c = typeof CHARS !== 'undefined' && CHARS.find(x => x.id === id); if (c && c.load && !(c.ready && c.ready())) c.load();
@@ -22558,8 +22560,55 @@ function campHero(dt) {
   }
   if (e.weapon !== w) { e.weapon = w; e.gunM = null; if (e.anim.ca) e.anim.ca.gunRel = null; }
   { const o = (GAME.opts.optics || {})[w]; e.optic = o && opticOk(w, o) ? o : defaultOptic(w); }
-  e.body.v = [0, 0, 0]; e.yaw = CAMPK.yaw; e.lowReady = 1; e.alive = true; poseSoldier(e, dt); return e;
+  e.body.v = [0, 0, 0]; e.yaw = CAMPK.yaw; e.lowReady = 1; e.alive = true; campTurn(e, dt); poseSoldier(e, dt); return e;
 }
+// Turned round by hand: the character is posed facing the same way as always and drawn through one more turn (campSpin), so
+// neither the feet nor the hands have to find their places again. The light, its shadow and the eye are carried into that
+// turned space, and the coat and the hair are told how far the ground has gone round under them, so they swing for real.
+function campTurn(e, dt) {
+  const C = CAMP; if (!C.hold) { C.spin += C.sv * dt; C.sv *= Math.exp(-3.2 * dt); if (Math.abs(C.sv) < 0.02) C.sv = 0; }
+  let d = C.spin - C.turned; if (!d) { if (Math.abs(d = C.spin) > TAU && !C.hold) C.spin = C.turned = d % TAU; return; } const lim = 9 * Math.max(dt, 1 / 60); d = clamp(d, -lim, lim); C.turned += d;
+  const g = e.gx; if (!g || !g.on) return; const c = Math.cos(-d), s = Math.sin(-d), O = CAMPK.hero;
+  const pts = (A) => { if (A) for (let i = 0; i < A.length; i += 3) { const x = A[i] - O[0], z = A[i + 2] - O[2]; A[i] = O[0] + x * c + z * s; A[i + 2] = O[2] - x * s + z * c; } }, pt = (v) => { const x = v[0] - O[0], z = v[2] - O[2]; return [O[0] + x * c + z * s, v[1], O[2] - x * s + z * c]; };
+  pts(g.X); pts(g.Xo); pts(g.Tp); if (g.legP) g.legP = g.legP.map(q => [pt(q[0]), pt(q[1]), q[2]]); if (g.hq) { g.hq = qMul(qAxis([0, 1, 0], -d), g.hq); const w = g.hw; g.hw = [w[0] * c + w[2] * s, w[1], -w[0] * s + w[2] * c]; }
+}
+// ---- how each kind of weapon is held at the camp (only here and in the pictures of the characters; matches keep their own) ----
+// at: where the point is that carries the weapon, the firing hand's grip (or the butt), from the middle of the shoulders:
+// right, up, forward [m]; aim: the barrel, turned to the left and raised [rad]; roll: about the barrel;
+// pR, pL: where the elbows point; free: the left arm hangs, the weapon is in one hand
+const CAMPG = {
+  pistol: { at: [0.27, 0.01, 0.25], aim: [0.15, 1.25], roll: 0.85, pR: [0.55, -1, -0.15], free: true },
+  rifle: { butt: true, at: [0.17, -0.02, 0.15], aim: [1.31, -0.73], pR: [0.8, -0.8, -0.3], pL: [-0.7, -0.8, -0.2] },
+  smg: { at: [0.17, -0.30, 0.21], aim: [1.15, 0.24], pR: [0.6, -0.8, -0.8], pL: [-0.7, -1, 0] },
+  sniper: { at: [0.10, -0.38, 0.20], aim: [1.45, 0.87], pR: [0.8, -0.6, -0.5], pL: [-0.8, -1, 0] }
+};
+const CAMPKIND = { thompson: 'smg', mp40: 'smg', garand: 'rifle', kar98: 'sniper' };
+function campHold(e, J) {
+  const mdl = MODELS[e.weapon], k = mdl && (mdl.pistol ? 'pistol' : CAMPKIND[e.weapon]), G = CAMPG[k]; if (!G) return false;
+  const ch = e.ch, HF = mdl.hands, U = vnorm(vsub(J.neck, J.pelvis)), S = vsub(J.rsh, J.lsh), R_ = vnorm(vsub(S, vscale(U, vdot(S, U)))), F = vcross(U, R_), O = vlerp(J.rsh, J.lsh, 0.5), B = (v) => vadd(vscale(R_, v[0]), vadd(vscale(U, v[1]), vscale(F, v[2])));
+  const [y, p] = G.aim, d = B([-Math.sin(y) * Math.cos(p), Math.sin(p), Math.cos(y) * Math.cos(p)]), ref = Math.abs(p) > 1.1 ? vadd(vscale(F, -1), vscale(U, 0.2)) : U; let up = vnorm(vsub(ref, vscale(d, vdot(ref, d)))); if (G.roll) up = vrot(up, d, G.roll); const z = vscale(d, -1), x = vcross(up, z);
+  const at = vadd(O, B(G.at)), h = G.butt ? (mdl.butt || (mdl.butt = gunButt(mdl))) : HF.R.K, M = e.gunM = m4basis(x, up, z, vsub(at, vadd(vscale(x, h[0]), vadd(vscale(up, h[1]), vscale(z, h[2])))));
+  const hp = (q) => (typeof q === 'object' ? q : HAND_POSES[q]) || HAND_POSES.hold, fit = (k) => { const q = campFit(e, k), m = handFrame(HF[k]); return q ? [m4mul(m, q.M), q.pose] : [m, hp(HF[k].pose)]; }, [mR, pR] = fit('R'), hR = m4mul(M, mR); let hL, pL;
+  if (G.free) {
+    // the left arm hangs beside the body, the palm to the thigh, the fingers loose
+    const fy = vnorm(B([-0.10, 1, -0.16])), pz = B([1, 0, -0.55]), Z = vnorm(vsub(pz, vscale(fy, vdot(pz, fy)))); hL = m4basis(vcross(fy, Z), fy, Z, vadd(J.lsh, B([-0.10, -0.515, 0.05]))); pL = CAMPG.loose;
+  } else { const [m, q] = fit('L'); hL = m4mul(M, m); pL = q; }
+  chArmTo(ch, 'R', hR, B(G.pR)); chArmTo(ch, 'L', hL, B(G.pL || [-0.35, -0.3, -1])); chFingers(ch, 'R', pR); chFingers(ch, 'L', pL);
+  chJoints(ch, J); e.hands = { R: hR, L: hL, pR, pL }; return true;
+}
+// where each hand sits on its weapon and how its fingers close round it, for both characters: fitted to the weapon's own
+// surface and the hand's own skin (menu-camp/src/grip). Tenths of a mm and thousandths of a radian: the hand moved (3) and
+// turned (3) from the weapon's hand frame, four fingers x three joints, four spreads, the thumb (abd, opp, three joints)
+CAMPG.fit = {hawk:{R:{us:[59,29,123,38,11,-52,146,310,125,826,1167,1205,858,866,1203,957,927,635,-7,283,154,-25,1009,869,-102,-303,-196],girl:[157,-29,38,147,69,-178,525,135,-10,1576,1463,1205,1582,1380,1203,1470,1215,820,26,-80,-107,346,521,785,-354,295,355]}},webley:{R:{us:[56,72,-9,-23,-23,-20,227,-6,-5,744,1064,621,758,1000,676,1017,1140,673,-177,101,100,361,518,834,44,-301,133],girl:[73,63,9,45,-4,-47,171,-2,-1,729,955,1001,588,1062,903,752,1036,1066,-266,149,190,217,-297,870,196,-300,145]}},colt:{R:{us:[-139,38,-98,-162,-65,147,167,-6,-3,969,858,709,1298,112,602,847,626,1024,-77,-191,332,-363,-436,1145,60,-59,270],girl:[-60,141,37,60,-97,24,382,1,126,1111,1946,33,1534,1282,587,1575,1091,517,155,-355,-72,285,-417,1142,87,89,148]}},garand:{R:{us:[28,189,-45,-103,-110,-38,-53,-3,-2,550,1461,498,1277,1000,430,1369,767,212,-432,-232,50,172,-409,1155,-14,1236,767],girl:[168,280,-20,-23,-193,-51,114,1,28,723,700,1204,1599,1181,844,1621,1052,736,-502,-70,35,40,-418,1485,209,980,431]},L:{us:[10,175,206,230,65,-58,736,1927,485,968,602,760,1396,720,40,1322,1289,297,-203,0,-227,107,127,1047,-388,639,569],girl:[120,99,47,121,145,-195,1343,1149,523,1170,1528,636,1296,1275,694,1491,1074,392,-312,-82,153,260,-280,1175,-70,477,577]}},thompson:{R:{us:[213,242,-116,-122,-129,-113,145,-1,0,258,1216,850,124,968,915,624,1036,958,-230,0,-77,356,756,732,184,865,526],girl:[68,20,13,26,10,-110,716,-12,-2,915,1072,762,921,768,918,519,848,643,-159,-59,85,318,473,916,606,1364,1216]},L:{us:[182,86,165,213,3,-205,1118,1540,954,1455,1697,1034,1506,1250,659,1622,1030,646,-32,9,21,350,-78,1010,-269,813,230],girl:[100,-16,13,-5,0,-73,1202,1215,519,945,988,331,1350,618,96,1628,155,-2,-166,-58,74,356,-5,889,25,504,376]}},mp40:{R:{us:[60,175,-74,46,-256,30,523,519,-13,658,873,798,164,1290,867,-74,1872,415,-142,56,59,74,381,1425,-312,640,-213],girl:[-51,41,-185,-24,-113,85,304,832,56,593,1157,415,534,1216,387,306,1225,477,-396,-96,-75,153,741,523,482,718,451]},L:{us:[-1015,-377,10,-39,189,533,1534,1621,1201,1629,973,1072,1625,1429,26,1622,451,1204,249,-38,-82,251,485,1438,-425,990,1170],girl:[-756,-329,-128,-192,273,344,1625,1499,1204,670,1501,686,1423,681,1120,1233,1442,1213,-368,0,117,218,452,653,765,577,997]}},kar98:{R:{us:[-85,143,28,16,7,-3,509,982,833,790,1041,600,971,994,344,1416,1385,979,131,0,29,11,-428,1459,-78,1103,864],girl:[28,24,-89,-81,-115,-109,496,1009,657,821,952,756,1066,790,546,1593,518,375,-26,0,87,77,-134,1603,218,1162,404]},L:{us:[173,184,297,227,12,-240,1263,1323,573,1051,1539,928,977,1373,623,1613,1519,411,-295,-204,-54,323,-402,1005,-90,896,92],girl:[89,108,153,174,146,-230,1526,975,602,1278,524,263,1416,228,486,1514,351,72,-257,0,300,117,371,1073,-211,189,-86]}}};
+function campFit(e, k) {
+  const q = (CAMPG.fit[e.weapon] || {})[k], v = q && (q[charOf(e)] || q.us); if (!v) return null; if (v.o) return v.o;
+  const r = v.map(x => x / 1000), R = qMul(qMul(qAxis([1, 0, 0], r[3]), qAxis([0, 1, 0], r[4])), qAxis([0, 0, 1], r[5]));
+  return v.o = { M: m4basis(qRot(R, [1, 0, 0]), qRot(R, [0, 1, 0]), qRot(R, [0, 0, 1]), [r[0] / 10, r[1] / 10, r[2] / 10]), pose: { f: [0, 1, 2, 3].map(i => r.slice(6 + i * 3, 9 + i * 3)), sp: r.slice(18, 22), th: { abd: r[22], opp: r[23], f: r.slice(24, 27) } } };
+}
+CAMPG.loose = { f: [[0.30, 0.42, 0.22], [0.38, 0.50, 0.26], [0.44, 0.54, 0.28], [0.50, 0.54, 0.28]], sp: [-0.02, 0, 0.02, 0.05], th: { abd: 0.52, opp: 0.55, f: [0, -0.22, -0.20] } };
+const campSpin = (a) => { const O = CAMPK.hero; return m4mul(m4trs(O, a, 0, 0), m4trs([-O[0], 0, -O[2]], 0, 0, 0)); };
+const campBack = (v, a, dir) => { const O = dir ? [0, 0, 0] : CAMPK.hero, c = Math.cos(-a), s = Math.sin(-a), x = v[0] - O[0], z = v[2] - O[2]; return [O[0] + x * c + z * s, v[1], O[2] - x * s + z * c]; };   // a point (or a direction) of the camp as the turned character has it
+function campFace() { const C = CAMP; C.turned = angWrap(C.turned); C.spin = 0; C.sv = 0; C.czt = 1; C.cvt = null; }   // facing us again, all of the figure in view
 // what the flames are doing now: brightness, where their middle is
 function campFlicker(t) {
   const C = CAMP.J.flick, n = C.length, x = (t * CAMPK.fps) % n, i = Math.floor(x), f = x - i, a = C[i], b = C[(i + 1) % n], y = (x * 0.73 + 31) % n, c = C[Math.floor(y)];
@@ -22616,21 +22665,30 @@ function campSolid(vp) {   // everything in DYN with the game's shaders
   if (P.char && DYN.some(d => d.ch)) { const c = setCharUniforms(vp); for (const d of DYN) if (d.ch) drawChar(c, d); }
   if (P.gun && DYN.some(d => d.blend)) { const g = setGunUniforms(vp); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.disable(gl.CULL_FACE); for (const d of DYN) if (d.blend) drawGun(g, d); gl.disable(gl.BLEND); gl.depthMask(true); gl.enable(gl.CULL_FACE); }
 }
-function campShadow(L, at) {   // the character seen from the fire
-  const S = campShadowMap(), vp = m4mul(m4persp(1.30, 1, 0.35, 9), m4lookAt(L, at, [0, 1, 0]));
-  gl.bindFramebuffer(gl.FRAMEBUFFER, S.fb); gl.viewport(0, 0, S.size, S.size); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 2.0); gl.disable(gl.CULL_FACE); campDepth(vp); gl.disable(gl.POLYGON_OFFSET_FILL); gl.enable(gl.CULL_FACE); gl.bindFramebuffer(gl.FRAMEBUFFER, null); return { S, vp };
+function campShadow(L, at, turn) {   // the character seen from the fire
+  const S = campShadowMap(), wp = m4mul(m4persp(1.30, 1, 0.35, 9), m4lookAt(L, at, [0, 1, 0])), vp = turn ? m4mul(wp, turn) : wp;
+  gl.bindFramebuffer(gl.FRAMEBUFFER, S.fb); gl.viewport(0, 0, S.size, S.size); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 2.0); gl.disable(gl.CULL_FACE); campDepth(vp); gl.disable(gl.POLYGON_OFFSET_FILL); gl.enable(gl.CULL_FACE); gl.bindFramebuffer(gl.FRAMEBUFFER, null); return { S, vp, wp };
 }
 function campLights(at) {
   const K = CAMPK, L = CAMP.fireP, d = vnorm(vsub([L[0], L[1] + 0.12, L[2]], at)), I = CAMP.I * K.keyK, rel = vsub([L[0], L[1], L[2]], K.hero);
-  return { dir: d, col: vscale(K.key, I), sky: K.sky, gnd: vscale(K.gnd, 0.4 + 0.6 * I), pl: [[[K.hero[0] + rel[0], K.hero[1] + rel[1] - 0.1, K.hero[2] + rel[2], K.fillK * I], [1.0, 0.42, 0.13]], [[K.hero[0] + 2.6, 3.1, K.hero[2] - 3.4, K.rimK], vscale(K.rim, 0.36)]] };
+  const T = CAMP.turned, B = (v, dir) => T ? campBack(v, T, dir) : v;
+  return { dir: B(d, true), col: vscale(K.key, I), sky: K.sky, gnd: vscale(K.gnd, 0.4 + 0.6 * I), pl: [[[...B([K.hero[0] + rel[0], K.hero[1] + rel[1] - 0.1, K.hero[2] + rel[2]]), K.fillK * I], [1.0, 0.42, 0.13]], [[...B([K.hero[0] + 2.6, 3.1, K.hero[2] - 3.4]), K.rimK], vscale(K.rim, 0.36)]] };
 }
 // where the free part of the screen is (the panel covers the rest), and what is shown: eased, never a jump
 function campView(dt) {
   const A = R.w / R.h, K = CAMPK, z0 = Math.max(1, A / K.asp), tz = CAMP.mode === 'face' ? 1.16 : 1, k = CAMP.snap ? 1e3 : 5; CAMP.snap = false;
   CAMP.sc = damp(CAMP.sc, CAMP.want ?? 0.42, k, dt); CAMP.zoom = damp(CAMP.zoom, tz, k * 0.7, dt); CAMP.gk = damp(CAMP.gk, CAMP.mode === 'gun' ? 1 : 0, k * 1.3, dt); if (CAMP.gk < 0.004) CAMP.gk = 0;
-  const Z = CAMP.zoom * z0, wu = A / K.asp / Z, mid = CAMP.mode === 'face' ? 0.475 : A < 1.15 ? 0.45 : MUI.p ? 0.445 : K.mid, u0 = clamp(mid - (CAMP.sc - 0.5) * wu, wu / 2, 1 - wu / 2);
-  const hv = 1 / Z, cy = CAMP.mode === 'face' ? 0.05 : 0; return [u0 * 2 - 1, clamp(cy * (CAMP.zoom - 1) * 6, -(1 - hv), 1 - hv), wu, hv];
+  // nearer still, by the wheel or two fingers (only while the character is being chosen): a longer lens on the same picture
+  if (CAMP.mode !== 'face') { CAMP.czt = 1; CAMP.cvt = null; } CAMP.cz *= Math.exp((Math.log(CAMP.czt) - Math.log(CAMP.cz)) * (1 - Math.exp(-(CAMP.hold ? 24 : 9) * dt))); if (Math.abs(CAMP.cz - 1) < 0.002 && CAMP.czt === 1) CAMP.cz = 1;
+  const near = smooth(clamp((CAMP.cz - 1) / 0.9, 0, 1)), Z = CAMP.zoom * z0 * CAMP.cz, wu = A / K.asp / Z, mid = lerp(CAMP.mode === 'face' ? 0.475 : A < 1.15 ? 0.45 : MUI.p ? 0.445 : K.mid, campOnPic(1.2)[0] * 0.5 + 0.5, near), u0 = clamp(mid - (CAMP.sc - 0.5) * wu, wu / 2, 1 - wu / 2);
+  const hv = 1 / Z, v0 = CAMP.mode === 'face' ? 0.3 * (CAMP.zoom - 1) : 0; if (CAMP.cvt === null && CAMP.czt === 1) { CAMP.cv = CAMP.cv === null || CAMP.cz === 1 ? v0 : damp(CAMP.cv, v0, 9, dt); } else { if (CAMP.cvt === null) CAMP.cvt = v0; CAMP.cvt = campHigh(CAMP.cvt, 1 / (CAMP.zoom * z0 * CAMP.czt)); CAMP.cv = damp(CAMP.cv ?? v0, CAMP.cvt, CAMP.hold ? 24 : 9, dt); }
+  CAMP.hv = hv; return [u0 * 2 - 1, clamp(CAMP.cv, -(1 - hv), 1 - hv), wu, hv];
 }
+// where a point of the character's axis, y metres up, is on the whole picture (-1..1), and how high the near view may go
+function campOnPic(y) { const K = CAMPK, X = K.hero[0] - K.eye[0], Y = y - K.eye[1], Z = K.hero[2] - K.eye[2], c = Math.cos(K.pitch), s = Math.sin(K.pitch), up = Y * c + Z * s, dep = -Z * c + Y * s, t = Math.tan(K.fov / 2); return [X / (dep * t * K.asp), up / (dep * t)]; }
+const campHigh = (v, hv) => { const lo = campOnPic(0.0)[1] + hv * 0.75, hi = campOnPic(1.86)[1] - hv * 0.75; return clamp(lo > hi ? (lo + hi) / 2 : clamp(v, lo, hi), -(1 - hv), 1 - hv); };
+// two fingers (or the wheel) at height sy of the screen (-1..1): what is under them stays under them
+function campNear(k, sy) { const C = CAMP, h0 = (C.hv || 1) * C.cz / C.czt, z = clamp(C.czt * k, 1, 4.2), h1 = h0 * C.czt / z; C.cvt = z === 1 ? null : campHigh((C.cvt ?? C.cv ?? 0) + sy * (h0 - h1), h1); C.czt = z; }
 function campFrame(dt) {
   if (!CAMP.ready) { if (!CAMP.pend && !(performance.now() - (CAMP.tryT || 0) < (CAMP.err ? 12000 : 0))) campInit(); return campBare(dt); }
   const K = CAMPK, C = CAMP; C.t += dt; C.on = true; C.born = Math.min(1, C.born + dt * 2.2); DYN.length = 0; campFlicker(C.t);
@@ -22641,7 +22699,7 @@ function campFrame(dt) {
   const pr = m4persp(K.fov, K.asp, K.near, K.far), M = pr.slice(); for (let c = 0; c < 4; c++) { M[c * 4] = (pr[c * 4] - W4[0] * pr[c * 4 + 3]) / W4[2]; M[c * 4 + 1] = (pr[c * 4 + 1] - W4[1] * pr[c * 4 + 3]) / W4[3]; }
   CAM.proj = M; m4mul(M, CAM.view, CAM.vp); const VP = CAM.vp;
   let e = null, sh = null, L = null;
-  if (C.gk < 0.98) { e = campHero(dt); DYN.length = 0; drawSoldier(e); L = campLights([0, 1.15, 0]); sh = campShadow([CAMP.fireP[0] + C.fx, CAMP.fireP[1], CAMP.fireP[2]], [0.05, 0.85, -0.15]); }
+  let turn = null; if (C.gk < 0.98) { e = campHero(dt); if (C.turned) turn = campSpin(C.turned); DYN.length = 0; drawSoldier(e); L = campLights([0, 1.15, 0]); sh = campShadow([CAMP.fireP[0] + C.fx, CAMP.fireP[1], CAMP.fireP[2]], [0.05, 0.85, -0.15], turn); }
   gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, R.w, R.h); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT | gl.COLOR_BUFFER_BIT);
   // the wood
   const b = CAMP.P.bg, u = b.u; gl.useProgram(b.p); gl.depthFunc(gl.ALWAYS); gl.disable(gl.CULL_FACE);
@@ -22649,11 +22707,11 @@ function campFrame(dt) {
   gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, campShadowMap().tex); gl.uniform1i(u.uShadow, 5);
   gl.uniform4f(u.uWin, W4[0], W4[1], W4[2], W4[3]); gl.uniform2f(u.uTan, tn * K.asp, tn); gl.uniform2f(u.uOff, C.ox, C.oy); gl.uniform2f(u.uZN, -pr[10], pr[14]); gl.uniform4fv(u.uEB, C.J.eb);
   gl.uniform3fv(u.uEye, K.eye); gl.uniformMatrix3fv(u.uRot, false, new Float32Array([...X, ...Y, ...Z])); gl.uniform3fv(u.uFire, C.fireP); gl.uniform3fv(u.uL, C.L); gl.uniform3f(u.uK, K.fire * C.J.k[0], K.moon * C.J.k[1], K.ember * C.J.k[2] * (0.75 + 0.25 * C.I));
-  gl.uniform1f(u.uT, C.t % 600); gl.uniform1f(u.uHaze, K.haze); gl.uniform2f(u.uAir, K.glow, K.mist); gl.uniform1f(u.uBlur, C.gk * 3.2 * (R.h / 1080)); gl.uniform1f(u.uDim, (1 - 0.55 * C.gk) * smooth(C.born)); gl.uniform1f(u.uShK, sh ? 1 - C.gk : 0); if (sh) gl.uniformMatrix4fv(u.uLVP, false, sh.vp);
-  { const f = new Float32Array(20), J = e && e.J; if (J) [[J.lft, 0.10], [J.rft, 0.10], [J.lkn, 0.09], [J.rkn, 0.09], [J.pelvis, 0.17]].forEach(([p, r], i) => { if (p) f.set([p[0], p[1] + (i < 2 ? 0.02 : 0), p[2], r], i * 4); }); if (u.uFeet) gl.uniform4fv(u.uFeet, f); }
+  gl.uniform1f(u.uT, C.t % 600); gl.uniform1f(u.uHaze, K.haze); gl.uniform2f(u.uAir, K.glow, K.mist); gl.uniform1f(u.uBlur, C.gk * 3.2 * (R.h / 1080)); gl.uniform1f(u.uDim, (1 - 0.55 * C.gk) * smooth(C.born)); gl.uniform1f(u.uShK, sh ? 1 - C.gk : 0); if (sh) gl.uniformMatrix4fv(u.uLVP, false, sh.wp); gl.uniform2f(u.uDof, Math.min(2.4, Math.log2(C.cz) * 1.5) * (R.h / 1080), 4.5);
+  { const f = new Float32Array(20), J = e && e.J; if (J) [[J.lft, 0.10], [J.rft, 0.10], [J.lkn, 0.09], [J.rkn, 0.09], [J.pelvis, 0.17]].forEach(([p, r], i) => { if (p) { p = turn ? campBack(p, -C.turned) : p; f.set([p[0], p[1] + (i < 2 ? 0.02 : 0), p[2], r], i * 4); } }); if (u.uFeet) gl.uniform4fv(u.uFeet, f); }
   gl.bindVertexArray(C.vao); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.depthFunc(gl.LESS); gl.enable(gl.CULL_FACE); gl.activeTexture(gl.TEXTURE0);
   // the character
-  if (e && C.gk < 0.5) campLight(Object.assign({ sh: sh.S, vp: sh.vp }, L), () => campSolid(VP));
+  if (e && C.gk < 0.5) { if (turn) CAM.p = campBack(eye, C.turned); campLight(Object.assign({ sh: sh.S, vp: sh.vp }, L), () => campSolid(turn ? m4mul(VP, turn) : VP)); CAM.p = eye; }
   // flames, sparks, smoke, glow: light on light (screen blending, nothing ever clips hard)
   {
     campFx(dt); const q = C.q, uq = C.P.q.u; gl.useProgram(C.P.q.p); gl.uniformMatrix4fv(uq.uVP, false, VP); gl.uniform1f(uq.uT, C.t % 600); gl.uniform2f(uq.uG, K.cols, K.rows); gl.uniform2f(uq.uTS, C.J.tile[0], C.J.tile[1]); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, C.tA); gl.uniform1i(uq.uA, 0);
@@ -22669,7 +22727,7 @@ function campBare(dt) {
   CAMP.t += dt; DYN.length = 0; CAMP.J = CAMP.J && CAMP.J.flick ? CAMP.J : { flick: [[1, 0, 0.2]], fire: [-1.08, 0, 0.28] }; CAMP.fireP = CAMP.fireP || [-1.08, 0.45, 0.28]; campFlicker(CAMP.t);
   CAM.p = CAMPK.eye.slice(); CAM.yaw = 0; CAM.pitch = CAMPK.pitch; CAM.roll = 0; camUpdate(CAMPK.fov); const off = (CAMP.want ?? 0.42) * 2 - 1; for (let c = 0; c < 4; c++) CAM.proj[c * 4] += off * CAM.proj[c * 4 + 3]; m4mul(CAM.proj, CAM.view, CAM.vp);
   const e = campHero(dt); DYN.length = 0; drawSoldier(e); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, R.w, R.h); gl.clearColor(0.012, 0.013, 0.016, 1); gl.clear(gl.DEPTH_BUFFER_BIT | gl.COLOR_BUFFER_BIT); CAMP.gk = damp(CAMP.gk, CAMP.mode === 'gun' ? 1 : 0, 6, dt);
-  if (CAMP.gk < 0.5) campLight(campLights([0, 1.15, 0]), () => campSolid(CAM.vp)); if (CAMP.gk > 0.5 && CAMP.gun) campGun(dt); DYN.length = 0;
+  if (CAMP.gk < 0.5) { const p0 = CAM.p, turn = CAMP.turned; if (turn) CAM.p = campBack(p0, turn); campLight(campLights([0, 1.15, 0]), () => campSolid(turn ? m4mul(CAM.vp, campSpin(turn)) : CAM.vp)); CAM.p = p0; } if (CAMP.gk > 0.5 && CAMP.gun) campGun(dt); DYN.length = 0;
 }
 // ---- the weapon on show: turns by itself, a finger or the mouse takes it over ----
 function campGunParts(k, ok, m, far) {
@@ -22762,17 +22820,23 @@ const PLACES = {
   range: { en: 'TRAINING RANGE · NORMANDIE · 1944', d: 'حقل مفتوح ودميتان: جرّب كل سلاح ومنظار واعرف ضرره قبل المعركة.' },
 };
 const mapPic = (m, big) => mfile('load_' + m + (big ? '' : '_s') + '.webp');
-const MUI = { p: null, tab: 'ctl', gun: null, opt: null, port: {}, hint: 0 };
+const MUI = { p: null, tab: 'ctl', gun: null, opt: null, port: {} };
 function menuOpen(id) {
   const M = $('menu'), same = MUI.p === id; if (same) id = null; MUI.p = id; M.classList.toggle('open', !!id); $('mPanel').setAttribute('aria-hidden', id ? 'false' : 'true');
   for (const b of $('mRail').children) { const on = b.dataset.p === id; b.classList.toggle('on', on); b.setAttribute('aria-expanded', on ? 'true' : 'false'); }
   for (const s of document.querySelectorAll('#menu .pg')) s.classList.toggle('on', s.dataset.p === id);
   $('mPF').classList.toggle('on', id === 'off');
   if (id) { $('mPT').textContent = MSEC.find(s => s[0] === id)[2]; $('mPB').scrollTop = 0; }
-  CAMP.mode = id === 'arms' ? 'gun' : id === 'char' ? 'face' : 'hero';
-  if (id !== 'arms') $('mHint').classList.remove('on');
+  CAMP.mode = id === 'arms' ? 'gun' : id === 'char' ? 'face' : 'hero'; if (id !== 'kit') CAMP.show = null;
+  if (id !== 'arms') menuHint(id === 'char' ? 'face' : id ? null : 'hero');
   if (id === 'kit' && MUI.kit) MUI.kit(); if (id === 'arms') armsShow(MUI.gun || GAME.opts.primary, MUI.gun ? MUI.opt : null); if (id === 'char') charCards(); if (id === 'set') setTab(MUI.tab);
   campLayout();
+}
+// a line under what can be turned, the first times only
+const MHINT = IS_TOUCH ? { gun: 'اسحب لتدوير السلاح · بإصبعين للتكبير', hero: 'اسحب لتدوير الشخصية', face: 'اسحب للتدوير · بإصبعين للتقريب · لمستان للعودة' } : { gun: 'اسحب لتدوير السلاح · العجلة للتكبير', hero: 'اسحب لتدوير الشخصية', face: 'اسحب للتدوير · العجلة للتقريب · نقرتان للعودة' };
+function menuHint(k) {
+  const h = $('mHint'), n = MUI.hints || (MUI.hints = {}); if (!h) return; clearTimeout(MUI.hT); if (!k || (n[k] || 0) >= (k === 'hero' ? 1 : 3)) { h.classList.remove('on'); return; }
+  n[k] = (n[k] || 0) + 1; h.textContent = MHINT[k]; h.classList.add('on'); MUI.hT = setTimeout(() => h.classList.remove('on'), k === 'hero' ? 7000 : 4500);
 }
 // the part of the screen that the interface leaves free: the scene moves its subject into the middle of it
 function campLayout() {
@@ -22789,17 +22853,30 @@ function menuShell() {
   for (const [k, t, full] of MSEC) { const b = document.createElement('button'); b.type = 'button'; b.dataset.p = k; b.setAttribute('aria-label', full); b.setAttribute('aria-controls', 'mPanel'); b.innerHTML = ico(k); const s = document.createElement('span'); s.textContent = t; b.append(s); b.onclick = () => menuOpen(k); rail.append(b); }
   $('mPX').onclick = () => menuOpen(null); $('mSel').onclick = () => menuOpen('off');
   const tabs = $('sTabs'); for (const [k, t] of [['ctl', 'التحكم'], ['gfx', 'الرسوم'], ['snd', 'الصوت'], ['fx', 'المؤثرات']]) { const b = document.createElement('button'); b.type = 'button'; b.dataset.g = k; b.setAttribute('role', 'tab'); b.textContent = t; b.onclick = () => { setTab(k); $('mPB').scrollTop = 0; }; tabs.append(b); }
-  const h = document.createElement('div'); h.id = 'mHint'; h.className = 'mHint'; h.textContent = IS_TOUCH ? 'اسحب لتدوير السلاح · بإصبعين للتكبير' : 'اسحب لتدوير السلاح · العجلة للتكبير'; $('menu').append(h);
-  // the free part of the screen: turns the weapon on show; elsewhere the eye leans a little after the pointer
-  const st = $('mStage'), pts = new Map(); let pinch = 0;
-  st.addEventListener('pointerdown', (e) => { pts.set(e.pointerId, [e.clientX, e.clientY]); try { st.setPointerCapture(e.pointerId); } catch (x) { } if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = Math.hypot(a[0] - b[0], a[1] - b[1]); } });
-  st.addEventListener('pointermove', (e) => {
-    const q = pts.get(e.pointerId), g = CAMP.gun; if (!q || !g || CAMP.mode !== 'gun') return; const dx = e.clientX - q[0], dy = e.clientY - q[1]; q[0] = e.clientX; q[1] = e.clientY;
-    if (pts.size > 1) { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch > 10) g.zt = clamp(g.zt * d / pinch, 0.8, 2.6); pinch = d; g.idle = 4; return; }
-    g.yaw += dx * 0.0085; g.pitch = clamp(g.pitch + dy * 0.006, -1.2, 1.2); g.idle = 4; h.classList.remove('on');
+  const h = document.createElement('div'); h.id = 'mHint'; h.className = 'mHint'; $('menu').append(h);
+  // the free part of the screen turns what stands there: the weapon on show, or the character (all the way round); two
+  // fingers or the wheel bring the weapon, or the character while one is being chosen, nearer
+  const st = $('mStage'), pts = new Map(), C = CAMP; let pinch = 0, tap = 0, far = 0, at = 0; const quiet = () => h.classList.remove('on');
+  const sy = (y) => 1 - y / innerHeight * 2;
+  st.addEventListener('pointerdown', (e) => {
+    pts.set(e.pointerId, [e.clientX, e.clientY]); try { st.setPointerCapture(e.pointerId); } catch (x) { } if (pts.size === 1) { far = 0; at = e.timeStamp; if (C.mode !== 'gun') { C.hold = true; C.sv = 0; C.spin = C.turned; } }
+    if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = Math.hypot(a[0] - b[0], a[1] - b[1]); far = 99; }
   });
-  const up = (e) => { pts.delete(e.pointerId); pinch = 0; }; st.addEventListener('pointerup', up); st.addEventListener('pointercancel', up);
-  st.addEventListener('wheel', (e) => { const g = CAMP.gun; if (g && CAMP.mode === 'gun') { g.zt = clamp(g.zt * Math.exp(-e.deltaY * 0.0012), 0.8, 2.6); g.idle = 4; } }, { passive: true });
+  st.addEventListener('pointermove', (e) => {
+    const q = pts.get(e.pointerId), g = C.gun; if (!q) return; const dx = e.clientX - q[0], dy = e.clientY - q[1]; q[0] = e.clientX; q[1] = e.clientY; far += Math.abs(dx) + Math.abs(dy); const gun = C.mode === 'gun'; if (gun && !g) return;
+    if (pts.size > 1) {
+      const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), k = pinch > 10 ? d / pinch : 1; pinch = d; if (gun) { g.zt = clamp(g.zt * k, 0.8, 2.6); g.idle = 4; }
+      else if (C.mode === 'face') { campNear(k, sy((a[1] + b[1]) / 2)); if (C.cvt !== null) C.cvt += dy / innerHeight * (C.hv || 1); quiet(); } return;
+    }
+    if (gun) { g.yaw += dx * 0.0085; g.pitch = clamp(g.pitch + dy * 0.006, -1.2, 1.2); g.idle = 4; quiet(); return; }
+    const w = dx * 0.0095, t = Math.max(4, e.timeStamp - at); at = e.timeStamp; C.spin += w; C.sv = lerp(C.sv, clamp(w / t * 1000, -9, 9), 0.35); if (C.mode === 'face' && C.cvt !== null) C.cvt += dy / innerHeight * 2 * (C.hv || 1); if (far > 30) quiet();
+  });
+  const up = (e) => {
+    if (!pts.delete(e.pointerId)) return; pinch = 0; if (pts.size) { C.sv = 0; return; } C.hold = false; if (e.timeStamp - at > 90) C.sv = 0;   // the finger had stopped before it left
+    if (C.mode !== 'gun' && e.type === 'pointerup' && far < 9) { if (e.timeStamp - tap < 380) { tap = 0; campFace(); } else tap = e.timeStamp; }   // two taps: facing us again
+  };
+  st.addEventListener('pointerup', up); st.addEventListener('pointercancel', up);
+  st.addEventListener('wheel', (e) => { const g = C.gun, k = Math.exp(-e.deltaY * 0.0012); if (C.mode === 'gun' && g) { g.zt = clamp(g.zt * k, 0.8, 2.6); g.idle = 4; } else if (C.mode === 'face') { campNear(k, sy(e.clientY)); quiet(); } }, { passive: true });
   if (!IS_TOUCH) window.addEventListener('pointermove', (e) => { if (GAME.state !== 'menu') return; CAMP.px = e.clientX / innerWidth * 2 - 1; CAMP.py = 1 - e.clientY / innerHeight * 2; }, { passive: true });
   window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && GAME.state === 'menu' && MUI.p && $('menu').classList.contains('on')) menuOpen(null); });
   window.addEventListener('resize', () => requestAnimationFrame(campLayout));
@@ -22841,7 +22918,7 @@ function armsShow(k, ok) {
   const o = GAME.opts, W_ = WEAPONS[k], L_ = WEAPON_OPTICS[k] || ['iron']; if (!armsList().includes(k)) k = armsList()[0];
   if (!ok || !L_.includes(ok)) { const s = (o.optics || {})[k]; ok = s && L_.includes(s) ? s : L_[0]; }
   const fresh = MUI.gun !== k; MUI.gun = k; MUI.opt = ok; const g = CAMP.gun || (CAMP.gun = { yaw: -PI / 2 + 0.55, pitch: 0.16, zoom: 1, zt: 1, idle: 0 }); g.k = k; g.o = ok; if (fresh) { g.yaw = PI / 2 + 0.55; g.pitch = 0.16; g.zoom = 0.8; g.zt = 1; g.idle = 1.2; }
-  const h = $('mHint'); if (h && MUI.hint < 3 && fresh) { MUI.hint++; h.classList.add('on'); clearTimeout(MUI.hT); MUI.hT = setTimeout(() => h.classList.remove('on'), 4500); }
+  if (fresh && MUI.p === 'arms') menuHint('gun');
   // the row of weapons
   const box = $('aList'); if (!box.children.length) for (const q of armsList()) { const b = document.createElement('button'); b.type = 'button'; b.dataset.k = q; if (q === 'grenade') b.innerHTML = GREN_ICON.replace('<svg', '<svg fill="#fff"'); else { const u = gunIcon(q, 'iron'); if (u) { const im = document.createElement('img'); im.alt = ''; im.src = u; b.append(im); } } const s = document.createElement('span'); s.textContent = q === 'grenade' ? 'قنبلة' : WEAPONS[q].ar; b.append(s); b.onclick = () => armsShow(q); box.append(b); }
   for (const b of box.children) { b.classList.toggle('on', b.dataset.k === k); if (b.dataset.k === k && fresh) { const x = b.offsetLeft - (box.clientWidth - b.offsetWidth) / 2; box.scrollLeft = x; } }
@@ -23206,7 +23283,7 @@ function simulate(sec, renderEvery = 0) {
 }
 boot().catch((e) => { if (!gpuWatch.gone) SSL.fail(e); });
 window.__AU = AU; window.__AUX = { mkBuf, mkLoop, gunSynth, GUNSND, hitSynth }; window.__G = { RWT, rwpHit, rwpBlast, rwpTick, rwpReset, rwLit, impactFX, RWT, rwpHit, rwpBlast, rwpTick, rwpReset, impactFX, girlTex, damageEntity, simulate, NAV, stepAnimCorpse, stepRagdoll, makeRagdoll, CORPSES, MOMA, MOMAK, HB, poseAnimSoldier, floorAt, DYN, drawSoldier, GIRL, CHARS, girlLoad, girlPose, CLOTH, charOf, poseSoldier, newSoldier, die, startMatch, WGT, VSM, VOC, vsmInit, ARMS, ARMK, GAR, armFull, armReady, armInit, armGeo, SPACE, STEP, stepGround, stepGroundRead, stepsDecode, stepSurf, stepTake, stepPlay, stepScuff, landStep, PROP, propagate, propField, shotFrom, audioListener, doppler, sfx, roofed, blMove, CAMP, CAMPK, MUI, LDS, menuOpen, armsShow, campFrame, campPortrait, campHero, campInit, loadShow, showScr, toMenu, campGunBox, CFSND, worldShot, ENV, spawnP, SPR, VSH, TONE, HDRF, toneSet, GYRO, gyroApply, gyroTake, gyroLook, srvAsk, SRVF, cityAr, NETPUB, GX, GXV, gxMarkCanvas, gxTexData, gxBoom, gxBlast, updateFX, HITVOL, BLSND, bulletPass, bulletRic, botShoot, fireBullet, netRemoteShot, FG, fgState, m4trs, FPT, FPG, FPH, FPW, fpElbow, fpArm, fpInit, SLIDEMOVE, SLSND, slideSndTick, slideSndStop, FCAP, FPSM, DYNR, dynResTick, MCALL, matchCall, REVG, PUM, PUC, PUK, puFov, MUS, MUSMIX, musTick, SWSND, switchSnd, FIRESYNC, GUNREC, netTick, lobbyRoom, NET, openNet, netRooms, rayCharacters, PLY_: () => PLY, netHostStart, netWaitTick, netFrozen, avDefault, avMake, mktTick, gunshot, REFL, mktReflPass, moveChar, GLIDE, mktGeometry, mktRng, ML, L, MK, MKGD, ROOMAC, MKAU, mktDoorSnd, mktHumTick, mkgCatalog, mktDrawGoods, mktLightAt, glc: () => gl, AMB: () => AMB, walkable, floorAt, aabbHit, buildNav, MKT, MKTL, DOORK, mktDoorToggle, mktReset, mktNetOut, mktNetIn, buildMarket, wantMap, hitMarker, AMBMIX, ambLevel, ambApply, killStreak, killSound, killOnce, KILLSND, surfaceAt, footstep, STEP_CREDITS, VOICES, BWS, audioInit, gunshot, updateAmbience, AMBf: () => AMB, AMBPK, AMB_EV, ambWar, ambSfx, ECHO, GUNMIX, HX, HXP, HXW, HXE, HGRIP: () => HGRIP, hgSave, hxInspect, hxeOpen, hxeClose, hxTick, hxDyn, hxContacts, HELM, helmKnock, helmPrep,  gunIcon, hudUpdate, dynResTick, R, DYNR, raycast, LIGHTS, spawnBolt, QB, handPenDetail, handSelfPen, hcDist, hcSDF, handUpdate, m4unit, KPOSE, HANDS, handsInit, handFK, handSolve, handSolve1, handPenetration, karHandCols, renderScene, stepRender: (dt) => { simulate(dt); DYN.length = 0; renderScene(true, 0); }, renderAt: (p, yaw, pitch) => { DYN.length = 0; CAM.p = p; CAM.yaw = yaw; CAM.pitch = pitch; CAM.roll = 0; renderScene(false, 0, true); }, ANIM, VMS, CHR, KARM, KAR, THM, MP4G, UGS, ugsVMState, ugsReloadPlan, ugsKnobHand, karQ, kFrameAt, karDraw, karBoltM, karReloadPlan, karReloadEvents, karVMState, startReload, chNew, chPose, chJoints, chClipAt, chFingers, chArmTo, chPalette, clipAt, animJoints, hitMarker, playerShoot, VMR, handMesh, HAND_POSES, HANDMESH, m4trs, m4mul, m4xf, VM_SKIN, HITSEQ, LAY, throwGrenade, NET, netJoin, netConnect, netLeave, openNet, buildSoldierMeshes, vmProject, camProject, MODELS, FX_FLASH, addWorldFlash, curAds, equipLoadout, openArmory, OPTICS, PLY_OPT: () => PLY.optics, gripHand, GRIP_THUMB, buildHandMesh, UNIF, botGrenade, endMatch, showEnd, simulate, updateBot, botSpawn, makeBot, fireBullet, die, GAME, ENTS, PLY, CAM, W, NAV, RANGE, rangeHud, chTexLoad, useMap, MAPS, FOR, FL, TERR, groundH, moveChar, IN, FX, VM, startMatch, pickSpawn, ffaSpots, FFASP, beginPlay, damageEntity, poseSoldier, R, WEAPONS, CORPSES, GRENS, explode, ARROWS, LB_BODY, LBM, LBC, LBS, LBVM, LBH, LBT, lbK, lbTipAt, lbDZ, TK, tkLine, tkLen, tkLeave, lbLHand, lbRHook, handFrame, HAND_POSES, lbSlowmo, lbPop, lbWarp, IN, VM };
-Object.assign(window.__G, { RW, RWA, rwLight, rwEye });   // the realistic world
+Object.assign(window.__G, { RW, RWA, rwLight, rwEye, campOnPic, CAMPK, CAMPG, gunButt });   // the realistic world
 
 };</script>
 <script>SSL.start();</script>
