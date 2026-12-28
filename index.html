@@ -202,6 +202,7 @@ body.range #rngUI{display:block}
 .rpl .rb i{position:absolute;inset:0 auto 0 0;width:100%;background:linear-gradient(90deg,#9cae6a,#d8d0a0);transition:width .12s}
 .rpl.inf .rb i{background:linear-gradient(90deg,#e0a63e,#f3d48a)}
 .rpl.low .rb i{background:#c8342a}
+.rpl.run{width:64px;margin-left:-32px}.rpl.run b,.rpl.run .rn,.rpl.run .rs{display:none}.rpl.run .rb{height:6px;margin:0}
 .rpl .rn{font-family:'Black Ops One',Impact,sans-serif;font-size:13.5px;direction:ltr}
 .rpl .rs{color:#e8dcb8;font-size:12px;min-height:1.3em;direction:rtl}
 .dnum{position:absolute;left:0;top:0;font:400 17px/1 'Black Ops One',Impact,sans-serif;color:#f3e7c4;text-shadow:0 1px 2px #000,0 0 6px #000;direction:ltr;white-space:nowrap;will-change:transform,opacity}
@@ -503,7 +504,7 @@ body.touch #ammo .m{font-size:20px}body.touch #ammo .r{font-size:11px}
       <section class="pg" data-p="off">
         <div class="sec"><h3>طور اللعب</h3><div class="mCards" id="modes"></div></div>
         <div class="sec noRng"><h3>الخريطة</h3><div class="mMaps" id="mapS"></div><p class="mNote" id="mapTxt"></p></div>
-        <p class="mNote onRng">ساحة التدريب في حقول قرية سان-لوران، وفيها دميتان لتجربة كل سلاح ومنظار.</p>
+        <p class="mNote onRng">ساحة التدريب في حقول قرية سان-لوران، وفيها دميتان لتجربة كل سلاح ومنظار، وخلفهما الجندي والفتاة يركضان ذهاباً وإياباً ويمكن إصابتهما.</p>
         <div class="mGrid noRng">
           <div class="sec noExp"><h3>مستوى العدو</h3><div class="chips" id="diffs"></div></div>
           <div class="sec noExp"><h3 id="enemH">عدد الأعداء</h3><div class="chips" id="enem"></div></div>
@@ -11559,7 +11560,7 @@ function armFull(n) {
 // the player's own weapons in full before the loading picture goes away (but never waits longer than 12 s for them, 3 s online: the others are playing already)
 function armHold() {
   const o = GAME.opts, L = [o.primary, sidearmKey(), 'mk2'].map(w => w === 'colt' ? 'luger' : w); if ([o.primary, sidearmKey()].some(w => ARMO[(o.optics || {})[w]])) L.push('optics');
-  return Promise.race([Promise.all([...L.map(n => armFull(n)), fpSleeves(o.char === 'girl' ? 'girl' : 'us')]), new Promise(r => setTimeout(r, GAME.mode === 'online' ? 3000 : 12000))]);
+  return Promise.race([Promise.all([...L.map(n => armFull(n)), fpSleeves(o.char === 'girl' ? 'girl' : 'us'), GAME.mode === 'range' && !GIRL.ready ? girlLoad().catch(() => { }) : 0]), new Promise(r => setTimeout(r, GAME.mode === 'online' ? 3000 : 12000))]);
 }
 // the weapon longest unused gives its pages back (phones)
 function armTrim(n) {
@@ -19609,7 +19610,7 @@ function die(e, info) {
   if (e.isPlayer) { GAME.deathT = now; GAME.killer = k && k !== e ? k : null; GAME.deathInfo = info; hudDeath(true); setMuffle(900, 0.3); }
   if (k && k.isPlayer && e !== k) { killStreak(info); if (info.part === 'head') PLY.heads++; if (info.explosion) killSound(false); }
   if (e.isPlayer) { PLY.streak = 0; PLY.multi = 0; }
-  e.respawnAt = now + (e.isDummy ? RANGE.respawn : e.isPlayer ? 2.6 : 2.2);
+  e.respawnAt = now + (e.runner ? RUN.wait : e.isDummy ? RANGE.respawn : e.isPlayer ? 2.6 : 2.2);
   if (NET.active && e.isPlayer) netMyDeath(info);
   checkWin();
 }
@@ -19648,9 +19649,40 @@ function rangeSetup() {
     ENTS.push(b); dummySpawn(b); return b;
   };
   RANGE.inf = mk(0, -1, true); RANGE.kill = mk(1, 1, false);
+  runSetup();
   rangeUIBuild();
 }
+// Two more behind the dummies, a man and the woman, run back and forth across the lane for good, always opposite each
+// other, with the same run as in a match (only the path is scripted). One long narrow loop is shared, half a lap apart:
+// they never meet and never stand still. Both can be killed; whoever fell is back at the end the other one is not at.
+const RUN = { x0: -0.6, x1: 6.2, z: -8.3, r: 0.75, v: 5.6, vt: 4.3, acc: 4, brake: 5, wait: 1.5 };   // straight's ends, middle line, turn radius, m/s on the straight and in the turn
+const runLen = () => 2 * (RUN.x1 - RUN.x0) + 2 * PI * RUN.r;
+function runSetup() {
+  RANGE.run = { s: 0, v: RUN.v, t: GAME.now, dt: 1 / 60 };
+  RANGE.runners = [['us', 'kar98', 'الجندي'], ['girl', 'mp40', 'الفتاة']].map(([char, weapon, name], i) => {
+    const b = makeBot(2 + i, 'regular', weapon); b.name = name; b.team = 'R'; b.isDummy = true; b.runner = i + 1; b.uni = 'us'; b.char = char; b.optic = 'iron';
+    b.puppet = { vel: () => { runTick(); const q = runAt(b); b.body.p[1] = floorAt(q.p[0], q.p[2], q.p[1] + 1); return [(q.p[0] - b.body.p[0]) / RANGE.run.dt, 0, (q.p[2] - b.body.p[2]) / RANGE.run.dt]; }, yaw: () => runAt(b).yaw, low: () => 1 };
+    ENTS.push(b); charWant(char); dummySpawn(b); return b;
+  });
+}
+// the shared clock of the loop: one step for each step of the world, whoever asks first
+function runTick() {
+  const R_ = RANGE.run, dt = GAME.now - R_.t; if (dt <= 0) return; R_.t = GAME.now; R_.dt = dt;
+  const A = RUN.x1 - RUN.x0, H = runLen() / 2, u = R_.s % H, left = A - u;   // each half: a straight, then a turn
+  const want = left <= 0 ? RUN.vt : Math.min(RUN.v, Math.sqrt(RUN.vt * RUN.vt + 2 * RUN.brake * left));
+  R_.v = want > R_.v ? Math.min(want, R_.v + RUN.acc * dt) : want; R_.s = (R_.s + R_.v * dt) % (2 * H);
+}
+const runTurning = () => RANGE.run.s % (runLen() / 2) > RUN.x1 - RUN.x0;
+function runAt(e) {
+  const A = RUN.x1 - RUN.x0, H = runLen() / 2, s = (RANGE.run.s + (e.runner - 1) * H) % (2 * H), k = s < H ? 1 : -1, u = s % H, m = (RUN.x0 + RUN.x1) / 2;
+  let x, z, a = 0; if (u <= A) { x = u - A / 2; z = -RUN.r; } else { a = (u - A) / RUN.r; x = A / 2 + Math.sin(a) * RUN.r; z = -Math.cos(a) * RUN.r; }
+  return { p: [m + x * k, RANGE.p[1] + 1, RUN.z + z * k], yaw: yawOf([Math.cos(a) * k, 0, Math.sin(a) * k]) };
+}
 function dummySpawn(e) {
+  if (e.runner) {
+    // he comes back while the other one turns round, at the opposite end
+    if (e.deaths) { if (RANGE.runners.some(o => o !== e && o.alive)) { if (!runTurning()) return; } else Object.assign(RANGE.run, { s: RUN.x1 - RUN.x0 + 0.05, v: RUN.vt, t: GAME.now }); } const q = runAt(e); e.home = q.p; e.home[1] = floorAt(q.p[0], q.p[2], q.p[1] + 1); e.homeYaw = q.yaw; e.anim = {};
+  }
   e.body.p = e.home.slice(); e.body.v = [0, 0, 0]; e.body.h = 1.8; e.body.onGround = true; e.yaw = e.homeYaw; e.hpMax = 100; e.hp = 100;
   e.alive = true; e.rag = null; e.crouchA = 0; e.reloadT = 0; e.lastHurt = -9; e.spawnT = GAME.now; e.respawnAt = 0; e.puppet.t = 0;
   if (e.ui) e.ui.shown = -1;
@@ -19670,10 +19702,10 @@ function rangeHit(e, dmg, info) {
 const PART_AR = { head: 'رأس', torso: 'جسم', limb: 'طرف' };
 function rangeUIBuild() {
   const box = $('rngUI'); box.textContent = ''; RANGE.nums = [];
-  for (const e of [RANGE.inf, RANGE.kill]) {
-    const el = document.createElement('div'); el.className = 'rpl' + (e.infinite ? ' inf' : '');
+  for (const e of [RANGE.inf, RANGE.kill, ...RANGE.runners]) {
+    const el = document.createElement('div'); el.className = 'rpl' + (e.infinite ? ' inf' : e.runner ? ' run' : '');
     el.innerHTML = '<b></b><div class="rb"><i></i></div><div class="rn"></div><div class="rs"></div>';
-    el.querySelector('b').textContent = e.infinite ? 'دمية ∞ · لا تموت' : 'دمية · 100';
+    el.querySelector('b').textContent = e.infinite ? 'دمية ∞ · لا تموت' : e.runner ? e.name : 'دمية · 100';
     box.appendChild(el); e.ui = { el, bar: el.querySelector('.rb i'), num: el.querySelector('.rn'), sub: el.querySelector('.rs'), shown: -1, sub0: null };
   }
 }
@@ -19696,10 +19728,11 @@ function rangeScreen(p) {
 function rangeHud(dt) {
   if (GAME.mode !== 'range' || !RANGE.inf) return;
   const now = GAME.now;
-  for (const e of [RANGE.inf, RANGE.kill]) {
+  for (const e of [RANGE.inf, RANGE.kill, ...RANGE.runners]) {
     const u = e.ui; if (!u) continue;
     const top = e.alive ? vadd(e.body.p, [0, e.body.h + 0.42, 0]) : vadd(e.home, [0, 2.22, 0]), sp = rangeScreen(top);
-    const vis = !!sp; if (u.vis !== vis) { u.vis = vis; u.el.style.display = vis ? '' : 'none'; }
+    // the two who run: only a small bar, only when hit, so the run itself stays in clear view
+    const vis = !!sp && (!e.runner || (e.alive && e.hp < e.hpMax && now - e.lastHurt < 3)); if (u.vis !== vis) { u.vis = vis; u.el.style.display = vis ? '' : 'none'; }
     if (!vis) continue;
     const sc = clamp(13 / sp[2], 0.85, 1.3);
     const tf = 'translate(' + sp[0].toFixed(1) + 'px,' + sp[1].toFixed(1) + 'px) translateY(-100%) scale(' + sc.toFixed(3) + ')';
@@ -21503,7 +21536,7 @@ function hudReset() {
   const team = GAME.mode === 'pvp';
   $('lim').textContent = GAME.mode === 'explore' ? 'استكشاف حر' : GAME.mode === 'range' ? 'ساحة التدريب' : 'حتى ' + (GAME.mode === 'online' && NET.cfg ? NET.cfg.lim : GAME.opts.limit);
   document.querySelector('#score .A .n').textContent = team ? 'الحلفاء' : 'أنت';
-  document.querySelector('#score .B .n').textContent = team ? 'المحور' : GAME.mode === 'range' ? 'الدمية' : 'المتصدر';
+  document.querySelector('#score .B .n').textContent = team ? 'المحور' : GAME.mode === 'range' ? 'الأهداف' : 'المتصدر';
   $('netInfo').style.display = GAME.mode === 'online' ? '' : 'none';
   drawMinimapBase();
 }
@@ -21568,7 +21601,7 @@ function hudUpdate(dt) {
     if (HUDC.pb !== pk) { HUDC.pb = pk; $('score').classList.toggle('nobar', GAME.mode === 'range' || !L); if (L) { $('pA').style.width = Math.min(100, a / L * 100) + '%'; $('pB').style.width = Math.min(100, b / L * 100) + '%'; } }
   }
   const t = Math.ceil(GAME.tLeft); setText('timer', GAME.mode === 'explore' ? (t => Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'))(Math.floor(GAME.exploreT || 0)) : GAME.mode === 'range' ? '∞' : Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'));
-  if (GAME.mode === 'range') { setText('sB', String(RANGE.kill ? RANGE.kill.deaths : 0)); rangeHud(dt); }
+  if (GAME.mode === 'range') { setText('sB', String(RANGE.kill ? RANGE.runners.reduce((n, e) => n + e.deaths, RANGE.kill.deaths) : 0)); rangeHud(dt); }
   const hp = Math.max(0, Math.round(e.hp)); setText('hpN', String(hp));
   const hpM = e.hpMax || 100, hpf = hp / hpM;
   if (HUDC.hpw !== hp) { HUDC.hpw = hp; $('hpB').style.width = (hpf * 100).toFixed(1) + '%'; $('hp').classList.toggle('low', hpf < 0.35); }
@@ -22814,7 +22847,7 @@ const PLACES = {
   village: { en: 'SAINT-LAURENT · NORMANDIE · JUIN 1944', d: 'قرية نورماندية مدمّرة بعد الإنزال: منزلان متقابلان، ودبابة شيرمان تحترق في الشارع.' },
   hurtgen: { en: 'HÜRTGENWALD · ALLEMAGNE · NOVEMBRE 1944', d: 'غابة صنوبر كثيفة مزّقتها المدفعية ويغطيها ضباب الصباح: منشرة مهجورة وجدول وخنادق بين الجذوع المحطّمة.' },
   market: { en: 'LIBERTY SUPER MARKET · OHIO · JULY 1944', d: 'سوبر ماركت أمريكي كبير من زمن الحرب: ممرات رفوف وعدادات وثلاجات ومخزن وغرف خلفية، والقتال كله في الداخل.' },
-  range: { en: 'TRAINING RANGE · NORMANDIE · 1944', d: 'حقل مفتوح ودميتان: جرّب كل سلاح ومنظار واعرف ضرره قبل المعركة.' },
+  range: { en: 'TRAINING RANGE · NORMANDIE · 1944', d: 'حقل مفتوح ودميتان وجنديان يركضان: جرّب كل سلاح ومنظار واعرف ضرره قبل المعركة.' },
 };
 const mapPic = (m, big) => mfile('load_' + m + (big ? '' : '_s') + '.webp');
 const MUI = { p: null, tab: 'ctl', gun: null, opt: null, port: {} };
