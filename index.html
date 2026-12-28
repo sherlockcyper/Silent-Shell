@@ -1751,7 +1751,7 @@ function qbDraw(qb) {
 // Collision, navigation and bullets still use the boxes of buildMap(): the picture changed, the fight did not.
 // Texture units: 9 material colour, 10 material normals, 11 + 12 light maps, 13 splat picture of the ground, 8 sky,
 // (the foliage atlas shares 9 and 10 while the leaves are drawn).
-const RWF = /*RWF*/{"m":{"grass":"m/grass.53262608f8.json","soil":"m/soil.32aab07f17.json","mud":"m/mud.03ef8817b4.json","cobble":"m/cobble.8d7f137799.json","gravel":"m/gravel.b624b8186b.json","stone":"m/stone.65dc77b6dc.json","drystone":"m/drystone.ed0dfb501c.json","ashlar":"m/ashlar.f9cd376b56.json","plaster":"m/plaster.f4f49fc20f.json","peel":"m/peel.8ce330b4fa.json","brick":"m/brick.2f44316613.json","rooftile":"m/rooftile.b9452b46dd.json","slate":"m/slate.4177592d3f.json","barn":"m/barn.dc270c32d9.json","floor":"m/floor.7bbff80b6c.json","beam":"m/beam.5c9fc558c4.json","paint":"m/paint.872db602e2.json","wood":"m/wood.d184a497f8.json","rust":"m/rust.93b8659d4b.json","metal":"m/metal.5800abc1e9.json","burlap":"m/burlap.330b348320.json","straw":"m/straw.4c4dae4ce3.json","bark":"m/bark.50c92f6895.json","rubble":"m/rubble.c1f6d2cbed.json","flag":"m/flag.b5ddb2b711.json","checker":"m/checker.aae4c10583.json","linen":"m/linen.029edc90cf.json","steel":"m/steel.4f3ab218f9.json","hedge":"m/hedge.1dd91d68f4.json","honey":"m/honey.0a0e94e3ee.json","brass":"m/brass.376296a26f.json","plain":"m/plain.4267490b04.json","fol0":"m/fol0.872c1ed934.json","fol1":"m/fol1.48dc54f8a4.json","fol2":"m/fol2.40e140932b.json","fol3":"m/fol3.cf7155eb46.json","fol4":"m/fol4.85b6f0929b.json","fol5":"m/fol5.fa37e20204.json","fol6":"m/fol6.275985950f.json","fol7":"m/fol7.660d254767.json","mtile":"m/mtile.d719977b3d.json","subway":"m/subway.c3dc1bb28f.json","hexm":"m/hexm.fd7f688496.json","tin":"m/tin.3b46646e94.json","wpaint":"m/wpaint.5e2c398f9b.json","sconc":"m/sconc.6b00226eb7.json","carton":"m/carton.d7744102cb.json","enamel":"m/enamel.15cd329a55.json","stain":"m/stain.189c82abed.json","chrome":"m/chrome.7dc107b730.json","crust":"m/crust.adca04f3a9.json","meat":"m/meat.d151843bab.json","fruit":"m/fruit.ae178dbcb2.json","leafy":"m/leafy.0be52edde1.json","lids":"m/lids.336376ba11.json","lino":"m/lino.a50da4dd28.json","gd0":"m/gd0.4dface49a6.json","gd1":"m/gd1.fa63c079e6.json","gd2":"m/gd2.071f3a6c8c.json","gd3":"m/gd3.f99d9e18ba.json","gd4":"m/gd4.862ec49b73.json","sg0":"m/sg0.5833cd2599.json","sg1":"m/sg1.5d68addd88.json","sg2":"m/sg2.a938781fcc.json","sg3":"m/sg3.478f07d5ea.json","sg4":"m/sg4.eb291023de.json","sg5":"m/sg5.d82109fa02.json","concrete":"m/concrete.1d3a451275.json","needles":"m/needles.a8d2d9f263.json","moss":"m/moss.24e621e253.json","spruce":"m/spruce.719a47a90a.json","logend":"m/logend.a168747eeb.json","ff0":"m/ff0.c3ed907d0d.json","ff1":"m/ff1.8bf2da0390.json","ff2":"m/ff2.5ea8f7f5c8.json","ff3":"m/ff3.c9548aec2d.json","ff4":"m/ff4.423cc9d8e6.json","ff5":"m/ff5.3dd54a503e.json","ff6":"m/ff6.bde52a69f0.json","ff7":"m/ff7.23febf4de1.json"},"village":{"map":"village.4f2caed55d.json","lm":"village_lm.e68bdc4446.json","lo":"village_lo.3a40fa8c63.json","env":{"sunDir":[0.618764,0.359282,0.698604],"sunCol":[3.0,2.36,1.66],"sky":[0.46,0.47,0.52],"gnd":[0.17,0.15,0.12],"fog":[0.5,0.52,0.58],"fogSun":[1.15,0.92,0.66],"fogDen":0.0022,"lbox":[-40,-1,-29,40,12,29],"wet":1,"cloud":0.0,"expo":1.0},"splat":"village_splat.438cd1061b.webp","sky":"village_sky.d1103c4728.json"},"astc":"astc.eb096680f5.json","market":{"map":"market.c8a5fe90dc.json","lm":"market_lm.377209b240.json","lo":"market_lo.3923e84229.json","env":{"sunDir":[0.618764,0.359282,0.698604],"sunCol":[2.7,2.12,1.5],"sky":[0.46,0.42,0.36],"gnd":[0.2,0.17,0.13],"fog":[0.36,0.33,0.28],"fogSun":[0.4,0.36,0.3],"fogDen":0.0012,"lbox":[-31,-1,-17,31,7,39],"wet":0,"cloud":0,"expo":0.84,"indoor":{"box":[-29.6,0.15,-6,29.6,4.27,33.6],"grid":[-26.975,-3.6,4.15,4.8],"n":[14,8],"lamp":[1.93,1.75,1.5],"r":0.19,"at":[4.15,1.95,13.2]}},"sky":"village_sky.d1103c4728.json"},"hurtgen":{"map":"hurtgen.2679f5cc00.json","lm":"hurtgen_lm.315de94ca9.json","lo":"hurtgen_lo.1a9196db45.json","env":{"sunDir":[0.618764,0.359282,0.698604],"sunCol":[3.0,2.36,1.66],"sky":[0.4,0.44,0.44],"gnd":[0.14,0.13,0.1],"fog":[0.4,0.44,0.44],"fogSun":[0.95,0.86,0.66],"fogDen":0.0082,"haze":0.62,"lbox":[-58,-4,-42,58,12,42],"wet":1,"cloud":0.25,"expo":1.0},"splat":"hurtgen_splat.ac0a5f78bc.webp","sky":"village_sky.d1103c4728.json"}}/*RWF*/;
+const RWF = /*RWF*/{"m":{"grass":"m/grass.53262608f8.json","soil":"m/soil.32aab07f17.json","mud":"m/mud.03ef8817b4.json","cobble":"m/cobble.8d7f137799.json","gravel":"m/gravel.b624b8186b.json","stone":"m/stone.65dc77b6dc.json","drystone":"m/drystone.ed0dfb501c.json","ashlar":"m/ashlar.f9cd376b56.json","plaster":"m/plaster.f4f49fc20f.json","peel":"m/peel.8ce330b4fa.json","brick":"m/brick.2f44316613.json","rooftile":"m/rooftile.b9452b46dd.json","slate":"m/slate.4177592d3f.json","barn":"m/barn.dc270c32d9.json","floor":"m/floor.7bbff80b6c.json","beam":"m/beam.5c9fc558c4.json","paint":"m/paint.872db602e2.json","wood":"m/wood.d184a497f8.json","rust":"m/rust.93b8659d4b.json","metal":"m/metal.5800abc1e9.json","burlap":"m/burlap.330b348320.json","straw":"m/straw.4c4dae4ce3.json","bark":"m/bark.50c92f6895.json","rubble":"m/rubble.c1f6d2cbed.json","flag":"m/flag.b5ddb2b711.json","checker":"m/checker.aae4c10583.json","linen":"m/linen.029edc90cf.json","steel":"m/steel.4f3ab218f9.json","hedge":"m/hedge.1dd91d68f4.json","honey":"m/honey.0a0e94e3ee.json","brass":"m/brass.376296a26f.json","plain":"m/plain.4267490b04.json","fol0":"m/fol0.872c1ed934.json","fol1":"m/fol1.48dc54f8a4.json","fol2":"m/fol2.40e140932b.json","fol3":"m/fol3.cf7155eb46.json","fol4":"m/fol4.85b6f0929b.json","fol5":"m/fol5.fa37e20204.json","fol6":"m/fol6.275985950f.json","fol7":"m/fol7.660d254767.json","mtile":"m/mtile.d719977b3d.json","subway":"m/subway.c3dc1bb28f.json","hexm":"m/hexm.fd7f688496.json","tin":"m/tin.3b46646e94.json","wpaint":"m/wpaint.5e2c398f9b.json","sconc":"m/sconc.6b00226eb7.json","carton":"m/carton.d7744102cb.json","enamel":"m/enamel.15cd329a55.json","stain":"m/stain.189c82abed.json","chrome":"m/chrome.7dc107b730.json","crust":"m/crust.adca04f3a9.json","meat":"m/meat.d151843bab.json","fruit":"m/fruit.ae178dbcb2.json","leafy":"m/leafy.0be52edde1.json","lids":"m/lids.336376ba11.json","lino":"m/lino.a50da4dd28.json","gd0":"m/gd0.4dface49a6.json","gd1":"m/gd1.fa63c079e6.json","gd2":"m/gd2.071f3a6c8c.json","gd3":"m/gd3.f99d9e18ba.json","gd4":"m/gd4.862ec49b73.json","sg0":"m/sg0.5833cd2599.json","sg1":"m/sg1.5d68addd88.json","sg2":"m/sg2.a938781fcc.json","sg3":"m/sg3.478f07d5ea.json","sg4":"m/sg4.eb291023de.json","sg5":"m/sg5.d82109fa02.json","concrete":"m/concrete.1d3a451275.json","needles":"m/needles.a8d2d9f263.json","moss":"m/moss.24e621e253.json","spruce":"m/spruce.719a47a90a.json","logend":"m/logend.a168747eeb.json","ff0":"m/ff0.c3ed907d0d.json","ff1":"m/ff1.8bf2da0390.json","ff2":"m/ff2.5ea8f7f5c8.json","ff3":"m/ff3.c9548aec2d.json","ff4":"m/ff4.423cc9d8e6.json","ff5":"m/ff5.3dd54a503e.json","ff6":"m/ff6.bde52a69f0.json","ff7":"m/ff7.23febf4de1.json"},"village":{"map":"village.57f70ed986.json","lm":"village_lm.e68bdc4446.json","lo":"village_lo.3a40fa8c63.json","env":{"sunDir":[0.618764,0.359282,0.698604],"sunCol":[3.0,2.36,1.66],"sky":[0.46,0.47,0.52],"gnd":[0.17,0.15,0.12],"fog":[0.5,0.52,0.58],"fogSun":[1.15,0.92,0.66],"fogDen":0.0022,"lbox":[-40,-1,-29,40,12,29],"wet":1,"cloud":0.0,"expo":1.0},"splat":"village_splat.438cd1061b.webp","sky":"village_sky.d1103c4728.json"},"astc":"astc.eb096680f5.json","market":{"map":"market.c8a5fe90dc.json","lm":"market_lm.377209b240.json","lo":"market_lo.3923e84229.json","env":{"sunDir":[0.618764,0.359282,0.698604],"sunCol":[2.7,2.12,1.5],"sky":[0.46,0.42,0.36],"gnd":[0.2,0.17,0.13],"fog":[0.36,0.33,0.28],"fogSun":[0.4,0.36,0.3],"fogDen":0.0012,"lbox":[-31,-1,-17,31,7,39],"wet":0,"cloud":0,"expo":0.84,"indoor":{"box":[-29.6,0.15,-6,29.6,4.27,33.6],"grid":[-26.975,-3.6,4.15,4.8],"n":[14,8],"lamp":[1.93,1.75,1.5],"r":0.19,"at":[4.15,1.95,13.2]}},"sky":"village_sky.d1103c4728.json"},"hurtgen":{"map":"hurtgen.2679f5cc00.json","lm":"hurtgen_lm.315de94ca9.json","lo":"hurtgen_lo.1a9196db45.json","env":{"sunDir":[0.618764,0.359282,0.698604],"sunCol":[3.0,2.36,1.66],"sky":[0.4,0.44,0.44],"gnd":[0.14,0.13,0.1],"fog":[0.4,0.44,0.44],"fogSun":[0.95,0.86,0.66],"fogDen":0.0082,"haze":0.62,"lbox":[-58,-4,-42,58,12,42],"wet":1,"cloud":0.25,"expo":1.0},"splat":"hurtgen_splat.ac0a5f78bc.webp","sky":"village_sky.d1103c4728.json"}}/*RWF*/;
 const RW = { cur: null, sets: {}, astc: undefined, lodK: 250, grassR: 16, hq: false, expo: 1, off: false, skies: {} };
 // the light the village had before: the supermarket and what is baked for it start from this
 const ENV0 = { sunDir: vnorm([0.62, 0.36, 0.7]), sunCol: [2.5, 2.0, 1.45], sky: [0.36, 0.4, 0.48], gnd: [0.2, 0.18, 0.15], fog: [0.42, 0.38, 0.33], fogDen: 0.0042, zen: [0.16, 0.22, 0.33], hor: [0.62, 0.55, 0.46] };
@@ -3123,7 +3123,7 @@ class Geo {
 
 // ---- 05_map.js ----
 // ===== Map: "Saint-Laurent 1944" — a ruined Normandy village, Nuketown-sized =====
-const W = { boxes: [], geo: null, spawns: { A: [], B: [] }, emitters: [], decals: [], bounds: [-37, -26, 37, 26] };
+const W = { boxes: [], geo: null, spawns: { A: [], B: [] }, decals: [], bounds: [-37, -26, 37, 26] };
 const C = {
   stone: hexLin(0xd8cfc0), stone2: hexLin(0xc9b9a0), plaster: hexLin(0xe8dcc6), wood: hexLin(0xb09070), woodDark: hexLin(0x7a6048),
   roof: hexLin(0xb0a8a8), olive: hexLin(0xa8a888), rust: hexLin(0xc0b0a0), sand: hexLin(0xe0d2b0), hedge: hexLin(0xc8d0b0),
@@ -3132,7 +3132,7 @@ const C = {
 };
 
 function buildMap() {
-  const G = new Geo(); W.geo = G; W.boxes = []; W.emitters = []; W.decals = []; W.spawns = { A: [], B: [] };
+  const G = new Geo(); W.geo = G; W.boxes = []; W.decals = []; W.spawns = { A: [], B: [] };
   const col = (x0, y0, z0, x1, y1, z1, mat, f = {}) => W.boxes.push(Object.assign({ min: [Math.min(x0, x1), Math.min(y0, y1), Math.min(z0, z1)], max: [Math.max(x0, x1), Math.max(y0, y1), Math.max(z0, z1)], mat }, f));
   const colM = (m, x0, y0, z0, x1, y1, z1, mat, f = {}, shrink = 0) => {
     let mn = [1e9, 1e9, 1e9], mx = [-1e9, -1e9, -1e9];
@@ -3395,8 +3395,6 @@ function buildMap() {
       const m = prop(g, x, z, yaw);
       propCol(m, -3.0, 0, -1.45, 2.95, 1.9, 1.45, 'metal');
       propCol(m, -1.6, 1.9, -1.2, 0.8, 2.75, 1.2, 'metal', {}, 0.0);
-      W.emitters.push({ p: m4xf(m, [-2.2, 2.2, 0]), type: 'fire', rate: 18 });
-      W.emitters.push({ p: m4xf(m, [-2.2, 2.6, 0]), type: 'smoke', rate: 5 });
     }
     function buildTruck(x, z, yaw) {
       const g = new Geo();
@@ -3411,8 +3409,6 @@ function buildMap() {
       const m = prop(g, x, z, yaw);
       propCol(m, -3.3, 0, -1.15, 0.9, 1.65, 1.15, 'metal', {}, 0.05);
       propCol(m, 0.9, 0, -1.05, 3.4, 2.4, 1.05, 'metal', {}, 0.05);
-      W.emitters.push({ p: m4xf(m, [2.6, 1.8, 0]), type: 'smoke', rate: 4 });
-      W.emitters.push({ p: m4xf(m, [2.6, 1.7, 0]), type: 'fire', rate: 10 });
     }
     // sandbag emplacement (U shape) near barn side of street
     const sandU = (cx, cz) => {
@@ -4505,7 +4501,7 @@ async function buildForest(prog) {
   if (!P.shaft) P.shaft = program(SHAFT_VS, SHAFT_FS);
   Object.assign(FENV, RW.cur.env);
   await step(() => pr(0.58, 'تشكيل الأرض: الطريق والجدول والحفر والخنادق…'));
-  W.boxes = []; W.emitters = []; W.decals = []; W.spawns = { A: [], B: [] }; W.bounds = FL.bounds.slice();
+  W.boxes = []; W.decals = []; W.spawns = { A: [], B: [] }; W.bounds = FL.bounds.slice();
   TERR.on = true; buildTerrain();
   const ch = () => ({ G: NOGEO, F: NOGEO, F2: NOGEO });
   await step(() => { pr(0.62, 'بناء المنشرة وكوخ الحطّاب والمخبأ…'); buildMill(ch); buildCabin(ch); buildPillbox(ch); buildTeeth(ch); buildTrenches(ch); buildBridge(ch);
@@ -4603,12 +4599,12 @@ function forestTick(dt) {
 // ---- choosing the map: each one built once, kept, and swapped in whole (collision, navigation, light, look) ----
 const MAPS = { cur: 'village', st: {}, names: { village: 'قرية سان-لوران', hurtgen: 'غابة هورتغن', market: 'سوبر ماركت ليبرتي' } };
 function mapSnapshot() {
-  return { boxes: W.boxes, mesh: W.mesh, spawns: W.spawns, emitters: W.emitters, decals: W.decals, bounds: W.bounds, nav: { nodes: NAV.nodes, grid: NAV.grid, ok: NAV.ok },
+  return { boxes: W.boxes, mesh: W.mesh, spawns: W.spawns, decals: W.decals, bounds: W.bounds, nav: { nodes: NAV.nodes, grid: NAV.grid, ok: NAV.ok },
     grid: { x0: GRID.x0, z0: GRID.z0, nx: GRID.nx, nz: GRID.nz, cells: GRID.cells }, env: { sunDir: ENV.sunDir, sunCol: ENV.sunCol, sky: ENV.sky, gnd: ENV.gnd, fog: ENV.fog, fogDen: ENV.fogDen, zen: ENV.zen, hor: ENV.hor },
     terr: TERR.on, light: LIGHT_VP, tex: TEXARR };
 }
 function mapRestore(s, name) {
-  Object.assign(W, { boxes: s.boxes, mesh: s.mesh, spawns: s.spawns, emitters: s.emitters, decals: s.decals, bounds: s.bounds });
+  Object.assign(W, { boxes: s.boxes, mesh: s.mesh, spawns: s.spawns, decals: s.decals, bounds: s.bounds });
   NAV.nodes = s.nav.nodes; NAV.grid = s.nav.grid; NAV.ok = s.nav.ok; Object.assign(GRID, s.grid); Object.assign(ENV, s.env);
   TERR.on = s.terr; LIGHT_VP = s.light; FOR.on = name === 'hurtgen'; if (s.tex) TEXARR = s.tex;
 }
@@ -6252,7 +6248,7 @@ async function buildMarket(prog) {
   prog && prog(0.85, 'طرق الجنود بين الممرات…');
   await step(() => {
     if (!rw) { W.mesh = worldChunked(geo.G.v); MKT.em = geo.GE.build(); MKT.fanMesh = mktFanMesh(); } MKT.glass = mktGlassMesh(geo.panes);
-    W.spawns = geo.spawns; W.emitters = []; W.decals = [];
+    W.spawns = geo.spawns; W.decals = [];
     MKT.navB = true; buildNav(); MKT.navB = false;
     for (const d of MKT.doors) { mktDoorBoxes(d); mktDoorMats(d); }
     // a door under the roof can never throw a shadow the sun would show: only doors the sun can reach are drawn into the
@@ -7480,16 +7476,6 @@ function updateFX(dt) {
   }
   updateSmokeTrails(dt); gxUpdate(dt);
   for (const d of FX.decals) { d.t += dt; if (d.grow) d.s = lerp(d.s0 ?? d.s, d.s1, clamp(d.t / d.grow, 0, 1)); }
-  // emitters
-  for (const e of W.emitters) {
-    e.acc = (e.acc || 0) + dt * e.rate;
-    while (e.acc > 1) {
-      e.acc -= 1;
-      if (e.type === 'fire') spawnP({ p: vadd(e.p, [rand(-0.4, 0.4), 0, rand(-0.4, 0.4)]), v: [rand(-0.2, 0.2), rand(1, 2.2), rand(-0.2, 0.2)], life: rand(0.4, 0.8), s0: rand(0.3, 0.5), s1: 0.1, spr: SPR.FIRE, c: [1, 0.55, 0.2, 0.9], add: true });
-      else spawnP({ p: vadd(e.p, [rand(-0.3, 0.3), 0, rand(-0.3, 0.3)]), v: [rand(0.3, 0.8), rand(1.2, 2), rand(-0.2, 0.4)], life: rand(5, 8), s0: 0.6, s1: rand(3, 5), spr: SPR.SMOKE, c: [0.13, 0.12, 0.11, 0.55], drag: 0.2 });
-    }
-    if (e.type === 'fire' && Math.random() < 0.5) LIGHTS.push({ p: vadd(e.p, [0, 0.5, 0]), c: [1, 0.5, 0.2], i: rand(3, 5), t: 0, life: 0.1 });
-  }
   // drifting ash near camera
   while (FX.ash.length < 50) FX.ash.push({ p: vadd(CAM.p, [rand(-12, 12), rand(-1, 6), rand(-12, 12)]), v: [rand(0.2, 0.6), rand(-0.25, -0.05), rand(-0.1, 0.3)], ph: rand(0, TAU) });
   for (const a of FX.ash) {
