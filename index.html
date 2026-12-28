@@ -2109,7 +2109,7 @@ async function rwLoad(name, prog) {
   const S = { name, jobs: [], done: [], f }, pr = (a, b) => (x) => prog && prog(at = a + (b - a) * x); let at = 0; RW.tick = prog ? () => prog(at) : null;
   let got = 0; const need = [f.map, f.lm, f.lo, ...(RW.skies[f.sky] ? [] : [f.sky])], [M, L, O, Y] = await Promise.all(need.map(async (x) => { const r = await rwJson(x); pr(0, .7)(++got / need.length); return r; }));
   S.size = M.size; S.mats = M.mats; S.ground = M.ground; S.gsize = M.gsize; S.gbox = M.gbox;
-  S.mesh = rwVerts(M.mesh); rwCells(S, M.mesh); await rwIdle(); if (M.cards) await rwCards(S, M.cards); if (M.parts) { S.parts = rwVerts(M.parts); S.parts.at = {}; for (const [k, a, b] of M.parts.list) S.parts.at[k] = [a, b]; } if (M.goods) S.goods = M.goods; if (M.wheel) S.wheel = rwVerts(M.wheel, M.wheelMats); if (M.grass) await rwGrass(S, M.grass); await rwProbes(S, M.probes); pr(0, .8)(1); await rwIdle();
+  M.mesh.cut = !inn && !M.mesh.ground && !!M.mesh.r; S.mesh = rwVerts(M.mesh); rwCells(S, M.mesh); await rwIdle(); if (M.cards) await rwCards(S, M.cards); if (M.parts) { S.parts = rwVerts(M.parts); S.parts.at = {}; for (const [k, a, b] of M.parts.list) S.parts.at[k] = [a, b]; } if (M.goods) S.goods = M.goods; if (M.wheel) S.wheel = rwVerts(M.wheel, M.wheelMats); if (M.grass) await rwGrass(S, M.grass); await rwProbes(S, M.probes); pr(0, .8)(1); await rwIdle();
   S.tx = { lm: M.lm, mats: M.mats, fol: M.cards ? M.fol || ['fol0', 'fol1', 'fol2', 'fol3', 'fol4', 'fol5', 'fol6', 'fol7'] : null }; S.env = f.env;
   S.sky = RW.skies[f.sky] || (RW.skies[f.sky] = await rwPic(4096, 1024, gl.CLAMP_TO_EDGE, Y.a)); gl.activeTexture(gl.TEXTURE9); gl.bindTexture(gl.TEXTURE_2D, S.sky); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.activeTexture(gl.TEXTURE0);
   await rwTex(S, L, O, pr(.8, .95)); if (inn) { await rwIdle(); rwInPrograms(); }
@@ -2128,6 +2128,19 @@ async function rwTex(S, L, O, step) {
 const rwTight = () => !rwAstc() || SSL.lite || (IS_TOUCH && (navigator.deviceMemory || 8) <= 4);
 function rwRest(name) { if (rwTight()) for (const n in RW.sets) { const S = RW.sets[n]; if (n === name || !S || S.asleep) continue; S.asleep = true; S.sharp = false; for (const k of ['mat', 'fol']) if (S[k]) S[k].c.dead = S[k].n.dead = true; for (const t of S.born) gl.deleteTexture(t); S.born = []; } }
 async function rwWake(name, prog) { const S = RW.sets[name]; if (!S || !S.asleep) return; const [L, O] = await Promise.all([rwJson(S.f.lm), rwJson(S.f.lo)]); prog && prog(.5); S.asleep = false; await rwTex(S, L, O, x => prog && prog(.5 + .5 * x)); }
+// the ground's triangles go behind the others in every cell (each keeps its order of size), so both get their own shader
+function rwSplit(m, X, U8) {
+  const nb = m.r.length + 1, T = [], G = [];
+  for (const c of m.chunks) {
+    const f = c[0], on = [], gn = []; let k = 0; T.length = 0;
+    for (let b = 0, i = 0; b < nb; b++) {
+      for (; i < c[1 + b]; i += 3) { const a = X[f + i], q = X[f + i + 1], r = X[f + i + 2]; if (U8[a * 32 + 30]) T.push(a, q, r); else { X[f + k] = a; X[f + k + 1] = q; X[f + k + 2] = r; k += 3; } }
+      on.push(k); gn.push(T.length);
+    }
+    X.set(T, f + k); if (T.length) G.push([f + k, gn, ...c.slice(1 + nb, 7 + nb)]); for (let b = 0; b < nb; b++) c[1 + b] = on[b];
+  }
+  m.ground = G;
+}
 function rwVerts(m, map) {   // map: the piece has its own list of materials
   const n = m.nv, B = new ArrayBuffer(n * 32), F = new Float32Array(B), I8 = new Int8Array(B), I16 = new Int16Array(B), U16 = new Uint16Array(B), U8 = new Uint8Array(B);
   let a = rwDelta(m.p, n, 3); for (let i = 0; i < n; i++) { F[i * 8] = a[i * 3] / 2048; F[i * 8 + 1] = a[i * 3 + 1] / 2048; F[i * 8 + 2] = a[i * 3 + 2] / 2048; }
@@ -2137,6 +2150,7 @@ function rwVerts(m, map) {   // map: the piece has its own list of materials
   a = rwDelta(m.c, n, 4); for (let i = 0; i < n; i++) { const o = i * 32 + 24, q = i * 4; U8[o] = a[q]; U8[o + 1] = a[q + 1]; U8[o + 2] = a[q + 2]; U8[o + 3] = a[q + 3]; }
   a = rwDelta(m.l, n, 3); for (let i = 0; i < n; i++) { const o = i * 32 + 28, q = i * 3; U8[o] = map ? map[a[q]] : a[q]; U8[o + 1] = map ? map[a[q + 1]] : a[q + 1]; U8[o + 2] = a[q + 2]; }
   const ib = m.i, N = m.ni, X = new Uint32Array(N); for (let i = 0, hw = 0; i < N; i++) { const v = hw - (ib[i] | ib[N + i] << 8 | ib[2 * N + i] << 16 | ib[3 * N + i] << 24); X[i] = v; if (v >= hw) hw = v + 1; }
+  if (m.cut) rwSplit(m, X, U8);
   const vao = gl.createVertexArray(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, B, gl.STATIC_DRAW);
   const at = (l, k, t, nm, o) => { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, k, t, nm, 32, o); }; at(0, 3, gl.FLOAT, false, 0); at(1, 4, gl.BYTE, true, 12); at(2, 2, gl.SHORT, false, 16); at(3, 2, gl.UNSIGNED_SHORT, true, 20); at(4, 4, gl.UNSIGNED_BYTE, true, 24); gl.enableVertexAttribArray(5); gl.vertexAttribIPointer(5, 4, gl.UNSIGNED_BYTE, 32, 28);
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, X, gl.STATIC_DRAW); gl.bindVertexArray(null);
@@ -2212,8 +2226,8 @@ function rwDraw() {
   const S = RW.cur, M = CAM.vp, st = RW.stat; rwPrograms(); rwBindAll(S); gl.disable(gl.CULL_FACE); if (st) st.tris = st.calls = 0;
   // small things too far away to see are left out: each cell holds its pieces sorted by size
   const world = (p) => { const u = rwUniforms(p, M); rwBind(S, 'mat'); if (u.uGL) { gl.uniform4fv(u.uGL, S.ground || [0, 0, 0, 0]); gl.uniform4fv(u.uGS, S.gsize || [1, 1, 1, 1]); gl.uniform4fv(u.uGB, S.gbox || [0, 0, 1, 1]); } if (u.uMet) gl.uniform1fv(u.uMet, S.met); if (u.uWet) gl.uniform1f(u.uWet, S.env.wet ?? 1); if (u.uDbg) gl.uniform1f(u.uDbg, RW.dbg || 0); gl.bindVertexArray(S.mesh.vao); };
-  { world(S.gchunks ? P.rwo : P.rw); const K = RW.lodK * (R.h / 1080) * (1.2 / (CAM.fovY || 1.2));
-    for (const c of rwOrder(S.chunks, M, RWL[0])) { let b = c.n.length - 1; while (b > 0 && c.d > S.lodR[b - 1] * K) b--; if (!c.n[b]) continue; gl.drawElements(gl.TRIANGLES, c.n[b], gl.UNSIGNED_INT, c.first * 4); if (st) { st.tris += c.n[b] / 3; st.calls++; } } }
+  const K = RW.lodK * (R.h / 1080) * (1.2 / (CAM.fovY || 1.2)), cells = (L) => { for (const c of rwOrder(L, M, RWL[0])) { let n = c.n; if (n.length) { let b = n.length - 1; while (b > 0 && c.d > S.lodR[b - 1] * K) b--; n = n[b]; } if (!n) continue; gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_INT, c.first * 4); if (st) { st.tris += n / 3; st.calls++; } } };
+  world(S.gchunks ? P.rwo : P.rw); cells(S.chunks);
   if (S.wheel) rwWheel(S, M);
   rwBind(S, 'fol'); gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
   { rwUniforms(P.rwc, M); gl.bindVertexArray(S.cards.vao); const K2 = RW.lodK * 0.085 * (1.2 / (CAM.fovY || 1.2)); /* half of the twigs are left out further off */ for (const c of rwOrder(S.cchunks, M, RWL[1])) { const n = c.d > K2 ? c.near : c.n; if (!n) continue; gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_INT, c.first * 4); if (st) { st.tris += n / 3; st.calls++; } } }
@@ -2225,7 +2239,7 @@ function rwDraw() {
   }
   gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
   // the ground comes last: trunks, logs, leaves and grass already hide much of it
-  if (S.gchunks) { world(P.rwgd); for (const c of rwOrder(S.gchunks, M, RWL[0])) { gl.drawElements(gl.TRIANGLES, c.n, gl.UNSIGNED_INT, c.first * 4); if (st) { st.tris += c.n / 3; st.calls++; } } }
+  if (S.gchunks) { world(P.rwgd); cells(S.gchunks); }
   gl.enable(gl.CULL_FACE); gl.bindVertexArray(null);
 }
 function rwDrawSky(inv) { if (!P.rws) rwPrograms(); rwBindAll(RW.cur); const u = rwUniforms(P.rws, CAM.vp); gl.uniformMatrix4fv(u.uInvVP, false, inv); if (u.uCloud) gl.uniform1f(u.uCloud, RW.cur.env.cloud || 0); gl.bindVertexArray(P.skyVao); gl.drawArrays(gl.TRIANGLES, 0, 3); }
@@ -6015,6 +6029,19 @@ function mktDoorMats(d) {
     lf.m = m4trs(p, lf.yaw + mktLeafAng(d, lf, s) * k * PI / 2 * 0.96, 0, 0);
   }
 }
+// the leaf a bullet or an arrow struck at p (n: the face it struck, or the way it flew), and the place in the leaf's own frame:
+// what is stuck there swings with the door
+function mktOnLeaf(p, n) {
+  if (!MKT.on) return null;
+  for (const d of MKT.doors) {
+    if (Math.abs(p[0] - d.ctr[0]) > 2 || Math.abs(p[2] - d.ctr[2]) > 2 || p[1] < d.lo || p[1] > d.hi) continue;
+    for (const lf of d.leaves) {
+      const M = m4invRigid(lf.m), q = m4xf(M, p), v = m4xd(M, n);
+      if (q[0] > 0 && q[0] < lf.w && Math.abs(q[2]) < 0.13 && Math.abs(v[2]) > 0.3) return { lf, p: q, d: v, t: DOOR_LOOK[d.look].t / 2 };
+    }
+  }
+  return null;
+}
 const mktOverlap = (b, x) => b.p[0] + b.r > x.min[0] && b.p[0] - b.r < x.max[0] && b.p[2] + b.r > x.min[2] && b.p[2] - b.r < x.max[2] && b.p[1] < x.max[1] && b.p[1] + b.h > x.min[1];
 // is anybody standing where the shut door would be?
 function mktDoorBlocked(d) {
@@ -7128,7 +7155,8 @@ function spawnP(o) {
 function addDecal(p, n, s, spr, c, o = {}) {
   if (FX.decals.length >= MAXDEC) FX.decals.shift();
   if (RW.cur) { const l = rwLit(p, n); c = [c[0] * l, c[1] * l, c[2] * l, c[3]]; }
-  FX.decals.push(Object.assign({ p: p.slice(), n: n.slice(), s, spr, c, rot: rand(0, TAU), t: 0, grow: 0, s1: s }, o));
+  const on = mktOnLeaf(p, n); if (on) on.p[2] = Math.sign(on.d[2]) * on.t;
+  FX.decals.push(Object.assign({ p: p.slice(), n: n.slice(), s, spr, c, rot: rand(0, TAU), t: 0, grow: 0, s1: s, on }, o));
 }
 function spawnTracer(a, b, col = [1, 0.75, 0.4], speed = 380, w = 0.022) {
   const L = vdist(a, b); if (L < 1) return;
@@ -7571,6 +7599,7 @@ function buildFXQuads() {
   // decals
   const all = W.decals.concat(FX.decals, rwpShade());
   for (const d of all) {
+    if (d.on) { d.p = m4xf(d.on.lf.m, d.on.p); d.n = m4xd(d.on.lf.m, d.on.d); }   // on a door's leaf
     const n = d.n, t1 = vnorm(vcross(n, Math.abs(n[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0])), t2 = vcross(n, t1);
     const cr = Math.cos(d.rot || 0) * d.s, sr = Math.sin(d.rot || 0) * d.s;
     const ax = vadd(vscale(t1, cr), vscale(t2, sr)), ay = vadd(vscale(t1, -sr), vscale(t2, cr));
@@ -18541,7 +18570,8 @@ function lbHitWorld(a, wh, d) {
     return;
   }
   const depth = kind === 'soft' ? 0.07 + 0.16 * a.pw : 0.03 + 0.07 * a.pw;
-  a.stuck = { p: vmad(wh.p, d, depth), d, t0: a.t }; a.t = 0; a.vo = [0, 0, 0];
+  a.stuck = { p: vmad(wh.p, d, depth), d, t0: a.t, on: mktOnLeaf(wh.p, d) }; a.t = 0;
+  if (a.stuck.on) a.stuck.on.p = vmad(a.stuck.on.p, a.stuck.on.d, depth); a.vo = [0, 0, 0];
   lbImpactFX(wh.p, wh.n, mat, d, a.pw);
   sfx(kind === 'wood' ? 'lb_wood' : 'lb_soft', { pos: wh.p, vol: 0.85, ref: 2.8, roll: 1.25, rate: rand(0.94, 1.06), norand: true });
   // the thud is heard by anyone near it (a way to draw a sentry off)
@@ -18560,6 +18590,7 @@ function drawArrows() {
   for (const a of ARROWS) {
     let tip, d;
     if (a.stuck) {
+      const on = a.stuck.on; if (on) { a.stuck.p = m4xf(on.lf.m, on.p); a.stuck.d = m4xd(on.lf.m, on.d); }
       tip = a.stuck.p; d = a.stuck.d;
       // the shaft shudders after it goes in, pivoting about its buried point (longer and wider in timber: the twang)
       const w = a.t < 0.9 ? Math.sin(a.t * 72) * Math.exp(-a.t / 0.16) * 0.06 * a.pw : 0;
@@ -21762,9 +21793,9 @@ function showEnd() {
   } else {
     // free-for-all: standings, best first
     const st = GAME.mode === 'online' && NET.roundEnd ? NET.roundEnd.st : ENTS.map(x => ({ name: x.isPlayer ? 'أنت' : x.name, k: x.kills, me: !!x.isPlayer })).sort((a, b) => b.k - a.k || (a.me ? -1 : 1));
-    const win = st[0] && st[0].me;
-    t.textContent = win ? 'انتصار!' : 'هزيمة'; t.className = win ? 'win' : 'lose';
-    sub.textContent = `الفائز: ${st[0] ? st[0].name : '—'} بـ ${st[0] ? st[0].k : 0} قتل\n` + st.slice(0, 6).map((x, i) => `${i + 1}. ${x.name} ${x.k}`).join('   ·   ') + (GAME.mode === 'online' ? '\nالجولة التالية تبدأ بعد ثوانٍ…' : '');
+    const top = st[0] ? st[0].k : 0, lead = st.filter(x => x.k === top), tie = lead.length > 1, win = lead.some(x => x.me);
+    t.textContent = win ? (tie ? 'تعادل' : 'انتصار!') : 'هزيمة'; t.className = win ? (tie ? '' : 'win') : 'lose';
+    sub.textContent = (tie ? `تعادل في الصدارة بـ ${top} قتل\n` : `الفائز: ${st[0] ? st[0].name : '—'} بـ ${top} قتل\n`) + st.slice(0, 6).map((x, i) => `${i + 1}. ${x.name} ${x.k}`).join('   ·   ') + (GAME.mode === 'online' ? '\nالجولة التالية تبدأ بعد ثوانٍ…' : '');
   }
   $('stK').textContent = PLY.ent.kills; $('stD').textContent = PLY.ent.deaths; $('stA').textContent = (PLY.shots ? Math.round(PLY.hits / PLY.shots * 100) : 0) + '%'; $('stH').textContent = PLY.heads;
   $('hud').classList.remove('on'); $('touch').classList.remove('on');
@@ -23181,6 +23212,10 @@ Object.assign(window.__G, { RW, RWA, rwLight, rwEye });   // the realistic world
 <script>SSL.start();</script>
 <script>
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !window.claude && window.top === window.self)
-  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => { }));
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').then(() => setTimeout(async () => {
+    // saved copies of files the game no longer has (the soldier, forest, hands and guns from before the realistic update)
+    const old = /\/(ch49|hurtgen|hands[234]?|hcog)\/|\/webley\/(?!webley_snd)|\/bow\/(limb_[cn]|riser_[cn]|takedown)\.|\/data\/(mp40|thompson)\./;
+    try { const c = await caches.open('ss-v1'); for (const k of await c.keys()) if (old.test(k.url)) await c.delete(k); } catch (e) { }
+  }, 20000)).catch(() => { }));
 </script>
 </body></html>
