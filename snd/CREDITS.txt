@@ -1,0 +1,48 @@
+Silent Shell: footsteps (steps_1.json) and echo (space_1.json)
+
+space_1.json: made for the game (impulse responses computed from its own maps); no recordings used.
+
+steps_1.json: cut from these recordings on freesound.org. Changes made: single steps cut out, background noise lowered,
+levelled, equalised, a low thud (Disagree) laid under the thin outdoor ones.
+
+ChristopherJngs - CC0 1.0
+  "Splashing Footsteps Shallow Water" https://freesound.org/people/ChristopherJngs/sounds/861369/
+  "Splashing Stomps Impacts Shallow Water" https://freesound.org/people/ChristopherJngs/sounds/861370/
+Joao_Janz - CC0 1.0
+  Boots Dirt Footstep, Boots Slow Dirt Footstep, Boots Gravel Footstep, Boots Soft Gravel Footstep and Footsteps_* (grass+dirt, leaves, dry dirt), freesound sounds 504191, 504192, 504193, 504194, 504195, 504196, 504197, 504201, 504209, 504210, 504211, 504214, 504215, 504216, 504218, 504219, 504220, 504221, 504222, 504223, 504224, 504227, 504229, 504230, 504232, 504234, 504235, 504240, 504244, 504245, 504246, 504247, 504248, 504249, 504250, 504253, 504254, 504255, 504256, 504257, 504258, 504259, 504261, 504262, 504264, 504268, 504274, 504277, 504278, 504280, 504304, 504307, 504308, 504309, 504310, 504311, 504327, 504329, 504331, 504338, 504343, 504362, 504364, 504366, 504367, 571932, 571933, 571935, 571936, 571937, 571938, 571939, 571941, 571956, 571957, 571958, 571960, 571961
+Nox_Sound - CC0 1.0
+  "Footsteps_Mountain_Boots_Gritty_Ground_Stones_Pebbles_Mono.wav" https://freesound.org/people/Nox_Sound/sounds/543806/
+SoftDistortionFX - CC0 1.0
+  "Metal Footsteps" https://freesound.org/people/SoftDistortionFX/sounds/398937/
+Vrymaa - CC0 1.0
+  "Footsteps Moss - Forest, walk, jog & run" https://freesound.org/people/Vrymaa/sounds/770095/
+  "Footsteps Gravel Stones - Walk" https://freesound.org/people/Vrymaa/sounds/825854/
+YannSauvin - CC0 1.0
+  "Boots on metal stairs" https://freesound.org/people/YannSauvin/sounds/777604/
+aglinder - CC0 1.0
+  "Footsteps Water 01" https://freesound.org/people/aglinder/sounds/265582/
+sturmankin - CC0 1.0
+  "ceramic_17c_boots_run.wav" https://freesound.org/people/sturmankin/sounds/272099/
+  "ceramic_17a_boots_walk.wav" https://freesound.org/people/sturmankin/sounds/272123/
+  "concrete_17a_boots_walk.wav" https://freesound.org/people/sturmankin/sounds/272253/
+  "concrete_17c_boots_run.wav" https://freesound.org/people/sturmankin/sounds/272301/
+  "lino_17a_boots_walk.wav" https://freesound.org/people/sturmankin/sounds/272505/
+  "lino_17c_boots_run.wav" https://freesound.org/people/sturmankin/sounds/272556/
+  "paving_17a_boots_walk.wav" https://freesound.org/people/sturmankin/sounds/273071/
+  "paving_17c_boots_run.wav" https://freesound.org/people/sturmankin/sounds/273116/
+  "wood_17a_boots_walk.wav" https://freesound.org/people/sturmankin/sounds/273373/
+  "wood_17c_boots_run.wav" https://freesound.org/people/sturmankin/sounds/273399/
+  "soil_17b_boots_shuffle_tap.wav" https://freesound.org/people/sturmankin/sounds/278923/
+vaal01 - CC0 1.0
+  "Earthy footsteps in combat boots, varying speed (Royalty free!)" https://freesound.org/people/vaal01/sounds/832849/
+Disagree - CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+  "Running on ground" https://freesound.org/people/Disagree/sounds/433725/
+InspectorJ - CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+  "Footsteps, Dry Twigs, A.wav" https://freesound.org/people/InspectorJ/sounds/419052/
+JasonElrod - CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/)
+  "Branch Snap.aif" https://freesound.org/people/JasonElrod/sounds/85433/
+Uminari - CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+  "Rolling Rocks 04" https://freesound.org/people/Uminari/sounds/389717/
+  "Rolling Rocks 02" https://freesound.org/people/Uminari/sounds/389719/
+  "Rolling Rocks 06" https://freesound.org/people/Uminari/sounds/389724/
+  "Rolling Rocks 09" https://freesound.org/people/Uminari/sounds/389728/

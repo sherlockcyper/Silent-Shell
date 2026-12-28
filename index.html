@@ -548,6 +548,7 @@ body.touch #ammo .m{font-size:20px}body.touch #ammo .r{font-size:11px}
         <div class="sg" data-g="snd">
           <div class="sec"><h3>مستوى الصوت</h3><div class="rng"><input id="mVol" type="range" min="0" max="1" step="0.05" aria-label="مستوى الصوت"><span class="num" id="mVolV"></span></div></div>
           <div class="sec"><h3>صوت إطلاق النار</h3><div class="rng"><input id="mGvol" type="range" min="0.4" max="1.6" step="0.05" aria-label="صوت إطلاق النار"><span class="num" id="mGvolV"></span></div></div>
+          <div class="sec"><h3>الصوت ثلاثي الأبعاد <small>أوضح بالسماعات</small></h3><div class="chips" id="ear3dS"></div></div>
           <div class="sec"><h3>صوت البيئة المحيطة</h3><div class="rng"><input id="mAvol" type="range" min="0" max="2" step="0.05" aria-label="صوت البيئة المحيطة"><span class="num" id="mAvolV"></span></div></div>
           <div class="sec"><h3>موسيقى الصفحة الرئيسية</h3><div class="rng"><input id="mvol" type="range" min="0" max="1.5" step="0.05" value="1" aria-label="موسيقى الصفحة الرئيسية"><span class="num" id="mvolV">100</span></div></div>
           <div class="sec"><h3>أصوات القوس</h3><div class="chips" id="lbSndS"></div></div>
@@ -675,7 +676,7 @@ body.touch #ammo .m{font-size:20px}body.touch #ammo .r{font-size:11px}
 // The page itself is small; the big data files come here one piece at a time, with a percentage, a time limit on a stalled
 // connection and retries. A phone whose download breaks off gets a message and a retry button instead of a frozen screen.
 window.SSL = (() => {
-  const FILES = /*DATA*/[["data/anim.9324157da6.json",776216],["data/ch49.42130266b6.json",2522791],["data/spc.14444af433.json",26706],["data/mp40.aa99efcd53.json",1299236],["data/pu.a18f800ac5.json",2095266],["data/nydar.805d606ad8.json",2109846],["data/snd0.a72245fa1f.json",1629712],["data/snd1.b6eb783463.json",1137266],["data/snd2.f179c31303.json",1534042],["data/snd3.f9e64b6e42.json",1624387],["data/thompson.ae6d9db6e5.json",847800]]/*END*/;
+  const FILES = /*DATA*/[["data/anim.9324157da6.json",776216],["data/ch49.42130266b6.json",2522791],["data/spc.14444af433.json",26706],["data/mp40.aa99efcd53.json",1299236],["data/pu.a18f800ac5.json",2095266],["data/nydar.805d606ad8.json",2109846],["data/thompson.ae6d9db6e5.json",847800],["data/snd0.a72245fa1f.json",1629712],["data/snd1.76a3196129.json",1634738],["data/snd2.396af6560b.json",1641544],["data/snd3.a183b47d9e.json",10950]]/*END*/;
   const S = { lite: false, bad: 0, data: null, done: false }, $ = (id) => document.getElementById(id), LS = (f) => { try { return f(localStorage); } catch (e) { return null; } };
   S.ios = /iPhone|iPod|iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
   // Did the last start on this device die half way (iOS closes a page that takes too much memory, without a word)?
@@ -1815,9 +1816,10 @@ const rwIdle = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 
 async function rwPic(w, h, wrap, blocks, file) {
   const A = rwAstc(), T = gl.TEXTURE_2D, t = gl.createTexture(), im = blocks ? null : await createImageBitmap(await SSL.get('rw/' + file), RWI), n = im ? 1 : blocks.length;
   gl.activeTexture(gl.TEXTURE9); gl.bindTexture(T, t); rwPlain();
+  const iw = im ? im.width : 0, ih = im ? im.height : 0;
   if (im) { gl.texStorage2D(T, 1, gl.RGBA8, im.width, im.height); gl.texSubImage2D(T, 0, 0, 0, im.width, im.height, gl.RGBA, gl.UNSIGNED_BYTE, im); im.close && im.close(); }
   else { const f = A ? A.COMPRESSED_RGBA_ASTC_6x6_KHR : gl.RGBA8; gl.texStorage2D(T, n, f, w, h); blocks.forEach((b, i) => { const x = Math.max(1, w >> i), y = Math.max(1, h >> i); if (A) gl.compressedTexSubImage2D(T, i, 0, 0, x, y, f, b); else gl.texSubImage2D(T, i, 0, 0, x, y, gl.RGBA, gl.UNSIGNED_BYTE, b); }); }
-  rwParam(T, wrap, 1, n > 1); gl.activeTexture(gl.TEXTURE0); return t;
+  rwParam(T, wrap, 1, n > 1); gl.activeTexture(gl.TEXTURE0); if (im) t.size = [iw, ih]; return t;
 }
 // -- shaders --
 const RW_VS = `#version 300 es
@@ -6420,92 +6422,6 @@ function mktHumStop() {
   MKAU.live = [];
 }
 
-// ---- the sound of rooms ----
-// Two convolvers crossfade when the room changes. Each impulse response is made for the room: early reflections at the
-// distances the probe measured (each from its side), then a dense tail whose highs die faster than its lows, as long
-// as the room's reverberation time. Class by size (and by the store's room, where we know it).
-const ROOMAC = { cls: '', want: '', since: 0, a: null, b: null, ga: null, gb: null, cur: 0, k: 1, tail: 0.35, irs: {} };
-const ROOM_CLS = {
-  closet: { rt: 0.35, hf: 6000, er: 1.0, lvl: 0.7, k: 0.75, tail: 0.15, soft: 6000 },
-  small: { rt: 0.5, hf: 5000, er: 0.9, lvl: 0.8, k: 0.9, tail: 0.2, soft: 5000 },
-  room: { rt: 0.75, hf: 4200, er: 0.8, lvl: 0.85, k: 1.0, tail: 0.25, soft: 4500 },
-  tile: { rt: 1.05, hf: 7500, er: 1.0, lvl: 0.95, k: 1.25, tail: 0.25, soft: 7000 },
-  stock: { rt: 1.2, hf: 3800, er: 0.75, lvl: 0.95, k: 1.3, tail: 0.3, soft: 3800 },
-  hall: { rt: 1.9, hf: 3600, er: 0.6, lvl: 1.0, k: 1.6, tail: 0.42, soft: 3500 },
-  // the supermarket (60 x 40 m, a low tin ceiling, shelves full of goods that soak the sound up): the walls answer once,
-  // softly, and it is gone in about a second. soft: reflections come back blurred and dull, as off shelves, not as clicks (Hz where their top is cut; every room has it, the harder its walls the higher)
-  shop: { rt: 1.15, hf: 3000, er: 0.85, lvl: 0.85, k: 1, tail: 0.3, soft: 3200 },
-  shopBack: { rt: 0.8, hf: 2800, er: 0.8, lvl: 0.8, k: 1, tail: 0.25, soft: 3000 }
-};
-// how much of each sound the supermarket's rooms give back (light: the report itself stays dry and in front)
-const MKECHO = { on: 1, gun: 0.14, bot: 0.18, blast: 0.24, room: { shop: 1, shopBack: 0.85, tile: 0.55, room: 0.6, small: 0.5, closet: 0.35 } };
-const mktEcho = (k) => MKECHO.on * k * (MKECHO.room[ROOMAC.cls] ?? 0.6);
-function roomAcBuild(ctx, master) {
-  AU.revIn = ctx.createGain();
-  const eq1 = ctx.createBiquadFilter(); eq1.type = 'lowshelf'; eq1.frequency.value = 160; eq1.gain.value = 3;   // the room's body
-  const eq2 = ctx.createBiquadFilter(); eq2.type = 'highshelf'; eq2.frequency.value = 7000; eq2.gain.value = -3;
-  const out = ctx.createGain(); out.gain.value = 0.8; ROOMAC.out = out;
-  ROOMAC.a = ctx.createConvolver(); ROOMAC.b = ctx.createConvolver(); ROOMAC.a.normalize = false; ROOMAC.b.normalize = false;
-  ROOMAC.ga = ctx.createGain(); ROOMAC.gb = ctx.createGain(); ROOMAC.ga.gain.value = 1; ROOMAC.gb.gain.value = 0;
-  ROOMAC.a.buffer = roomIR(ctx, 'room', null); ROOMAC.cls = 'room'; ROOMAC.cur = 0;
-  AU.revIn.connect(ROOMAC.a); AU.revIn.connect(ROOMAC.b); ROOMAC.a.connect(ROOMAC.ga); ROOMAC.b.connect(ROOMAC.gb);
-  ROOMAC.ga.connect(eq1); ROOMAC.gb.connect(eq1); eq1.connect(eq2); eq2.connect(out); out.connect(master);
-}
-function roomIR(ctx, cls, dists) {
-  const C = ROOM_CLS[cls], sr = ctx.sampleRate, n = Math.floor(sr * Math.min(2.6, C.rt * 1.25)), b = ctx.createBuffer(2, n, sr);
-  const L = b.getChannelData(0), Rr = b.getChannelData(1);
-  // early reflections: one per measured wall (round trip), panned to its side, plus a few second-order ones
-  const er = [];
-  if (dists) dists.forEach((d, i) => { if (d > 0.4 && d < 30) { const a = i / dists.length * TAU; er.push([2 * d / 343, Math.cos(a), 1 / (1 + d * 0.25)]); er.push([2 * d / 343 * 1.9 + 0.003, -Math.cos(a) * 0.5, 0.45 / (1 + d * 0.3)]); } });
-  for (let k = 0; k < 10; k++) er.push([rand(0.004, Math.min(0.06, C.rt * 0.08)), rand(-1, 1), rand(0.3, 0.7)]);
-  for (const [t, pan, a] of er) { const i = Math.floor(t * sr); if (i >= n - 4) continue; const g = a * C.er * (Math.random() < 0.5 ? -1 : 1);
-    L[i] += g * Math.sqrt(0.5 * (1 - pan)) * 1.2; Rr[i] += g * Math.sqrt(0.5 * (1 + pan)) * 1.2; L[i + 1] += g * 0.4 * Math.sqrt(0.5 * (1 - pan)); Rr[i + 1] += g * 0.4 * Math.sqrt(0.5 * (1 + pan)); }
-  for (const ch of [L, Rr]) {   // each reflection smeared over ~5 ms, its top taken off
-    const src = ch.slice(0, Math.min(n, Math.floor(sr * 0.4))), m = Math.floor(sr * 0.005), ker = Array.from({ length: 24 }, (_, i) => [Math.floor((i + Math.random()) / 24 * m), (Math.random() < 0.3 ? -1 : 1) * Math.exp(-i / 9) * 0.45]);
-    const a = 1 - Math.exp(-TAU * C.soft / sr); let y = 0;
-    ch.fill(0); for (let i = 0; i < src.length; i++) if (src[i]) for (const [d, g] of ker) if (i + d < n) ch[i + d] += src[i] * g;
-    for (let i = 0; i < Math.min(n, src.length + m); i++) { y += a * (ch[i] - y); ch[i] = y; }
-  }
-  // late tail: decorrelated noise, -60 dB at rt, highs lost faster than lows, builds up over the first 15-40 ms
-  const dec = 6.9 / C.rt, bu = Math.min(0.04, C.rt * 0.03);
-  for (const [ch, seed] of [[L, 0], [Rr, 1]]) {
-    let y = 0, a = 0;
-    for (let i = 0; i < n; i++) {
-      const t = i / sr; if ((i & 63) === 0) { const fc = 300 + C.hf * Math.exp(-t / (C.rt * 0.35)); a = 1 - Math.exp(-TAU * fc / sr); }
-      y += a * ((Math.random() * 2 - 1) - y);
-      ch[i] += y * Math.exp(-t * dec) * Math.min(1, t / bu) * 0.55;
-    }
-  }
-  // the same loudness for every room, then the room's own level
-  let e = 0; for (let i = 0; i < n; i++) e += L[i] * L[i] + Rr[i] * Rr[i];
-  const k = C.lvl * 0.9 / Math.sqrt(e / 2 || 1); for (let i = 0; i < n; i++) { L[i] *= k; Rr[i] *= k; }
-  return b;
-}
-// called by the probe (four times a second): which room, how big
-function roomAcProbe(indoor, hits, up, now) {
-  if (!ROOMAC.a) return;
-  if (ROOMAC.drop && now > ROOMAC.drop.t) { try { AU.revIn.disconnect(ROOMAC.drop.c); ROOMAC.drop.c.disconnect(); } catch (e) { } ROOMAC.drop = null; }   // the room left behind has faded out
-  let cls = ROOMAC.cls;
-  if (indoor) {
-    const ds = hits.map(h => h ? h.t : 30).sort((a, b) => a - b), med = ds[ds.length >> 1], h = up ? up.t : 3;
-    const room = MKT.on && MKT.ready ? mktRoomAt(MKT.rooms, CAM.p) : null;
-    if (room) cls = room.id === 'sales' ? 'shop' : room.id === 'stock' || room.id === 'prep' ? 'shopBack' : room.id === 'men' || room.id === 'women' ? 'tile' : room.id === 'freezer' || room.id === 'cooler' || room.id === 'jan' ? 'closet' : 'room';
-    else cls = med < 2.2 ? 'closet' : med < 3.6 ? 'small' : med < 7 || h < 3.2 ? 'room' : 'stock';
-  }
-  ROOMAC.k = ROOM_CLS[cls].k; ROOMAC.tail = ROOM_CLS[cls].tail;
-  if (cls === ROOMAC.cls) { ROOMAC.want = ''; return; }
-  if (ROOMAC.want !== cls) { ROOMAC.want = cls; ROOMAC.since = now; return; }
-  if (now - ROOMAC.since < 0.4) return;   // stood there a moment: swap
-  const ctx = AU.ctx, dists = hits.map(h => h ? h.t : 0), ir = roomIR(ctx, cls, dists);
-  // the silent one of the pair is replaced by a fresh convolver with the new room (some browsers refuse a second buffer)
-  const useB = !ROOMAC.cur, old = useB ? ROOMAC.b : ROOMAC.a, gIn = useB ? ROOMAC.gb : ROOMAC.ga, gOut = useB ? ROOMAC.ga : ROOMAC.gb;
-  const old2 = useB ? ROOMAC.a : ROOMAC.b, conv = ctx.createConvolver(); conv.normalize = false; conv.buffer = ir;
-  try { AU.revIn.disconnect(old); old.disconnect(); } catch (e) { }
-  AU.revIn.connect(conv); conv.connect(gIn); if (useB) ROOMAC.b = conv; else ROOMAC.a = conv;
-  gIn.gain.cancelScheduledValues(now); gOut.gain.cancelScheduledValues(now);
-  gIn.gain.setTargetAtTime(1, now, 0.12); gOut.gain.setTargetAtTime(0, now, 0.12);
-  ROOMAC.cur ^= 1; ROOMAC.cls = cls; ROOMAC.want = ''; ROOMAC.drop = { c: old2, t: now + 1.5 };
-}
 const MKT_SND_CREDITS = 'Store doors: Kenney "50 RPG sound effects", rubberduck "100 CC0 SFX #2" (inner doors) (CC0) – OpenGameArt.org';
 
 // ---- the store's polished floor: a real mirror image, blurred by the glaze ----
@@ -7743,9 +7659,15 @@ function audioInit() {
     // reverbs. Convolution is among the heaviest work the audio thread does, so there is ONE outdoor convolver (the
     // map's far-field response): the old courtyard reverb and the echo's rolling tail were two long ones side by side.
     AU.revOut = ctx.createGain(); AU.revOut.gain.value = REVMIX.out;   // the reverb sends
-    AU.rollIn = ctx.createGain(); AU.rollIn.gain.value = 0;             // the echo bus (level set by the probe)
-    AU.wet = ctx.createGain(); AU.wet.connect(master);
-    roomAcBuild(ctx, master);   // indoor reverb: follows the room (two convolvers, crossfaded)
+    AU.rollIn = ctx.createGain();   // shots, already at their level
+    // what the places give back joins the gunfire bus after its volume (its muffle and slow compressor are shared), see 09a_space.js
+    AU.wetBus = ctx.createGain(); AU.wetBus.gain.value = AU.vol; AU.wetBus.connect(AU.gDuck);
+    AU.wet = ctx.createGain(); AU.wet.connect(AU.wetBus);
+    AU.revIn = ctx.createGain(); ROOMAC.out = ctx.createGain(); ROOMAC.out.connect(AU.wetBus);   // the rooms
+    AU.gunRev = ctx.createGain(); AU.gunRev.gain.value = gunFeed(); AU.gO = ctx.createGain(); AU.gI = ctx.createGain(); AU.gI.gain.value = 0;   // shots and blasts into the place
+    AU.gunRev.connect(AU.gO); AU.gunRev.connect(AU.gI); AU.gO.connect(AU.rollIn); AU.gI.connect(AU.revIn);
+    { const p = ctx.createPanner(); p.panningModel = 'HRTF'; }   // the two-ear filters load now, not at the first shot
+    spacePack(); stepsDecode();
     // AU.rev is a crossfader feeding outdoor/indoor reverbs depending on where the listener stands
     AU.rev = ctx.createGain(); AU.revO = ctx.createGain(); AU.revI = ctx.createGain(); AU.revI.gain.value = 0;
     AU.rev.connect(AU.revO); AU.rev.connect(AU.revI); AU.revO.connect(AU.revOut); AU.revI.connect(AU.revIn);
@@ -7764,7 +7686,7 @@ function audioInit() {
 // silent. Behind them a rolling far-field tail per map: in the village the houses, hedgerows and the far hills answer
 // in distinct slaps; in the forest the trunks scatter it into a long dark rumble that rolls away through the trees.
 const GUNMIX = { boost: 1.3, thr: -12, ratio: 2.5 };
-const ECHO = { n: 12, nLite: 8, range: 95, minD: 6, k: 0.62, ref: 14, out: 0.62, outIn: 0.12, roll: { village: 0.2, hurtgen: 0.26 }, rollIn: 0.04, slap: 0.45, send: 0.9, sendRec: 0.6, sendBot: 0.55 };
+const ECHO = { n: 12, nLite: 8, range: 95, minD: 6, k: 0.62, ref: 14, out: 0.62, outIn: 0.1, send: 0.6, sendBot: 0.5 };
 // REVMIX.out: the reverb sends into the unit-energy outdoor IR (0.23 = the level the old normalized courtyard reverb had)
 const REVMIX = { out: 0.23 };
 // AUDIO_LITE: phones and tablets. Fewer echo taps, shorter IRs, fewer voices, a ~30 ms output buffer.
@@ -7795,7 +7717,8 @@ function voiceAdd(src, g, pri) {
 }
 function voiceFade(v, tc) { const t = AU.ctx.currentTime; try { holdAt(v.g.gain, t); v.g.gain.setTargetAtTime(0, t, tc); v.src.stop(t + tc * 6); } catch (e) { } }
 function gunGain() { return AU.vol * GUNMIX.boost * ((typeof GAME !== 'undefined' && GAME.opts.gunVol) || 1); }
-function audioVol() { if (AU.master) AU.master.gain.value = AU.vol; if (AU.gun) AU.gun.gain.value = gunGain(); musSetVol(); }
+function audioVol() { if (AU.master) AU.master.gain.value = AU.vol; if (AU.gun) AU.gun.gain.value = gunGain(); if (AU.gunRev) AU.gunRev.gain.value = gunFeed(); if (AU.wetBus) { AU.wetBus.gain.cancelScheduledValues(0); AU.wetBus.gain.value = AU.vol; } musSetVol(); }
+function gunFeed() { return GUNMIX.boost * ((typeof GAME !== 'undefined' && GAME.opts.gunVol) || 1); }
 // ---- 05m_music.js ----
 // ===== Main-menu music =====
 // "Silent Shell", an original theme in D minor written for this game: a far bugle call over low strings, the tune in the
@@ -7869,58 +7792,30 @@ function echoInit(ctx) {
   AU.echo = ctx.createGain();
   const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 150; hp.Q.value = 0.5; AU.echo.connect(hp);
   AU.echoOut = ctx.createGain(); AU.echoOut.gain.value = ECHO.out; AU.echoOut.connect(AU.gun);
+  // the face of a house is no mirror: windows, frames and corners spread each answer over some 20 ms
+  const sum = ctx.createGain(), sc = ctx.createConvolver(); sc.normalize = false; sc.buffer = scatterIR(ctx); sum.connect(sc); sc.connect(AU.echoOut);
   AU.taps = []; AU.panAt = 0;
   for (let i = 0; i < ECHO.n; i++) {
     const a = i / ECHO.n * TAU, d = ctx.createDelay(1.2), lp = ctx.createBiquadFilter(), g = ctx.createGain(), sp = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
     d.delayTime.value = 0.2; lp.type = 'lowpass'; lp.frequency.value = 3000; lp.Q.value = 0.4; g.gain.value = 0;
-    hp.connect(d); d.connect(lp); lp.connect(g); if (sp) { g.connect(sp); sp.connect(AU.echoOut); } else g.connect(AU.echoOut);
+    hp.connect(d); d.connect(lp); lp.connect(g); if (sp) { g.connect(sp); sp.connect(sum); } else g.connect(sum);
     AU.taps.push({ d, lp, g, sp, dir: [Math.cos(a), 0, Math.sin(a)], dl: 0.2, pan: 0, gv: 0 });
   }
-  hp.connect(AU.rollIn);
-  setRollIR(typeof FOR !== 'undefined' && FOR.on ? 'hurtgen' : 'village');
+}
+function scatterIR(ctx) {
+  const sr = ctx.sampleRate, n = Math.floor(sr * 0.03), b = ctx.createBuffer(2, n, sr), R = mulberry(1707);
+  for (let ch = 0; ch < 2; ch++) {
+    const d = b.getChannelData(ch); let e = 0, y = 0; for (let i = 0; i < n; i++) { const x = (R() < 2600 / sr ? R() * 4 - 2 : 0) * Math.exp(-i / sr / 0.0065) + (i === 18 ? 2.2 : 0); y += (x - y) * 0.62; d[i] = y * Math.min(1, (n - i) / 200); e += d[i] * d[i]; }
+    for (let i = 0; i < n; i++) d[i] /= Math.sqrt(e);
+  }
+  return b;
 }
 // the outdoor convolver: swapped (not doubled) when the map changes
 function setRollIR(kind) {
-  if (!AU.ctx || !AU.rollIn || AU.rollKind === kind) return; AU.rollKind = kind;
-  const old = AU.roll, c = AU.ctx.createConvolver(); c.normalize = false; c.buffer = makeRollIR(AU.ctx, kind);
+  const ir = SPACE.ir && SPACE.ir[kind === 'hurtgen' ? 'forest' : 'village']; if (!AU.ctx || !AU.rollIn || !ir || AU.rollKind === kind) return; AU.rollKind = kind;
+  const old = AU.roll, c = AU.ctx.createConvolver(); c.normalize = false; c.buffer = ir;
   AU.revOut.connect(c); AU.rollIn.connect(c); c.connect(AU.wet); AU.roll = c;
   if (old) { try { AU.revOut.disconnect(old); AU.rollIn.disconnect(old); old.disconnect(); } catch (e) { } }
-}
-// far-field impulse response (stereo, decorrelated). A slap is a few ms of shaped noise, darker the later it comes.
-function makeRollIR(ctx, kind) {
-  const forest = kind === 'hurtgen', sr = ctx.sampleRate, sec = (forest ? 3.4 : 2.8) * (AUDIO_LITE ? 0.8 : 1), n = Math.floor(sr * sec), b = ctx.createBuffer(2, n, sr);
-  const R = mulberry(forest ? 4471 : 1944), rr = (a, c) => a + (c - a) * R();
-  // discrete reflections [time s, gain, pan -1..1]: building fronts and hedgerows, then the far hills
-  const ev = [];
-  if (forest) {
-    for (let i = 0; i < 7; i++) ev.push([rr(0.35, 1.5), rr(0.12, 0.3), rr(-1, 1)]);
-    ev.push([rr(1.5, 1.8), 0.42, rr(-0.6, 0.6)], [rr(2.2, 2.6), 0.22, rr(-0.8, 0.8)]);
-  } else {
-    for (let i = 0; i < 12; i++) { const t = rr(0.12, 1.25); ev.push([t, rr(0.3, 0.75) * Math.exp(-t / 0.9), rr(-1, 1)]); }
-    ev.push([rr(1.25, 1.45), 0.4, rr(-0.7, 0.7)], [rr(1.9, 2.2), 0.24, rr(-0.8, 0.8)]);
-  }
-  // slow random swells make the diffuse part roll instead of hiss
-  const sw = Array.from({ length: 10 }, () => [rr(0.1, sec), rr(0.12, 0.35), rr(0.4, 1)]);
-  for (let ch = 0; ch < 2; ch++) {
-    const d = b.getChannelData(ch), side = ch ? 1 : -1; let lp = 0, lp2 = 0;
-    for (let i = 0; i < n; i++) {
-      const t = i / sr;
-      const att = clamp((t - (forest ? 0.05 : 0.08)) / (forest ? 0.25 : 0.18), 0, 1), dec = Math.exp(-t / (forest ? 0.95 : 0.6));
-      let roll = 1; for (const [c, w, a] of sw) roll += a * Math.exp(-(((t - c) / w) ** 2));
-      const x = (R() * 2 - 1) * att * dec * roll * (forest ? 0.2 : 0.11);
-      const k = clamp((forest ? 0.32 : 0.45) * Math.exp(-t * (forest ? 1.6 : 1.2)), 0.02, 0.6);   // darker as it travels
-      lp += (x - lp) * k; lp2 += (lp - lp2) * k; d[i] = lp2;
-    }
-    for (const [t0, g, pan] of ev) {
-      const st = Math.floor(t0 * sr), len = Math.floor(sr * (0.004 + t0 * 0.006)), gg = g * (1 + side * pan * 0.6), k = clamp(0.55 * Math.exp(-t0 * 1.1), 0.05, 0.6);
-      let a = 0, bq = 0;
-      for (let j = 0; j < len * 4 && st + j < n; j++) { const x = j < len ? (R() * 2 - 1) * Math.exp(-j / len * 2.2) : 0; a += (x - a) * k; bq += (a - bq) * k; d[st + j] += bq * gg * ECHO.slap; }
-    }
-  }
-  // unit energy: the tail carries as much energy as the shot that feeds it, spread over seconds; rollOut sets its level
-  let E = 0; for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); for (let i = 0; i < n; i++) E += d[i] * d[i]; }
-  const sc = 1 / Math.sqrt(E / 2 || 1); for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); for (let i = 0; i < n; i++) d[i] *= sc; }
-  return b;
 }
 // called from the environment probe: put each tap on its wall (or mute it), set the mix for indoors / map
 function echoProbe(hits, indoor, now) {
@@ -7945,10 +7840,11 @@ function echoProbe(hits, indoor, now) {
     tp.dl = nd; tp.gv = gv;
     tp.lp.frequency.setTargetAtTime(clamp(5500 * Math.exp(-d / 50), 800, 5500), now, 0.1);
   }
-  if (AU.indoorSet !== indoor || AU.mapSet !== FOR.on) {
-    AU.indoorSet = indoor; AU.mapSet = FOR.on;
-    AU.echoOut.gain.setTargetAtTime(indoor ? ECHO.outIn : ECHO.out, now, 0.15);
-    AU.rollIn.gain.setTargetAtTime((indoor ? ECHO.rollIn : ECHO.roll[FOR.on ? 'hurtgen' : 'village']) * GUNMIX.boost, now, 0.2);
+  const place = indoor ? ROOMAC.cls : FOR.on ? 'hurtgen' : 'village', dry = indoor && MKT.on;
+  if (AU.placeSet !== place + dry) {
+    AU.placeSet = place + dry;
+    AU.echoOut.gain.setTargetAtTime(dry ? 0 : indoor ? ECHO.outIn : ECHO.out, now, 0.12);
+    AU.gO.gain.setTargetAtTime(dry ? 0 : indoor ? SPACE.gun.leak : SPACE.gun[place], now, 0.12); AU.gI.gain.setTargetAtTime(indoor ? SPACE.gunIn[place] : 0, now, 0.12);
   }
 }
 // echoes pan with the head: the wall on your left stays on your left as you turn
@@ -7957,16 +7853,6 @@ function echoPan() {
   if (!AU.taps || !CAM.right) return; const now = AU.ctx.currentTime;
   if (now - AU.panAt < 0.1) return; AU.panAt = now;
   for (const tp of AU.taps) { if (!tp.sp) continue; const pv = clamp(vdot(tp.dir, CAM.right) * 0.85, -0.85, 0.85); if (Math.abs(pv - tp.pan) > 0.03) { tp.sp.pan.setTargetAtTime(pv, now, 0.06); tp.pan = pv; } }
-}
-function makeRoomIR(ctx, sec) {
-  const sr = ctx.sampleRate, n = Math.floor(sr * sec), b = ctx.createBuffer(2, n, sr);
-  for (let ch = 0; ch < 2; ch++) {
-    const d = b.getChannelData(ch); let lp = 0;
-    const taps = Array.from({ length: 14 }, () => [Math.floor(sr * rand(0.004, 0.035)), rand(0.4, 1.2) * (Math.random() < 0.5 ? -1 : 1)]);
-    for (let i = 0; i < n; i++) { const t = i / sr; const x = (Math.random() * 2 - 1) * Math.exp(-t * 9); lp += (x - lp) * 0.55; d[i] = lp * 0.6; }
-    for (const [i, a] of taps) d[i] += a;
-  }
-  return b;
 }
 // looping buffer with a crossfaded seam
 function mkLoop(ctx, sec, fn) {
@@ -7978,6 +7864,159 @@ function mkLoop(ctx, sec, fn) {
   for (let i = 0; i < xf; i++) { const k = i / xf; d[i] = d[i] * k + tmp[n + i] / (pk || 1) * 0.9 * (1 - k); }
   return b;
 }
+// ---- 09a_space.js ----
+// ===== The sound of places: echo, rooms, sound round corners and through walls, 3D hearing, Doppler =====
+// Every place answers with its own impulse response (snd/space_1.json, 8 octave bands): the rooms were traced ray by ray
+// in the game's own geometry, the open air is what the map's walls or trunks scatter back plus the land beyond it, where
+// hedgerows, treelines and hills answer one after another, each darker than the last. All guns, bows and blasts are heard
+// in the same place in the same way; nothing carries an echo of its own any more.
+//   the shot itself     dry, untouched (the player's own recordings)
+//   echo taps           the walls round the listener, each at its true distance and on its true side (echoProbe)
+//   AU.gunRev           shots and blasts into the place's long tail (gO: the open air, gI: the room)
+//   AU.rev              everything quieter: steps, reloads, doors
+//   AU.wetBus           what comes back. It gives way under each of the player's own rounds and swells up after the last
+//                       one (bloom), so a burst stays clear and then rolls away
+const SPACE = {
+  url: 'snd/space_1.json', ir: null, warm: [],
+  gun: { village: 0.17, hurtgen: 0.17, leak: 0.025 },            // the open air's answer to a shot; leak: heard from inside
+  gunIn: { closet: 0.42, small: 0.46, room: 0.5, tile: 0.35, stock: 0.42, hall: 0.44, shop: 0.2, shopBack: 0.21 },
+  lvl: { closet: 0.55, small: 0.6, room: 0.66, tile: 0.8, stock: 0.75, hall: 0.9, shop: 0.62, shopBack: 0.6 },   // the rooms themselves, for every sound in them
+  bloom: { dip: 0.5, hold: 0.06, up: 0.15 },
+  others: 0.75, farAt: 50,                                      // other people's shots: their share, and how far it takes to halve
+  far: [28, 46],                                                // metres over which the close report hands over to the distant one
+  hrtf: { on: true, max: 28, lite: 10, n: 0, near: 0.35 },      // two-ear hearing for so many voices at once
+  dop: { c: 343, pass: 46, max: 1.5 },
+  v: [0, 0, 0], vp: null,
+};
+async function spacePack() {
+  if (SPACE.ir || SPACE.busy) return; SPACE.busy = true;
+  for (let n = 0; n < 3 && !SPACE.ir; n++) try {
+    const r = await fetch(SPACE.url); if (!r.ok) throw new Error('HTTP ' + r.status); const data = await r.json(), ir = {};
+    for (const k in data) {
+      const s = atob(data[k]), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
+      const b = await new Promise((ok, bad) => { const p = AU.ctx.decodeAudioData(u.buffer, ok, bad); if (p && p.catch) p.catch(bad); });
+      let E = 0; for (let c = 0; c < b.numberOfChannels; c++) { const d = b.getChannelData(c); for (let i = 0; i < d.length; i++) E += d[i] * d[i]; }   // unit energy: a level means the same in every place
+      const g = 1 / Math.sqrt(E / b.numberOfChannels || 1); for (let c = 0; c < b.numberOfChannels; c++) { const d = b.getChannelData(c); for (let i = 0; i < d.length; i++) d[i] *= g; }
+      ir[k] = b;
+    }
+    SPACE.ir = ir; SPACE.warm = ['room', 'small', 'closet', 'stock', 'shop', 'shopBack', 'tile', 'hall']; setRollIR(typeof FOR !== 'undefined' && FOR.on ? 'hurtgen' : 'village');
+  } catch (err) { console.warn('rooms unavailable:', err && err.message); await new Promise(r => setTimeout(r, 800)); }
+  SPACE.busy = false;
+}
+// ---- the rooms: one convolver each, made once and kept; an unused one sleeps. Walking into another room only turns the
+// feed: what was said in the old one still dies away there.
+const ROOMAC = { cls: 'room', want: '', since: 0, n: {}, on: null };
+function roomNode(cls) {
+  let R = ROOMAC.n[cls]; if (R || !SPACE.ir || !SPACE.ir[cls]) return R || null;
+  const ctx = AU.ctx, c = ctx.createConvolver(), i = ctx.createGain(), g = ctx.createGain(); c.normalize = false; c.buffer = SPACE.ir[cls];
+  i.gain.value = 0; g.gain.value = SPACE.lvl[cls]; i.connect(c); c.connect(g); g.connect(ROOMAC.out); return ROOMAC.n[cls] = { c, i, g, off: 0 };
+}
+function roomUse(cls, now) {
+  const R = roomNode(cls); ROOMAC.cls = cls; ROOMAC.want = ''; if (!R || R === ROOMAC.on) return;
+  const old = ROOMAC.on; if (old) { holdAt(old.i.gain, now); old.i.gain.linearRampToValueAtTime(0, now + 0.1); old.off = now + 0.4; }
+  if (!R.fed) { AU.revIn.connect(R.i); R.fed = true; } R.off = 0; holdAt(R.i.gain, now); R.i.gain.linearRampToValueAtTime(1, now + 0.1); ROOMAC.on = R;
+}
+// called by the probe, four times a second: which room, by the size of what the rays met
+function roomAcProbe(indoor, hits, up, now) {
+  if (!ROOMAC.out || !SPACE.ir) return;
+  for (const k in ROOMAC.n) { const R = ROOMAC.n[k]; if (R.off && now > R.off) { R.off = 0; R.fed = false; AU.revIn.disconnect(R.i); } }
+  if (SPACE.warm.length) { roomNode(SPACE.warm.shift()); }   // one a time, so that no frame feels it
+  let cls = ROOMAC.cls;
+  if (indoor) {
+    const ds = hits.map(h => h ? h.t : 30).sort((a, b) => a - b), med = ds[ds.length >> 1], h = up ? up.t : 3;
+    const room = MKT.on && MKT.ready ? mktRoomAt(MKT.rooms, CAM.p) : null;
+    if (room) cls = room.id === 'sales' ? 'shop' : room.id === 'stock' || room.id === 'prep' ? 'shopBack' : room.id === 'men' || room.id === 'women' ? 'tile' : room.id === 'freezer' || room.id === 'cooler' || room.id === 'jan' ? 'closet' : 'small';
+    else cls = med < 1.9 ? 'closet' : med < 3.1 ? 'small' : med < 6 || h < 2.2 ? 'room' : med < 10 ? 'stock' : 'hall';
+  }
+  if (ROOMAC.on && cls === ROOMAC.cls) { ROOMAC.want = ''; return; }
+  if (ROOMAC.want !== cls) { ROOMAC.want = cls; ROOMAC.since = now; if (ROOMAC.on) return; }
+  if (ROOMAC.on && now - ROOMAC.since < 0.4) return;   // stood there a moment: swap
+  roomUse(cls, now);
+}
+// under a roof with walls round it, or only below a branch, a lintel, a porch? 0..1
+function roofed(p, up) {
+  if (!up || up.t > 6.5) return 0; let n = 0; const k = 0.62, v = 0.785;
+  for (const [x, z] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const h = raycast(p, [x * k, v, z * k], 14, {}); if (h && h.t < 11) n++; }
+  return n >= 3 ? 1 : 0;
+}
+// how strongly a shot feeds the place it is heard in, whatever its recording already carries
+function shotFeed(b) {
+  if (b._feed === undefined) { const d = b.getChannelData(0), o = Math.round((b._off || 0) * b.sampleRate), m = Math.min(d.length, o + Math.round(b.sampleRate * 0.06)); let a = 0, e = 0; for (let i = o; i < d.length; i++) { const x = d[i] * d[i]; e += x; if (i < m) a += x; } b._feed = Math.sqrt(a / (e || 1)); }
+  return b._feed;
+}
+// the player's own round: what is coming back steps aside for it, and returns
+function bloom(at) {
+  const B = SPACE.bloom, g = AU.wetBus.gain, v = AU.vol; holdAt(g, at); g.setTargetAtTime(v * B.dip, at, 0.006); g.setTargetAtTime(v, at + B.hold, B.up);
+}
+// ---- the way a sound takes to the ear ----
+// In the clear it comes straight. Behind something it comes through it, duller the heavier it is, and round it: over the
+// top of a wall, or along the ground the way a man would walk, round the corner and out of the doorway. That second part
+// is heard from the opening it comes out of. What is lost follows the detour (Maekawa's curve, softened: hearing where
+// the others are is part of the fight).
+const PROP = { R: 46, D: null, from: null, node: -1, t: -9, memo: new Map(), mt: -9 };
+const PROP_MAT = { wood: [4.5, 9, 1500], hay: [4, 3, 1500], hedge: [2.5, 2, 3000], glass: [4, 9, 2200], cloth: [2, 3, 3500], metal: [6, 14, 1300], sand: [8, 4, 700], dirt: [9, 2, 600], brick: [8, 7, 650], stone: [8, 7, 620] };   // [dB, dB more per metre, what is left on top, Hz]
+// distances from the listener along the ground to everywhere within R (the bots' own paths), found once per metre walked
+function propField() {
+  const now = performance.now() / 1000, N = NAV.nodes, me = nearestNode([CAM.p[0], CAM.p[1] - 1.5, CAM.p[2]], 2); if (!me) return false;
+  if (PROP.nav === N && PROP.D && PROP.D[me.id] < 1.9 && now - PROP.t < 4) return true;   // a step or two away: still good
+  PROP.nav = N; PROP.node = me.id; PROP.t = now;
+  if (!PROP.D || PROP.D.length !== N.length) { PROP.D = new Float32Array(N.length); PROP.from = new Int32Array(N.length); }
+  const D = PROP.D.fill(1e9), F = PROP.from.fill(-1), q = 4, B = Array.from({ length: PROP.R * q + 8 }, () => []); D[me.id] = 0; B[0].push(me.id);
+  for (let k = 0; k < PROP.R * q; k++) for (const i of B[k]) { if ((D[i] * q | 0) !== k) continue; for (const [j, c] of N[i].e) { const d = D[i] + c; if (d < D[j] - 1e-4) { D[j] = d; F[j] = i; const s = d * q | 0; if (s < B.length) B[Math.max(s, k)].push(j); } } }
+  return true;
+}
+const PROP_OPEN = { k: 1, fc: 0, pos: null, wet: 1 };
+function propagate(p) {
+  const ear = [CAM.p[0], CAM.p[1] - 0.05, CAM.p[2]], v = vsub(p, ear), d = vlen(v); if (d < 1.2 || losClear(ear, p)) return PROP_OPEN;
+  const now = performance.now() / 1000; if (now - PROP.mt > 0.25) { PROP.mt = now; PROP.memo.clear(); }
+  const key = Math.round(p[0] * 1.5) + ',' + Math.round(p[1]) + ',' + Math.round(p[2] * 1.5), got = PROP.memo.get(key); if (got) return got;
+  const u = vscale(v, 1 / d), sd = vnorm([-u[2], 0, u[0]]), seen = [vadd(p, vscale(sd, 0.45)), vadd(p, vscale(sd, -0.45)), vadd(p, [0, 0.5, 0])].filter(q => losClear(ear, q)).length;
+  let R;
+  if (seen) R = { k: 0.72 + 0.07 * seen, fc: 3200 + 2400 * seen, pos: null, wet: 1 };   // half hidden: an edge, a post, a window frame
+  else {
+    const a = raycast(ear, u, d, { bullet: true }), b = raycast(p, vscale(u, -1), d, { bullet: true }), ta = a ? a.t : d / 2, tb = b ? b.t : d / 2, th = Math.max(0.05, d - ta - tb);
+    let T = 0, ft = 9000; for (const h of a && b && a.box === b.box ? [a] : [a, b]) { const m = PROP_MAT[h && h.mat] || PROP_MAT.stone; T += m[0]; ft = Math.min(ft, m[2]); if (h === a) T += Math.min(8, m[1] * Math.min(th, 1.2)); }
+    // over the top, between two people in the open
+    let over = 1e9; const cu = raycast(ear, [0, 1, 0], 12, {}), cp = raycast(p, [0, 1, 0], 12, {});
+    if (!cu === !cp) {   // both in the open, or both under one ceiling with room above what stands between them (a shelf, a counter)
+      const A = vmad(ear, u, ta), Bq = vmad(p, u, -tb), top = Math.max(ear[1], p[1], a && a.box ? a.box.max[1] : TERR.on ? groundH(A[0], A[2]) + 0.8 : 3, b && b.box ? b.box.max[1] : TERR.on ? groundH(Bq[0], Bq[2]) + 0.8 : 3) + 0.1;
+      if (!cu || top < Math.min(ear[1] + cu.t, p[1] + cp.t) - 0.35) { A[1] = Bq[1] = top; over = vdist(ear, A) + vdist(A, Bq) + vdist(Bq, p) - d; }
+    }
+    // round it: back along the path until the listener can see the turn
+    let round = 1e9, gate = null; const n = d < PROP.R && propField() ? nearestNode([p[0], p[1] - (p[1] - floorAt(p[0], p[2], p[1] + 0.1)), p[2]], 2) : null;
+    if (n && PROP.D[n.id] < PROP.R) { let i = n.id, s = 0; const path = []; while (i >= 0 && s++ < 80) { path.push(i); i = PROP.from[i]; } const st = Math.max(1, Math.ceil(path.length / 14)); for (let k = 0; k < path.length; k += st) { const q = NAV.nodes[path[k]].p, e = [q[0], q[1] + 1.4, q[2]]; if (losClear(ear, e)) { gate = e; break; } } round = PROP.D[n.id] + vdist(n.p, [p[0], n.p[1], p[2]]) - d; if (round < 0) round = 0; if (!gate) round = 1e9; }
+    const det = Math.min(over, round), Ld = det > 90 ? 40 : Math.min(7.5, 1 + 0.34 * (10 * Math.log10(3 + 58 * det) - 4.8)), fd = clamp(4800 / Math.pow(1 + 1.3 * det, 0.62), 900, 4800);
+    const aT = Math.pow(10, -T / 20), aD = Math.pow(10, -Ld / 20), w = aD * aD / (aT * aT + aD * aD); let pos = null;
+    if (gate && round <= over && w > 0.2) { const g = vnorm(vsub(gate, ear)), m = vnorm(vadd(vscale(u, 1 - w), vscale(g, w))), L = Math.min(d * 1.15, lerp(d, d + round, w)); pos = vmad(ear, m, L); }
+    R = { k: clamp(Math.hypot(aT, aD), 0.42, 0.88), fc: Math.exp(lerp(Math.log(ft), Math.log(fd), w)), pos, wet: 0.8 };
+  }
+  PROP.memo.set(key, R); return R;
+}
+// ---- two ears, and movement ----
+function spacePanner(ref, roll, pos, dist, pri) {
+  const ctx = AU.ctx, H = SPACE.hrtf, pn = ctx.createPanner(), two = H.on && (GAME.opts.ear3d ?? 'on') !== 'off' && pri >= 1 && dist > H.near && H.n < (AUDIO_LITE ? H.lite : H.max);
+  pn.panningModel = two ? 'HRTF' : 'equalpower'; pn.distanceModel = 'inverse'; pn.refDistance = ref; pn.rolloffFactor = roll; pn.maxDistance = 300; if (two) H.n++; pn._two = two;
+  if (pn.positionX) { pn.positionX.value = pos[0]; pn.positionY.value = pos[1]; pn.positionZ.value = pos[2]; } else pn.setPosition(pos[0], pos[1], pos[2]);
+  return pn;
+}
+// pitch of a source at p moving with vel, heard by a listener who moves too
+function doppler(p, vel) {
+  const u = vsub(p, CAM.p), L = vlen(u); if (L < 0.5) return 1; const c = SPACE.dop.c, a = vdot(SPACE.v, u) / L, s = vel ? vdot(vel, u) / L : 0, m = SPACE.dop.max;
+  return clamp((c + clamp(a, -40, 40)) / Math.max(60, c + s), 1 / m, m);
+}
+function spaceListener() {
+  const t = AU.ctx.currentTime, P = SPACE.vp; if (!P) { SPACE.vp = [CAM.p.slice(), t]; return; }
+  const dt = t - P[1]; if (dt < 0.012) return; const v = vscale(vsub(CAM.p, P[0]), 1 / dt); P[0] = CAM.p.slice(); P[1] = t;
+  SPACE.v = vlen(v) > 30 || dt > 0.5 ? [0, 0, 0] : vlerp(SPACE.v, [v[0], 0, v[2]], 1 - Math.exp(-dt * 12));   // a respawn is not a movement
+}
+// a shot by someone else: the close report near by, the distant one from afar, one passing into the other
+function shotFrom(e, snd, p, tag) {
+  const f = clamp((vdist(p, CAM.p) - SPACE.far[0]) / (SPACE.far[1] - SPACE.far[0]), 0, 1), rate = rand(0.97, 1.03), vel = e.body && e.body.v;
+  if (f < 1) gunshot(snd, { pos: p, key: e._sk || (e._sk = tag + Math.random()), vol: Math.cos(f * PI / 2), ref: 6, rate, vel });
+  if (f > 0) sfx(snd + '_far', { pos: p, vol: 1.3 * Math.sin(f * PI / 2), ref: 14, roll: 0.9, place: 0.3, echo: 0.4, sos: true, rate, norand: true, bus: AU.gun, vel });
+}
+// ---- end 09a_space.js ----
+
 // ---- tiny DSP toolkit ----
 function mkBuf(ctx, sec, fn) {
   const sr = ctx.sampleRate, n = Math.floor(sr * sec), b = ctx.createBuffer(1, n, sr), d = b.getChannelData(0);
@@ -8366,34 +8405,24 @@ function gunFallback(ctx) {
   for (const k in GUNSND) if (!AU.buf[k]) { const o = GUNSND[k]; AU.buf[k] = [0, 1].map(() => mkBuf(ctx, o.len, gunSynth(o))); if (!AU.buf[k + '_far']) AU.buf[k + '_far'] = [mkBuf(ctx, o.len + 0.7, gunSynth(o, true))]; }
   if (!AU.buf.hawk) { AU.buf.hawk = AU.buf.webley; AU.buf.hawk_far = AU.buf.webley_far; }   // until its own sounds are decoded
 }
-// a gunshot = the close shot (stereo, transient-rich) + its own reverberant tail. Each shooter owns one
-// tail voice: every new shot fades the previous tail, so automatic fire rolls out as one continuous
-// tail after the last round instead of piling up into mush.
-const TAILV = {}, SHOTV = {};
-// dry: in the store the open-air echo and tail are off; only the store's own light echo answers (MKECHO)
-const MKDRY = { hold: 0.3, fade: 0.09 };
-// guns whose sound IS the person's own recording of the real gun. A new round cuts the shooter's previous one on its own
-// onset (time constant cut), so a burst plays round for round. vol: level against the other guns.
-// The Thompson: the recorded report untouched for its first 66 ms, then dying away on its own. The clip's echo is gone
-// from it (2026-12-23, asked by the person): it sat at one level and then fell off a cliff, so every shot sounded cut.
-// The echo is made for the game instead (tails; echo_design.py): modelled reflections and a diffuse field that darkens
-// as it fades, driven by the report itself, one per place: the village street, the forest, inside a house, and in the
-// store only the hall's short air (no weapon echo there). Each shot starts its tail tailAt s in (the buffers begin at
-// their first audible sample) and lets the shooter's earlier ones go slowly (tailTc, bots tailTcBot): a burst builds up
-// and rolls away as one. tailVol / tailBot: the echo's level for the player / for others.
-// The MP40 (2026-12-23) is the person's own recording too: a range clip with its background (wind/handling rumble,
-// other shooters, birds) removed by a spectral gate, then the last round of three bursts and one lone shot, each with
-// the recording's own echo (the reflection about 0.2 s after the shot and the decay, 0.43-0.61 s, cut before the next
-// stray sound). Its echo stays at the recording's natural level; indoors the room takes over after inCut s, none in the
-// store (cut after dryCut s). rev: a faint send into the map's rolling reverb so it dies away into the map.
+// a gunshot = the close shot as it was recorded, and the place's answer to it (AU.gunRev and the echo taps, see
+// 09a_space.js): the same place for every gun, only louder for a rifle than for a pistol. tail: how much more or less of
+// the place [dB]. cut: a new round lets go of the shooter's previous one on its own onset (time constant [s]); without
+// it up to three ring on. own: some recordings carry an echo of the range they were made on and stop dead at their end:
+// from own[0] s on it dies away with time constant own[1] and the place takes over (ownIn: under a roof).
+// The Thompson and the MP40 are the person's own recordings of the real guns, the Hawk .50 real close recordings, the
+// Luger and the Webley come from the person's videos: the reports are never altered here.
+const SHOTV = {};
 const GUNREC = {
-  thompson: { vol: 0.85, cut: 0.02, rev: 0, echo: 0, revBot: 0, revIn: 0.18, tails: true, tailVol: 1, tailBot: 0.85, tailTc: 0.11, tailTcBot: 0.06, tailAt: { village: 0.015, forest: 0.014, room: 0.005, store: 0.008 } },
-  mp40: { vol: 0.85, cut: 0.006, rev: 0.12, echo: 0, revBot: 0.14, revIn: 0.3, inCut: 0.16, inFade: 0.05, dryCut: 0.11, dryFade: 0.035 },
-  // the Hawk .50 (2026-12-26, third sound; the second was muffled): a crack that keeps its top for a tenth of a second over a
-  // short push, from real close recordings. Outdoors its echo is a real one, from the same library's recordings at a
-  // distance (the land's answer alone); indoors the report coming back from close walls
-  hawk: { vol: 1.4, cut: 0.03, rev: 0, echo: 0, revBot: 0, revIn: 0.14, mk: 0.65, tails: true, tailVol: 1, tailBot: 0.85, tailTc: 0.12, tailTcBot: 0.07, tailAt: { village: 0, forest: 0, room: 0, store: 0 } },
+  thompson: { vol: 0.85, cut: 0.02, tail: 0.5 },
+  mp40: { vol: 0.85, cut: 0.006, tail: 0, ownIn: [0.13, 0.04] },
+  garand: { vol: 1, tail: 2.5 },
+  kar98: { vol: 1, tail: 2.5, own: [0.17, 0.11], ownIn: [0.1, 0.05] },
+  luger: { vol: 1, tail: -1 },
+  webley: { vol: 1, tail: 0 },
+  hawk: { vol: 1.4, cut: 0.03, tail: 1.5 },
 };
+const GUNSTD = { vol: 1, tail: 0 };
 const RECLAST = {};
 // never the same round twice in a row (a repeated sample is what makes a burst sound machine-made)
 function recPick(snd) {
@@ -8402,59 +8431,33 @@ function recPick(snd) {
   if (L.length > 1 && i === RECLAST[snd]) i = (i + 1 + Math.floor(Math.random() * (L.length - 1))) % L.length;
   RECLAST[snd] = i; return L[i];
 }
-function gunshotRec(snd, R, o, dry, ind, key) {
-  const ctx = AU.ctx, bus = AU.gun, pri = o.pos ? 2 : 3, buf = recPick(snd), room = ind > 0.5;
-  const at = ctx.currentTime + (o.delay || 0) + (o.pos ? sosDelay(o.pos) : 0);
-  const sv = o.pos ? sfx(snd, { buf, pos: o.pos, vol: (o.vol ?? 1) * R.vol, ref: o.ref || 6, roll: o.roll || 0.9, rev: dry ? mktEcho(MKECHO.bot) * (R.mk || 1) : room ? R.revIn : R.revBot, echo: 0, sos: true, delay: o.delay || 0, rate: o.rate || 1, norand: true, bus, pri })
-    : sfx(snd, { buf, vol: (o.vol ?? 1) * R.vol, rev: dry ? mktEcho(MKECHO.gun) * (R.mk || 1) : room ? R.revIn : R.rev, echo: dry ? 0 : R.echo, delay: o.delay || 0, rate: o.rate || 1, norand: true, bus, pri });
-  const q = SHOTV[key] || (SHOTV[key] = []);
-  for (const v of q.splice(0)) { try { holdAt(v.g.gain, at); v.g.gain.setTargetAtTime(0, at, R.cut); v.src.stop(at + R.cut * 8); } catch (e) { } }
-  const prev = TAILV[key]; if (prev && prev._g) { try { holdAt(prev._g.gain, at); const tc = !R.tails ? 0.03 : o.pos ? R.tailTcBot : R.tailTc; prev._g.gain.setTargetAtTime(0, at, tc); prev.stop(at + tc * 6); } catch (e) { } } TAILV[key] = null;
-  if (!sv || !sv._v) return;
-  q.push(sv._v);
-  if (R.tails) {   // its own echo, by where the listener stands
-    const env = dry ? 'store' : room ? 'room' : typeof FOR !== 'undefined' && FOR.on ? 'forest' : 'village', tn = snd + '_' + env;
-    if (!AU.buf[tn]) return;
-    const v = (o.vol ?? 1) * R.vol, c = { buf: recPick(tn), delay: (o.delay || 0) + R.tailAt[env], norand: true, bus, echo: 0 };
-    TAILV[key] = o.pos ? sfx(tn, Object.assign(c, { pos: o.pos, vol: v * R.tailBot, ref: (o.ref || 6) * 2.2, roll: 0.75, occl: false, sos: true, lp: room ? 2600 : 0, pri: 0.9 }))
-      : sfx(tn, Object.assign(c, { vol: v * R.tailVol, pri: 2.5 }));
-    return;
-  }
-  if (dry || room) { try { sv._g.gain.setTargetAtTime(0, at + (dry ? R.dryCut : R.inCut), dry ? R.dryFade : R.inFade); } catch (e) { } }
-}
 function gunshot(snd, o = {}) {
-  if (!AU.ok) return;
-  const dry = !!(MKT.on && AMB && AMB.indoor), ind = dry ? 0 : AMB ? AMB.indoor : 0, key = o.key || 'player', ctx = AU.ctx;
-  if (GUNREC[snd] && AU.buf[snd] && AU.lib) return gunshotRec(snd, GUNREC[snd], o, dry, ind, key);
-  const bus = AU.gun, rec = snd === 'kar98' || snd === 'luger' || snd === 'webley', pri = o.pos ? 2 : 3;   // these recordings carry some echo of their own
-  const sv = o.pos ? sfx(snd, { pos: o.pos, vol: o.vol ?? 1, ref: o.ref || 6, roll: o.roll || 0.9, rev: dry ? mktEcho(MKECHO.bot) : 0.22, echo: dry ? 0 : ECHO.sendBot, sos: true, rate: o.rate || 1, norand: true, bus, pri })
-    : sfx(snd, { vol: o.vol ?? 1, rev: dry ? mktEcho(MKECHO.gun) : ind ? 0.35 : 0.04, echo: dry ? 0 : ind ? 0.25 : (rec ? ECHO.sendRec : ECHO.send), rate: o.rate || 1, norand: true, bus, pri });
-  // automatic fire: a shooter keeps at most 3 reports (bots 2) ringing; the older ones fade under the new crack
-  // (their decay is masked anyway and the tail voice carries it), so a long burst stays a few voices, not dozens
-  if (sv && sv._v) { const q = SHOTV[key] || (SHOTV[key] = []); q.push(sv._v); while (q.length > (o.pos ? 2 : 3)) voiceFade(q.shift(), 0.025); }
-  const tb = AU.buf[snd + '_tail']; if (!tb) return;
-  const delay = o.pos ? sosDelay(o.pos) : 0, at = ctx.currentTime + delay, prev = TAILV[key];
-  if (prev && prev._g) { try { prev._g.gain.cancelScheduledValues(at); prev._g.gain.setTargetAtTime(0, at, 0.03); prev.stop(at + 0.25); } catch (e) { } }
-  // indoors the open-air tail is swapped for the room: darker, shorter, mostly convolution
-  const tv = (o.tail ?? 1) * (ind ? 0.35 : 1);
-  TAILV[key] = o.pos
-    ? sfx(snd + '_tail', { pos: o.pos, vol: tv * (o.vol ?? 1), ref: (o.ref || 6) * 2.2, roll: 0.75, occl: false, sos: true, norand: true, lp: ind ? 2000 : 0, bus, pri })
-    : sfx(snd + '_tail', { vol: tv, norand: true, lp: ind ? 2200 : 0, rev: ind ? 0.25 : 0, bus, pri });
-  if (dry && TAILV[key] && TAILV[key]._g) { try { TAILV[key]._g.gain.setTargetAtTime(0, at + MKDRY.hold, MKDRY.fade); TAILV[key].stop(at + MKDRY.hold + MKDRY.fade * 8); } catch (e) { } }
+  if (!AU.ok) return; const buf = recPick(snd); if (!buf) return;
+  const R = GUNREC[snd] || GUNSTD, key = o.key || 'player', at = AU.ctx.currentTime + (o.delay || 0) + (o.pos ? sosDelay(o.pos) : 0);
+  const c = { buf, vol: (o.vol ?? 1) * R.vol, place: Math.pow(10, R.tail / 20) * shotFeed(buf), delay: o.delay || 0, rate: o.rate || 1, norand: true, bus: AU.gun };
+  const sv = o.pos ? sfx(snd, Object.assign(c, { pos: o.pos, vel: o.vel, ref: o.ref || 6, roll: o.roll || 0.9, echo: ECHO.sendBot, sos: true, pri: 2 }))
+    : sfx(snd, Object.assign(c, { echo: ECHO.send, pri: 3 }));
+  if (!sv || !sv._v) return;
+  const q = SHOTV[key] || (SHOTV[key] = []);
+  if (R.cut) for (const v of q.splice(0)) { try { holdAt(v.g.gain, at); v.g.gain.setTargetAtTime(0, at, R.cut); v.src.stop(at + R.cut * 8); } catch (e) { } }
+  // automatic fire: a shooter keeps at most 3 reports (others 2) ringing; the older ones fade under the new crack
+  q.push(sv._v); while (q.length > (o.pos ? 2 : 3)) voiceFade(q.shift(), 0.025);
+  const own = AMB && AMB.indoor ? R.ownIn : R.own; if (own) try { sv._g.gain.setTargetAtTime(0, at + own[0], own[1]); } catch (e) { }
+  if (!o.pos) bloom(at);
 }
 // The reverbs rest while nothing sounds in them. A convolver works on every block it is asked for, even on silence that
 // is not exactly zero (a gain easing to 0 never gets there), and that was the larger part of the audio thread's work,
 // all match long, a steady drain on a phone. So their outputs are taken off the graph once the last sound sent to them
 // and its tail are over, and put back the moment another is played: nothing audible is cut.
 const REVG = { until: 0, inT: 0, on: true, room: true };
-function revSend(dur) { const c = AU.ctx; REVG.until = Math.max(REVG.until, c.currentTime + dur); if (!REVG.on) { REVG.on = true; AU.wet.connect(AU.master); AU.echoOut.connect(AU.gun); revRoom(); } }
+function revSend(dur) { const c = AU.ctx; REVG.until = Math.max(REVG.until, c.currentTime + dur); if (!REVG.on) { REVG.on = true; AU.wet.connect(AU.wetBus); AU.echoOut.connect(AU.gun); revRoom(); } }
 function revRoom() {
   const want = REVG.on && AU.ctx.currentTime - REVG.inT < 4; if (want === REVG.room) return; REVG.room = want;   // outdoors: the room's reverb is off
-  if (want) ROOMAC.out.connect(AU.master); else ROOMAC.out.disconnect(AU.master);
+  if (want) ROOMAC.out.connect(AU.wetBus); else ROOMAC.out.disconnect(AU.wetBus);
 }
 function revTick(now, indoor) {
   if (indoor || !REVG.inT) REVG.inT = now;
-  if (REVG.on && now > REVG.until + 4.2) { REVG.on = false; AU.wet.disconnect(AU.master); AU.echoOut.disconnect(AU.gun); }   // the longest tail is 3.4 s
+  if (REVG.on && now > REVG.until + 4.2) { REVG.on = false; AU.wet.disconnect(AU.wetBus); AU.echoOut.disconnect(AU.gun); }   // the longest tail is 3.4 s
   revRoom();
 }
 // play a buffer. o: {pos, vol, rate, rev, echo, far}
@@ -8472,29 +8475,33 @@ function sfx(name, o = {}) {
   if (o.pos) {
     const dist = vdist(o.pos, CAM.p);
     if (dist > 8) { const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = clamp(16000 * Math.exp(-(dist - 8) / 35), 900, 16000); node.connect(lp); node = lp; }
-    // occlusion: muffled when wall between
-    if (o.occl !== false && dist > 2 && !losClear(vadd(CAM.p, [0, -0.1, 0]), o.pos)) { const lp2 = ctx.createBiquadFilter(); lp2.type = 'lowpass'; lp2.frequency.value = 1400; node.connect(lp2); node = lp2; g.gain.value *= 0.7; }
-    const pn = ctx.createPanner(); pn.panningModel = 'equalpower'; pn.distanceModel = 'inverse'; pn.refDistance = o.ref || 3; pn.rolloffFactor = o.roll || 1; pn.maxDistance = 300; src._pn = pn;
-    if (pn.positionX) { pn.positionX.value = o.pos[0]; pn.positionY.value = o.pos[1]; pn.positionZ.value = o.pos[2]; } else pn.setPosition(o.pos[0], o.pos[1], o.pos[2]);
-    node.connect(g); g.connect(pn); pn.connect(o.bus || AU.master);
-    if (o.rev) { const rs = ctx.createGain(); rs.gain.value = o.rev * clamp(1.2 - dist / 120, 0.3, 1); g.connect(rs); rs.connect(AU.rev); }
-    if (o.echo) { const es = ctx.createGain(); es.gain.value = o.echo * clamp(1.3 - dist / 160, 0.35, 1); g.connect(es); es.connect(AU.echo); }
+    // what stands in between, and the way round it (propagate); the place itself still hears the sound whole
+    const pr = o.occl === false ? PROP_OPEN : propagate(o.pos), pn = spacePanner(o.ref || 3, o.roll || 1, pr.pos || o.pos, dist, o.pri ?? 1); src._pn = pn; src._k = pr.k;
+    if (pn._two) src.addEventListener('ended', () => { SPACE.hrtf.n--; });
+    if (o.vel || dist > 1.5) src.playbackRate.value *= doppler(o.pos, o.vel);
+    node.connect(g); let out = g;
+    if (pr.fc) { const lp2 = ctx.createBiquadFilter(), k = ctx.createGain(); lp2.type = 'lowpass'; lp2.Q.value = 0.5; lp2.frequency.value = pr.fc; k.gain.value = pr.k; g.connect(lp2); lp2.connect(k); out = k; }
+    out.connect(pn); pn.connect(o.bus || AU.master);
+    if (o.rev) { const rs = ctx.createGain(); rs.gain.value = o.rev * clamp(1.2 - dist / 120, 0.3, 1) * pr.wet; g.connect(rs); rs.connect(AU.rev); }
+    if (o.place) { const ps = ctx.createGain(); ps.gain.value = o.place * SPACE.others * pr.wet / (1 + Math.max(0, dist - 5) / SPACE.farAt); g.connect(ps); ps.connect(AU.gunRev); }
+    if (o.echo) { const es = ctx.createGain(); es.gain.value = o.echo * pr.wet * clamp(1.3 - dist / 160, 0.35, 1); g.connect(es); es.connect(AU.echo); }
   } else {
     node.connect(g);
     const bus = o.ui && AU.ui ? AU.ui : (o.bus || AU.master);
     if (o.pan && ctx.createStereoPanner) { const sp = ctx.createStereoPanner(); sp.pan.value = o.pan; g.connect(sp); sp.connect(bus); } else g.connect(bus);
     if (o.rev) { const rs = ctx.createGain(); rs.gain.value = o.rev; g.connect(rs); rs.connect(AU.rev); }
+    if (o.place) { const ps = ctx.createGain(); ps.gain.value = o.place; g.connect(ps); ps.connect(AU.gunRev); }
     if (o.echo) { const es = ctx.createGain(); es.gain.value = o.echo; g.connect(es); es.connect(AU.echo); }
   }
   // speed of sound: distant shots are heard after their muzzle flash
   let delay = o.delay || 0; if (o.pos && o.sos) delay += sosDelay(o.pos);
-  if (o.rev || o.echo) revSend(delay + b.duration / Math.max(0.2, src.playbackRate.value));
+  if (o.rev || o.echo || o.place) revSend(delay + b.duration / Math.max(0.2, src.playbackRate.value));
   if (o.off) { const t = ctx.currentTime + delay, v = g.gain.value; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + 0.012); }   // entered part-way: eased in
   src.start(ctx.currentTime + delay, (b._off || 0) + (o.off || 0));
   return src;
 }
 function audioListener() {
-  if (!AU.ok) return; echoPan(); const L = AU.ctx.listener, f = CAM.fwd || [0, 0, -1], u = CAM.up || [0, 1, 0];
+  if (!AU.ok) return; echoPan(); spaceListener(); const L = AU.ctx.listener, f = CAM.fwd || [0, 0, -1], u = CAM.up || [0, 1, 0];
   if (L.positionX) { L.positionX.value = CAM.p[0]; L.positionY.value = CAM.p[1]; L.positionZ.value = CAM.p[2]; L.forwardX.value = f[0]; L.forwardY.value = f[1]; L.forwardZ.value = f[2]; L.upX.value = u[0]; L.upY.value = u[1]; L.upZ.value = u[2]; }
   else { L.setPosition(CAM.p[0], CAM.p[1], CAM.p[2]); L.setOrientation(f[0], f[1], f[2], u[0], u[1], u[2]); }
 }
@@ -8611,15 +8618,15 @@ function updateAmbience(dt) {
   if (!AU.ok || !AMB) return;
   mktHumTick(dt);
   const ctx = AU.ctx, now = ctx.currentTime, map = ambMap(); AMB.clk += dt;
-  if (AMB.map !== map || (AMBPK.retry > 0 && (AMBPK.retry -= dt) <= 0)) { if (AMB.map !== map) { AMB.map = map; AMB.t = {}; AMB.next = rand(4, 9); } ambPacks(); }
+  if (AMB.map !== map || (AMBPK.retry > 0 && (AMBPK.retry -= dt) <= 0)) { if (AMB.map !== map) { AMB.map = map; if (typeof RW !== 'undefined' && RW.cur && !RW.cur.stepG) stepGroundRead(RW.cur); AMB.t = {}; AMB.next = rand(4, 9); } ambPacks(); }
   // --- environment probe: indoor/outdoor reverb and slap-back distances from nearby walls ---
   AMB.envT -= dt;
   if (AMB.envT <= 0) {
     AMB.envT = 0.25;
-    const up = raycast(CAM.p, [0, 1, 0], 9, {}), indoor = up && up.t < 4.5 ? 1 : 0;
+    const up = raycast(CAM.p, [0, 1, 0], 9, {}), indoor = roofed(CAM.p, up);
     const hits = [];
     for (let i = 0; i < ECHO.n; i++) { const a = i / ECHO.n * TAU; hits.push(raycast(CAM.p, [Math.cos(a), 0, Math.sin(a)], ECHO.range, {})); }
-    echoProbe(hits, indoor, now); roomAcProbe(indoor, hits, up, now);
+    roomAcProbe(indoor, hits, up, now); echoProbe(hits, indoor, now);
     AU.revO.gain.setTargetAtTime(!indoor ? 1 : MKT.on ? 0 : 0.15, now, 0.15); AU.revI.gain.setTargetAtTime(indoor ? 1 : 0, now, 0.15);
     AMB.lp.frequency.setTargetAtTime(indoor ? 900 : 18000, now, 0.2);
     AMB.indoor = indoor; revTick(now, indoor);
@@ -8691,8 +8698,11 @@ function blPeak(b) {
 // a sound that moves: from p along dir at v [m/s]
 function blMove(src, p, dir, v) {
   const pn = src && src._pn; if (!pn || !pn.positionX) return;
-  const t = AU.ctx.currentTime, D = src.buffer.duration / src.playbackRate.value, q = vmad(p, dir, v * D), ax = [pn.positionX, pn.positionY, pn.positionZ];
+  const t = AU.ctx.currentTime, R = src.playbackRate, r0 = R.value, D = Math.max(0.05, src.buffer.duration / r0), q = vmad(p, dir, v * D), ax = [pn.positionX, pn.positionY, pn.positionZ];
   for (let i = 0; i < 3; i++) { ax[i].setValueAtTime(p[i], t); ax[i].linearRampToValueAtTime(q[i], t + D); }
+  // Doppler: its speed toward or away from the ear, moment by moment. The pitch is high as it comes and falls as it goes by
+  const n = 40, c = new Float32Array(n), u = Math.min(v, SPACE.dop.pass), ear = CAM.p; for (let i = 0; i < n; i++) { const w = vsub(vmad(p, dir, v * D * i / (n - 1)), ear); c[i] = r0 * 343 / (343 + u * vdot(dir, w) / Math.max(0.3, vlen(w))); }
+  try { R.cancelScheduledValues(0); R.setValueCurveAtTime(c, t, D); } catch (e) { }
 }
 const blFast = (wk, dist) => (BLSND.v0[wk] || 0) * Math.exp(-dist * (BLSND.drag[wk] || BLSND.dragP)) / 343;   // Mach number after dist
 // a round from eye along d that stopped at end: does it go by the player's head?
@@ -8752,7 +8762,7 @@ function bulletRic(p, n, mat, d, dist) {
 // inside for its first tenth of a second and then frays away.
 const GX = {
   vol: { near: 1.0, far: 0.8, debris: 0.55, whiz: 0.32, pin: 0.62, lever: 0.5, bounce: 1.0, roll: 0.85, ring: 0.28 },
-  rev: 0.22, echo: 0.32,
+  place: 0.85, echo: 0.32,   // into the place's long tail, and off the walls round the listener
   // by what it lands on: how much speed a bounce keeps along the surface's normal and along it, and the drag of rolling [1/s]
   keep: { stone: [0.4, 0.78, 1.5], metal: [0.42, 0.8, 1.4], wood: [0.36, 0.75, 1.8], dirt: [0.24, 0.62, 3.4], water: [0.12, 0.4, 5] },
   r: 0.037,                  // its radius as drawn [m]
@@ -8769,7 +8779,7 @@ function gxPin(pos) { const o = { buf: stepPick('gx_pin'), vol: GX.vol.pin, rate
 function gxLever(pos, delay) { const o = { buf: stepPick('gx_lever'), vol: GX.vol.lever, rate: rand(0.96, 1.05), norand: true, delay: delay || 0 }; if (pos) Object.assign(o, { pos, ref: 2.2, roll: 1.3 }); else o.pan = -0.12; sfx('gx_lever', o); }
 function gxKnock(g, surf, v) {
   if (v < 0.45 || g.age - (g.kT ?? -9) < 0.045) return; g.kT = g.age;
-  const k = gxGroup(surf), n = k === 'water' ? 'fs_water_run' : 'gx_b' + k, soft = clamp(v / 7, 0, 1);
+  const k = gxGroup(surf), n = k === 'water' ? 'st_water_run' : 'gx_b' + k, soft = clamp(v / 7, 0, 1);
   sfx(n, { buf: stepPick(n), pos: g.p, vol: GX.vol.bounce * (0.14 + 0.86 * Math.pow(soft, 0.8)), ref: 3.2, roll: 1.2, rate: rand(0.94, 1.06) * (1.06 - 0.08 * soft), norand: true, lp: soft < 0.5 ? 3000 + 12000 * soft : 0, rev: gxRoom(), pri: 1.5 });
 }
 // the roll: one voice per grenade, for as long as it rolls; louder, higher and brighter the faster it goes
@@ -8779,10 +8789,9 @@ function gxRoll(g, surf, v) {
   if (g.rv && (g.rv.name !== name || g.rv.done || far)) gxRollStop(g, 0.05);
   if (v < 0.22 || far || !AU.buf[name]) { if (g.rv) gxRollStop(g, 0.06); return; }
   if (!g.rv) {
-    const b = AU.buf[name], src = AU.ctx.createBufferSource(), lp = AU.ctx.createBiquadFilter(), gn = AU.ctx.createGain(), pn = AU.ctx.createPanner(), a = (b._off || 0) + 0.12;
+    const b = AU.buf[name], src = AU.ctx.createBufferSource(), lp = AU.ctx.createBiquadFilter(), gn = AU.ctx.createGain(), pn = spacePanner(2.4, 1.3, g.p, 9, 1.2), a = (b._off || 0) + 0.12;
     src.buffer = b; src.loop = true; src.loopStart = a; src.loopEnd = a + GX.P; lp.type = 'lowpass'; lp.Q.value = 0.5; gn.gain.value = 0;
-    pn.panningModel = 'equalpower'; pn.distanceModel = 'inverse'; pn.refDistance = 2.4; pn.rolloffFactor = 1.3;
-    src.connect(lp); lp.connect(gn); gn.connect(pn); pn.connect(AU.master);
+    src.connect(lp); lp.connect(gn); gn.connect(pn); pn.connect(AU.master); if (pn._two) src.addEventListener('ended', () => { SPACE.hrtf.n--; });
     const rv = g.rv = { src, lp, g: gn, pn, name, done: false }; src.addEventListener('ended', () => { rv.done = true; }); voiceAdd(src, gn, 1.2); src.start(t, a + Math.random() * GX.P * 0.9);
   }
   const s = clamp(v / 4.5, 0, 1), R = g.rv; if (t - (R.at || 0) < 0.03) return; R.at = t;
@@ -8792,12 +8801,12 @@ function gxRoll(g, surf, v) {
 }
 function gxRollStop(g, tc) { const v = g.rv; g.rv = null; if (!v || !AU.ok) return; const t = AU.ctx.currentTime; try { v.g.gain.cancelScheduledValues(t); v.g.gain.setTargetAtTime(0, t, tc); v.src.stop(t + tc * 7); } catch (e) { } }
 function gxBoom(p, surf) {
-  const at = [p[0], p[1] + 0.4, p[2]], d = vdist(at, CAM.p), f = clamp((d - 16) / 44, 0, 1), V = GX.vol, hard = gxGroup(surf) !== 'dirt', dry = !!(MKT.on && AMB && AMB.indoor), rev = dry ? mktEcho(MKECHO.blast) : GX.rev, echo = dry ? 0 : GX.echo;
-  if (f < 1) sfx('gx_near', { buf: stepPick('gx_near'), pos: at, vol: V.near * Math.cos(f * PI / 2), ref: 9, roll: 0.75, rev, echo, sos: true, rate: rand(0.95, 1.04), norand: true, bus: AU.gun, pri: 3 });
-  if (f > 0) sfx('gx_far', { buf: stepPick('gx_far'), pos: at, vol: V.far * Math.sin(f * PI / 2), ref: 20, roll: 0.8, rev, echo: 0, occl: false, sos: true, rate: rand(0.94, 1.05), norand: true, bus: AU.gun, pri: 2.5 });
+  const at = [p[0], p[1] + 0.4, p[2]], d = vdist(at, CAM.p), f = clamp((d - 16) / 44, 0, 1), V = GX.vol, hard = gxGroup(surf) !== 'dirt', echo = GX.echo;
+  if (f < 1) sfx('gx_near', { buf: stepPick('gx_near'), pos: at, vol: V.near * Math.cos(f * PI / 2), ref: 9, roll: 0.75, place: GX.place, echo, sos: true, rate: rand(0.95, 1.04), norand: true, bus: AU.gun, pri: 3 });
+  if (f > 0) sfx('gx_far', { buf: stepPick('gx_far'), pos: at, vol: V.far * Math.sin(f * PI / 2), ref: 20, roll: 0.8, place: GX.place * 0.8, echo: 0, occl: false, sos: true, rate: rand(0.94, 1.05), norand: true, bus: AU.gun, pri: 2.5 });
   if (d < 34) { const n = hard ? 'gx_stone' : 'gx_dirt'; sfx(n, { buf: stepPick(n), pos: at, vol: V.debris, ref: 4.5, roll: 1.1, delay: hard ? 0.16 : 0.3, sos: true, rate: rand(0.92, 1.06), norand: true, rev: gxRoom() }); }
   // a fragment or two going by, when nothing stands between
-  if (d > 3 && d < 17 && losClear(CAM.p, at)) for (let i = 0, n = randi(1, 2); i < n; i++) { const s = vscale(CAM.right, (Math.random() < 0.5 ? -1 : 1) * rand(1, 3)); sfx('bl_whiz', { buf: stepPick('bl_whiz'), pos: vadd(CAM.p, s), vol: V.whiz, ref: 3, occl: false, delay: d / 500 + 0.03 + i * rand(0.03, 0.09), rate: rand(1, 1.25), norand: true, pri: 0.8 }); }
+  if (d > 3 && d < 17 && losClear(CAM.p, at)) for (let i = 0, n = randi(1, 2); i < n; i++) { const s = vscale(CAM.right, (Math.random() < 0.5 ? -1 : 1) * rand(1, 3)), fd = vnorm(vsub(vadd(CAM.p, s), at)); blMove(sfx('bl_whiz', { buf: stepPick('bl_whiz'), pos: vadd(vadd(CAM.p, s), vscale(fd, -5)), vol: V.whiz, ref: 3, occl: false, delay: d / 500 + 0.03 + i * rand(0.03, 0.09), rate: rand(1, 1.25), norand: true, pri: 1 }), vadd(vadd(CAM.p, s), vscale(fd, -5)), fd, 34); }
   if (hard && d < 30 && Math.random() < 0.5) sfx('bl_ric', { buf: stepPick('bl_ric'), pos: vadd(at, [rand(-4, 4), 1, rand(-4, 4)]), vol: V.whiz, ref: 6, delay: rand(0.05, 0.14), norand: true, rate: rand(0.95, 1.15), pri: 0.8 });
 }
 // ---- flight, bounce and roll ----
@@ -15987,9 +15996,7 @@ function updatePlayer(dt, now) {
   // ---- footsteps ----
   const hs = Math.hypot(b.v[0], b.v[2]);
   if (b.onGround && !PLY.mantle && PLY.slideT <= 0) {
-    PLY.stepAcc += hs * dt;
-    const stride = sprinting ? 2.5 : PLY.crouch ? 1.6 : 2.0;
-    if (PLY.stepAcc > stride) { PLY.stepAcc = 0; }
+    stepScuff(e, hs, PLY.yaw, dt);
   }
   // ---- gait: one phase drives head bob, weapon motion, leg animation and footsteps ----
   const grounded = b.onGround && !PLY.mantle && PLY.slideT <= 0;
@@ -16082,43 +16089,126 @@ function forestSurface(p) {
   const c = iz * T.nx + ix, j = c * 4, mud = T.sp[j], grv = T.sp[j + 3];
   if (T.SD && T.SD.D[c] < 2.2 && p[1] < streamWaterY(x, z) + 0.06) return 'water';   // in the stream's channel (not a deep crater or trench)
   if (grv > 0.25 && grv >= mud * 0.9) return 'gravel';   // weights are shares of the cover: gravel peaks near 0.4 on the road and the stream bed
-  return 'leaves';   // muddy ground too: it has no step sound of its own
+  return 'leaves';   // what the boots hear of it is finer: stepSurf
 }
-// per-surface trims (player / bots): soft ground is quieter, a splash or gravel crunch carries further
-const STEP_VOL = { grass: 1, dirt: 1, stone: 1, wood: 1, metal: 1, gravel: 1.1, water: 1.15, leaves: 0.95, tile: 1, lino: 0.8, concrete: 0.95 };
-// The store's ceramic and its other hard floors play the wooden-crate steps, which the person picked for them.
-const STEP_SET = { tile: 'wood', lino: 'wood', concrete: 'wood' }, STEP_LP = { lino: 3800 };
-function footstep(e, loud, isPlayer) {
-  // recorded footsteps (OpenGameArt, see STEP_CREDITS): 5-10 takes per surface and gait, never the same take twice in a row
-  const b = e.body, surf = surfaceAt(b.p), gait = loud > 0.9 ? 'run' : 'walk', name = 'fs_' + (STEP_SET[surf] || surf) + '_' + gait, sv = STEP_VOL[surf] || 1, slp = STEP_LP[surf] || 0;
-  const buf = stepPick(name); if (!buf) return;   // only the recordings: nothing synthesized plays in their place
-  if (isPlayer) {
-    // left / right feet land slightly either side of the listener
-    PLY.foot = -(PLY.foot || 0.1);
-    const ind = AMB && AMB.indoor;
-    sfx(name, { buf, vol: (loud > 0.9 ? 0.46 : loud > 0.5 ? 0.36 : 0.2) * sv, pan: PLY.foot, rate: rand(0.97, 1.03), norand: true, rev: ind ? 0.2 : 0.02, lp: loud < 0.5 ? Math.min(slp || 5200, 5200) : slp });
-  } else {
-    sfx(name, { buf, pos: b.p, vol: (0.75 + loud * 0.6) * sv, ref: 2.5, roll: 1.3, rev: 0.08, rate: rand(0.95, 1.05), norand: true, lp: slp });
+// ===== Footsteps =====
+// Real boots on real ground (snd/steps_1.json, credits in snd/CREDITS.txt), cut step by step out of long walks and runs,
+// so that no two are the same step. One footfall is put together from what a real one is made of:
+//   the boot      a take of that ground and gait. Each foot has its own half of the takes and its own slight pitch, and a
+//                 take comes back only when all the others of that foot have been heard
+//   the ground    what the sole stirs up a moment later: grit, grass, leaves, stones (sx_*), more of it at speed
+//   now and then  a pebble kicked away, a twig giving way
+// Its level, brightness and timing follow the speed the body really has. The player's own are kept low, under the fight;
+// everyone else's keep the reach they had, because hearing them coming is part of the game (STEP.me / STEP.other).
+const STEP = {
+  url: 'snd/steps_1.json', data: null, busy: false,
+  me: 0.42, other: 1.0, gait: { run: 1, walk: 0.6, crouch: 0.34 },
+  // v: level, x: what lies loose on it and how much, now: [set, chance, level], rev: how it rings in a room
+  surf: {
+    earth: { v: 1, x: ['grit', 0.42], now: ['peb', 0.07, 0.35] }, grass: { v: 0.95, x: ['grass', 0.6], now: ['twig', 0.025, 0.25] },
+    moss: { v: 0.66, x: ['grass', 0.3], now: ['twig', 0.04, 0.3] }, leaves: { v: 0.95, x: ['leaf', 0.5], now: ['twig', 0.09, 0.4] }, gravel: { v: 0.95, x: ['stones', 0.4], now: ['peb', 0.12, 0.45] },
+    cobble: { v: 0.95, x: ['grit', 0.3], now: ['peb', 0.05, 0.35] }, slab: { v: 0.9, x: ['grit', 0.14] }, tile: { v: 0.9 }, lino: { v: 0.95 },
+    wood: { v: 0.95 }, metal: { v: 1 }, water: { v: 1 }, puddle: { v: 0.8, as: 'water' }, hay: { v: 0.8, x: ['grass', 0.6] },
+  },
+  mat: { grass: 'grass', soil: 'earth', mud: 'earth', cobble: 'cobble', gravel: 'gravel', litter: 'leaves', leaves: 'leaves', moss: 'moss', stone: 'cobble' },   // drawn ground -> steps
+  bag: {}, foot: 1, tuft: 0, drift: 0, hs: 0, turn: 0, scuff: 0,
+};
+async function stepsInit() {
+  for (let n = 0; n < 3 && !STEP.data; n++) try { const r = await fetch(STEP.url); if (!r.ok) throw new Error('HTTP ' + r.status); STEP.data = await r.json(); stepsDecode(); } catch (err) { console.warn('footsteps unavailable:', err && err.message); await new Promise(r => setTimeout(r, 800)); }
+}
+async function stepsDecode() {
+  if (!STEP.data || !AU.ctx || STEP.busy) return; STEP.busy = true; const D = STEP.data, sets = {}, ks = Object.keys(D), one = async (k) => {
+    const s = atob(D[k]), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
+    try { const b = await new Promise((ok, bad) => { const p = AU.ctx.decodeAudioData(u.buffer, ok, bad); if (p && p.catch) p.catch(bad); }); b._off = leadTrim(b); const m = /^(.*)_(\d+)$/.exec(k); (sets[m[1]] || (sets[m[1]] = [])).push(b); } catch (e) { }
+  };
+  for (let i = 0; i < ks.length; i += 8) await Promise.all(ks.slice(i, i + 8).map(one));
+  for (const k in sets) AU.buf[k] = sets[k]; STEP.data = {}; STEP.ready = true;
+}
+stepsInit();
+// a take of a set that has not been heard for as long as possible; half: 0 / 1 = only that foot's half of the takes
+function stepTake(name, half) {
+  const L = AU.buf && AU.buf[name]; if (!Array.isArray(L) || !L.length) return null; if (L.length < 6) half = undefined;
+  const key = name + (half ?? ''); let B = STEP.bag[key];
+  if (!B || !B.q.length) { const q = []; for (let i = 0; i < L.length; i++) if (half === undefined || (i & 1) === half) q.push(i); for (let i = q.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [q[i], q[j]] = [q[j], q[i]]; } if (B && q.length > 2 && q[q.length - 1] === B.last) q.unshift(q.pop()); B = STEP.bag[key] = { q, last: -1 }; }
+  B.last = B.q.pop(); return L[B.last];
+}
+// The ground picture of a map (what the shader blends: soil, grass, cobbles, mud, and where water stands) read back once,
+// a cell per quarter of a metre: which of them is strongest there, and how much grass is in it
+function stepGroundRead(S) {
+  S.stepG = { w: 0 }; if (!S.splat || !S.splat.size || !S.gbox || !S.ground || !S.mats) return;
+  const fb = gl.createFramebuffer(), was = gl.getParameter(gl.READ_FRAMEBUFFER_BINDING);
+  try {
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.READ_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, S.splat, 0);
+    if (gl.checkFramebufferStatus(gl.READ_FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE) {
+      const [w, h] = S.splat.size;
+      const px = new Uint8Array(w * h * 4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      const q = 3, W2 = Math.floor(w / q), H2 = Math.floor(h / q), a = new Uint8Array(W2 * H2 * 2), wet = S.env && S.env.wet != null ? S.env.wet : 1, gi = S.ground.findIndex(m => S.mats[m] === 'grass');
+      for (let y = 0, i = 0; y < H2; y++) for (let x = 0; x < W2; x++, i += 2) {
+        const j = ((y * q + 1) * w + x * q + 1) * 4, c = [255 - px[j] - px[j + 1] - px[j + 2], px[j], px[j + 1], px[j + 2]]; let m = 0; for (let k = 1; k < 4; k++) if (c[k] > c[m]) m = k;
+        a[i] = px[j + 3] * wet > 190 ? 9 : m; a[i + 1] = gi < 0 ? 0 : Math.max(0, c[gi]);
+      }
+      S.stepG = { w: W2, h: H2, a, n: S.ground.map(m => STEP.mat[S.mats[m]] || 'earth') };
+    }
+  } catch (e) { console.warn('ground', e && e.message); }
+  gl.bindFramebuffer(gl.READ_FRAMEBUFFER, was); gl.deleteFramebuffer(fb);
+}
+function stepGround(p) {
+  const S = typeof RW !== 'undefined' && RW.cur; if (!S) return null; if (!S.stepG) stepGroundRead(S); const G = S.stepG; if (!G.w) return null;
+  const x = Math.floor((p[0] - S.gbox[0]) / S.gbox[2] * G.w), y = Math.floor((p[2] - S.gbox[1]) / S.gbox[3] * G.h); if (x < 0 || y < 0 || x >= G.w || y >= G.h) return null;
+  const i = (y * G.w + x) * 2; STEP.tuft = G.a[i + 1] / 255; return G.a[i] === 9 ? 'puddle' : G.n[G.a[i]];
+}
+// what the boot meets, finer than surfaceAt. Paving in the open is cobbles, under a roof smooth slabs (tiles in the café);
+// in the forest the hard trodden earth, the moss and the needles and leaves are told apart by the cover drawn there
+function stepSurf(p, b) {
+  const s = surfaceAt(p); STEP.tuft = 0;
+  if (!FOR.on && !MKT.on && !(b && b._roof) && Math.abs(p[1]) < 0.08 && (s === 'grass' || s === 'dirt' || s === 'stone')) { const g = stepGround(p); if (g) return g; }
+  if (s === 'dirt') return 'earth'; if (s === 'concrete') return 'slab';
+  if (s === 'stone') return !(b && b._roof) ? 'cobble' : !FOR.on && !MKT.on && Math.abs(p[0]) > 22 && Math.abs(p[0]) < 31 ? 'tile' : 'slab';
+  if (s === 'wood') { const u = aabbHit(p[0] - 0.12, p[1] - 0.1, p[2] - 0.12, p[0] + 0.12, p[1] - 0.001, p[2] + 0.12); if (u && u.mat === 'hay') return 'hay'; }
+  if (s === 'leaves' && FOR.on && TERR.sp) {
+    const T = TERR, ix = Math.round((p[0] - T.x0) / T.res), iz = Math.round((p[2] - T.z0) / T.res); if (ix < 0 || iz < 0 || ix >= T.nx || iz >= T.nz) return s;
+    const j = (iz * T.nx + ix) * 4, S = T.sp, m = Math.max(S[j], S[j + 1], S[j + 2]); return m === S[j] ? 'earth' : m === S[j + 2] ? 'moss' : 'leaves';
   }
-  if (loud > 0.5) NOISES.push({ p: b.p.slice(), r: (loud > 0.9 ? 16 : 9) * (surf === 'water' || surf === 'gravel' ? 1.3 : 1), t: 0, ent: e });
+  return STEP.surf[s] ? s : 'earth';
 }
-// a random take of a set, never the one that set played last
+function stepPlay(e, surf, gait, vol, foot, me, delay) {
+  const S = STEP.surf[surf] || STEP.surf.earth, slow = gait === 'crouch' && AU.buf && AU.buf['st_' + surf + '_slow'], set = gait === 'run' ? 'run' : slow ? 'slow' : 'walk', half = foot > 0 ? 1 : 0, b = e.body, sp = Math.hypot(b.v[0], b.v[2]); let buf = stepTake('st_' + (S.as || surf) + '_' + set, half); if (!buf) return;
+  STEP.drift = clamp(STEP.drift * 0.8 + rand(-0.25, 0.25), -1, 1);   // the ground changes slowly from patch to patch
+  const soft = gait === 'crouch', rate = (1 + foot * 0.012 + STEP.drift * 0.03) * rand(0.975, 1.025) * (soft ? 0.96 : 1), lv = vol * S.v * Math.pow(10, rand(-1.4, 1.1) / 20), ind = AMB && AMB.indoor, rev = ind ? 0.22 : 0.015;
+  const lp = soft ? 3400 : gait === 'walk' ? 7500 + 2500 * STEP.drift : 0, at = delay || 0;
+  const at3 = me ? null : [b.p[0], b.p[1] + 0.25, b.p[2]], c = me ? { pan: foot * 0.11, pri: 1.5 } : { pos: at3, ref: 2.5, roll: 1.3, vel: b.v, pri: 1.5 };
+  sfx('st', { ...c, buf, vol: lv, rate, norand: true, rev: me ? rev : 0.09, lp, delay: at });
+  if (!me && vdist(at3, CAM.p) > 14) return;   // from afar only the boot itself carries
+  if (S.x) { const x = stepTake('sx_' + S.x[0]); if (x) sfx('sx', { ...c, buf: x, vol: lv * S.x[1] * rand(0.45, 1) * (soft ? 0.7 : gait === 'run' ? 1.15 : 0.9), rate: rand(0.9, 1.12) * (gait === 'run' ? 1.06 : 1), norand: true, delay: at + (gait === 'run' ? rand(0.01, 0.035) : rand(0.03, 0.08)), pri: 0.8, lp: soft ? 4500 : 0 }); }
+  if (surf === 'earth' && STEP.tuft > 0.2) { const x = stepTake('sx_grass'); if (x) sfx('sx', { ...c, buf: x, vol: lv * STEP.tuft * rand(0.5, 1), rate: rand(0.9, 1.1), norand: true, delay: at + rand(0.01, 0.05), pri: 0.7, lp: soft ? 4500 : 9000 }); }   // tufts in hard earth
+  if (S.now && Math.random() < S.now[1] * (soft ? 0.4 : clamp(sp / 4, 0.5, 1.4))) { const x = stepTake('sx_' + S.now[0]); if (x) sfx('sx', { ...c, buf: x, vol: lv * S.now[2] * rand(0.5, 1), rate: rand(0.88, 1.14), norand: true, delay: at + rand(0.02, 0.12), pri: 0.8 }); }
+}
+function footstep(e, loud, isPlayer) {
+  const b = e.body; if (isPlayer || (b._rfT || 0) < GAME.now) { b._rfT = GAME.now + 0.5; b._roof = isPlayer ? !!(AMB && AMB.indoor) : !!raycast([b.p[0], b.p[1] + 1.6, b.p[2]], [0, 1, 0], 5, {}); }
+  const surf = stepSurf(b.p, b), gait = loud > 0.9 ? 'run' : loud > 0.5 ? 'walk' : 'crouch', sp = Math.hypot(b.v[0], b.v[2]), k = STEP.gait[gait];
+  if (isPlayer) { STEP.foot = -STEP.foot; stepPlay(e, surf, gait, STEP.me * k * clamp(0.72 + 0.28 * sp / (gait === 'run' ? 6.2 : gait === 'walk' ? 3.6 : 1.8), 0.7, 1.08) * (1 - 0.25 * (PLY.ads || 0)), STEP.foot, true); }
+  else { b._ft = -(b._ft || 1); stepPlay(e, surf, gait, STEP.other * (0.75 + loud * 0.6), b._ft, false); }
+  const raw = surfaceAt(b.p);   // how far the enemy hears it is as it was
+  if (loud > 0.5) NOISES.push({ p: b.p.slice(), r: (loud > 0.9 ? 16 : 9) * (raw === 'water' || raw === 'gravel' ? 1.3 : 1), t: 0, ent: e });
+}
+// the player's boots when they stop short out of a run, or turn on the spot: the sole grinds a little
+function stepScuff(e, hs, yaw, dt) {
+  const S = STEP; S.scuff = Math.max(0, S.scuff - dt); S.hs = Math.max(hs, S.hs - dt * 9); const dy = Math.abs(angWrap(yaw - (S.yaw ?? yaw))); S.yaw = yaw; S.turn = hs < 0.4 ? S.turn * Math.exp(-dt * 2.2) + dy : 0;
+  const stop = S.hs > 3.4 && hs < 0.9, turn = S.turn > 1.5; if (!(stop || turn) || S.scuff > 0) return;
+  S.scuff = 0.55; S.turn = 0; const surf = stepSurf(e.body.p, e.body), X = STEP.surf[surf]; const v = S.me * (stop ? 0.6 : 0.34) * X.v; if (stop) S.hs = 0;
+  S.foot = -S.foot; stepPlay(e, surf, 'crouch', v, S.foot, true); if (X.x) { const x = stepTake('sx_' + X.x[0]); if (x) sfx('sx', { buf: x, pan: S.foot * 0.12, vol: v * 0.8, rate: rand(0.8, 0.95), norand: true, delay: 0.04 }); }
+}
+// a random take of a set, never the one that set played last (bullets, grenades, slides)
 const STEP_LAST = {};
 function stepPick(name) {
   const L = AU.buf && AU.buf[name]; if (!Array.isArray(L) || !L.length) return null;
   let k = Math.floor(Math.random() * L.length); if (L.length > 1 && k === STEP_LAST[name]) k = (k + 1 + Math.floor(Math.random() * (L.length - 1))) % L.length;
   STEP_LAST[name] = k; return L[k];
 }
-// a landing (jump, drop, slide, vault): both boots on whatever is underneath, the heavy take of that surface
+// a landing (jump, drop, slide, vault): one boot after the other on whatever is underneath, the heavy takes of that ground
 function landStep(e, v) {
-  const surf = surfaceAt(e.body.p), name = 'fs_' + (STEP_SET[surf] || surf) + '_run', o = { vol: clamp(v, 0.3, 0.75) * (STEP_VOL[surf] || 1), norand: true, rev: AMB && AMB.indoor ? 0.2 : 0.02, lp: STEP_LP[surf] || 0 };
-  sfx(name, { ...o, buf: stepPick(name), rate: 0.9, pan: -0.15 }); sfx(name, { ...o, buf: stepPick(name), rate: 0.95, pan: 0.15, delay: 0.035, vol: o.vol * 0.8 });
+  const surf = stepSurf(e.body.p, e.body), k = STEP.me * (0.75 + 1.1 * clamp(v, 0.3, 1)); stepPlay(e, surf, 'run', k, 1, true); stepPlay(e, surf, 'run', k * 0.75, -1, true, rand(0.03, 0.06));
 }
-// footstep recordings (OpenGameArt.org): CC0 unless marked
-//  Fantozzi "Fantozzi's Footsteps (Grass/Sand & Stone)" · Kenney "50 RPG sound effects" (wood floor, and the store's ceramic / lino / concrete) · TinyWorlds "Different steps on wood,
-//  stone, leaves, gravel and mud" (mud) · Corsica_S / Iwan Gabovitch "42 snow and gravel footsteps" ·
-// rubberduck "100 CC0 SFX #2" (wet steps) · Blender Foundation / Yo Frankie! "grass, rock, sand, water step sounds" (CC-BY 3.0) ·
-//  congusbongus "Footsteps on different surfaces" (metal, water, gravel; CC-BY 3.0, from Eelke, EminYILDIRIM, Ali_6868 on freesound.org)
 // ---- changing weapons: recorded handling, no cloth rustle (the person heard that one as hiss). Going down: a pistol
 // pushed home in its leather holster, or a long gun let down on its sling. Coming up: the pistol out of the leather and
 // the hand closing on the grip, or the rifle caught in both hands with the sling swivel settling. The bow is wood: the
@@ -16132,7 +16222,7 @@ function switchSnd(wk, up) {
   if (up && wk === 'hawk') sfx('hwk_spin', { vol: 0.32, delay: 0.06, rev: 0 });   // the cylinder set spinning as it comes up
   sfx(n, { buf: set[i], vol: up ? SWSND.draw : SWSND.stow, pan: up ? 0.1 : 0.15, lp: w.fire === 'draw' ? 1500 : 0, rev: AMB && AMB.indoor ? 0.08 : 0 });   // outdoors dry: the valley's long tail reads as hiss
 }
-const STEP_CREDITS = 'Footsteps: Fantozzi, Kenney, TinyWorlds, Corsica_S, rubberduck (CC0); Blender Foundation – Yo Frankie!, congusbongus / Eelke / EminYILDIRIM / Ali_6868 (CC-BY 3.0) – OpenGameArt.org. Slides: qubodup (Shovel Spell), dklon (Super Foley Pack) (CC-BY 3.0); qubodup, Almitory, AntumDeluge (CC0) – OpenGameArt.org';
+const STEP_CREDITS = 'Footsteps (freesound.org): sturmankin, Joao_Janz, Nox_Sound, Vrymaa, vaal01, YannSauvin, SoftDistortionFX, aglinder, ChristopherJngs (CC0); Disagree, Uminari, InspectorJ, JasonElrod (CC-BY). Slides: qubodup (Shovel Spell), dklon (Super Foley Pack) (CC-BY 3.0); qubodup, Almitory, AntumDeluge (CC0) – OpenGameArt.org';
 // ---- weapon state machine ----
 function updateWeapon(dt, now, sprinting) {
   const w = wCur(), A = PLY.ammo[PLY.cur], ws = PLY.ws;
@@ -17162,7 +17252,7 @@ function updateArrows(dt) {
     // the shooter's own arrow is heard going past the others; anyone else's is heard going past us
     if (!a.whz && a.owner !== PLY.ent && PLY.ent && PLY.ent.alive) {
       const eye = eyeOf(PLY.ent), t = clamp(vdot(vsub(eye, a.p), d), 0, Ls), cp = vmad(a.p, d, t);
-      if (t > 0 && t < Ls && vdist(cp, eye) < 2.2) { a.whz = true; sfx('lb_by', { pos: cp, vol: 0.85, ref: 1.2, occl: false, rate: rand(0.95, 1.08) }); }
+      if (t > 0 && t < Ls && vdist(cp, eye) < 2.2) { a.whz = true; const q0 = vmad(cp, d, -4); blMove(sfx('lb_by', { pos: q0, vol: 0.85, ref: 2.4, occl: false, rate: rand(0.95, 1.08), norand: true }), q0, d, 32); }
     }
     if (ch) { if (lbHitChar(a, ch, d)) { ARROWS.splice(i, 1); continue; } }
     else if (wh) { lbHitWorld(a, wh, d); if (!a.stuck && a.dead) ARROWS.splice(i, 1); continue; }
@@ -18086,9 +18176,9 @@ function updateBot(e, dt, now) {
     A.reload = w.reload;
     const pre = { thompson: 'th', mp40: 'mp', colt: 'co', garand: 'ga', kar98: 'ka' }[e.weapon] || 'th';
     const [s1, s2] = pre === 'ga' ? ['ga_open', 'ga_clip'] : pre === 'ka' ? ['ka_back', 'ka_clip'] : [pre + '_magout', pre + '_magin'];
-    sfx(s1, { alt: 'magOut', pos: b.p, vol: 0.75, ref: 2 });
-    setTimeout(() => e.alive && sfx(s2, { alt: 'magIn', pos: e.body.p, vol: 0.75, ref: 2 }), w.reload * 550);
-    if (pre === 'ga') setTimeout(() => e.alive && sfx('ga_close', { alt: 'boltFwd', pos: e.body.p, vol: 0.75, ref: 2 }), w.reload * 800);
+    sfx(s1, { alt: 'magOut', pos: chestOf(e), vol: 0.75, ref: 2, vel: b.v });
+    setTimeout(() => e.alive && sfx(s2, { alt: 'magIn', pos: chestOf(e), vol: 0.75, ref: 2, vel: e.body.v }), w.reload * 550);
+    if (pre === 'ga') setTimeout(() => e.alive && sfx('ga_close', { alt: 'boltFwd', pos: chestOf(e), vol: 0.75, ref: 2, vel: e.body.v }), w.reload * 800);
   }
   // ---- state machine ----
   const engaged = A.spotted && A.visible && tgt;
@@ -18178,7 +18268,7 @@ function updateBot(e, dt, now) {
     botShoot(e, tgt, now);
     A.mag--;
     if (w.fire === 'auto') { A.burst--; if (A.burst <= 0) { A.burst = randi(D.burst[0], D.burst[1]); A.nextShot = now + rand(D.pause[0], D.pause[1]); } else A.nextShot = now + 60 / w.rpm; }
-    else if (w.fire === 'bolt') { A.nextShot = now + w.bolt + rand(0.3, 0.8); setTimeout(() => { if (e.alive) { sfx('ka_back', { alt: 'boltBack', pos: e.body.p, vol: 0.7, ref: 2 }); setTimeout(() => e.alive && sfx('ka_fwd', { alt: 'boltFwd', pos: e.body.p, vol: 0.7, ref: 2 }), 350); } }, 250); }
+    else if (w.fire === 'bolt') { A.nextShot = now + w.bolt + rand(0.3, 0.8); setTimeout(() => { if (e.alive) { sfx('ka_back', { alt: 'boltBack', pos: chestOf(e), vol: 0.7, ref: 2, vel: e.body.v }); setTimeout(() => e.alive && sfx('ka_fwd', { alt: 'boltFwd', pos: chestOf(e), vol: 0.7, ref: 2, vel: e.body.v }), 350); } }, 250); }
     else A.nextShot = now + 60 / w.rpm + rand(0.15, 0.45);
   }
   if (!engaged && A.mag < w.mag * 0.4 && A.reload <= 0 && A.mag > 0 && now - A.lastSeen > 2) { A.mag = 0; }
@@ -18194,16 +18284,14 @@ function botShoot(e, tgt, now) {
   const muzzle = e.gunM ? m4xf(e.gunM, MODELS[e.weapon].muzzle) : eye;
   spawnBolt(muzzle, hit.p, e, e.weapon, !!(hit.ent || hit.n));
   muzzleWorldFX(muzzle, dir, w.fire === 'bolt' ? 1.4 : 1, e.weapon, e.gunM ? vnorm(m4xd(e.gunM, [0, 1, 0])) : null);
-  // close: full shot + rolling tail; far (> 38 m): the distant 'thump-and-roll' version
-  if (vdist(muzzle, CAM.p) > 38) sfx(w.snd + '_far', { pos: muzzle, vol: 1.3, ref: 14, roll: 0.9, rev: 0.35, echo: 0.5, sos: true, rate: rand(0.97, 1.03), norand: true, bus: AU.gun });
-  else gunshot(w.snd, { pos: muzzle, key: e._sk || (e._sk = 'b' + Math.random()), vol: 1.0, ref: 6, rate: rand(0.97, 1.03), tail: 0.85 });
+  shotFrom(e, w.snd, muzzle, 'b');
   if (e.gunM) ejectCasing(m4xf(e.gunM, MODELS[e.weapon].eject), vadd(vadd(vscale(right, 2), [0, 1.5, 0]), b.v), w.casing === 1);
   if (hit.ent !== PLY.ent) bulletPass(eye, dir, hit.p, e.weapon);   // past the player's head
 }
 
 // ---- 14_game.js ----
 // ===== Game logic: match, damage, death, grenades, spawns =====
-const GAME = { state: 'loading', mode: 'pvp', now: 0, opts: { enemies: 1, diff: 'regular', limit: 20, time: 600, primary: 'thompson', sens: 1, adsSens: 1, gyro: 'off', gyroSens: 1, gyroAds: 1, gyroInv: 'n', aimAssist: 'light', tracers: 'bf', smoke: 'on', quality: 'med', chq: 'hd', map: 'village', cine: 'auto', vol: 0.9, gunVol: 1, ambVol: 1, musVol: 1, hpP: 200, hpE: 150, optics: {} }, scoreA: 0, scoreB: 0, tLeft: 600, deathT: 0, killer: null, over: false };
+const GAME = { state: 'loading', mode: 'pvp', now: 0, opts: { enemies: 1, diff: 'regular', limit: 20, time: 600, primary: 'thompson', sens: 1, adsSens: 1, gyro: 'off', gyroSens: 1, gyroAds: 1, gyroInv: 'n', aimAssist: 'light', tracers: 'bf', smoke: 'on', quality: 'med', chq: 'hd', map: 'village', cine: 'auto', vol: 0.9, gunVol: 1, ear3d: 'on', ambVol: 1, musVol: 1, hpP: 200, hpE: 150, optics: {} }, scoreA: 0, scoreB: 0, tLeft: 600, deathT: 0, killer: null, over: false };
 const CORPSES = [], GRENS = [];
 function pickSpawn(team, self) {
   // against the AI in two sides: the opening is at the sides' own ends, and everyone who falls after that, the player
@@ -18871,17 +18959,16 @@ function netRemoteShot(e, dir, raw) {
   const muzzle = e.gunM ? m4xf(e.gunM, MODELS[e.weapon].muzzle) : eye;
   spawnBolt(muzzle, end, e, e.weapon, !!(ch || wh));
   muzzleWorldFX(muzzle, d, w.fire === 'bolt' ? 1.4 : 1, e.weapon, e.gunM ? vnorm(m4xd(e.gunM, [0, 1, 0])) : null);
-  if (vdist(muzzle, CAM.p) > 38) sfx(w.snd + '_far', { pos: muzzle, vol: 1.3, ref: 14, roll: 0.9, rev: 0.35, echo: 0.5, sos: true, rate: rand(0.97, 1.03), norand: true, bus: AU.gun });
-  else gunshot(w.snd, { pos: muzzle, key: e._sk || (e._sk = 'r' + Math.random()), vol: 1.0, ref: 6, rate: rand(0.97, 1.03), tail: 0.85 });
+  shotFrom(e, w.snd, muzzle, 'r');
   if (e.gunM && !MODELS[e.weapon].revolver) ejectCasing(m4xf(e.gunM, MODELS[e.weapon].eject), vadd(vadd(vscale(rightYaw(e.yaw), 2), [0, 1.5, 0]), b.v), w.casing === 1);
   if (!ch || ch.ent !== PLY.ent) bulletPass(eye, d, end, e.weapon);   // past our head
 }
 function netReloadSound(e) {
-  if (e.weapon === 'hawk') { for (const [s, t] of [['hwk_open', 0.23], ['hwk_out', 0.45], ['hwk_in', 1.155], ['hwk_lock', 1.235], ['hwk_spin', 1.375]]) setTimeout(() => e.alive && sfx(s, { pos: e.body.p, vol: 0.7, ref: 2 }), t * 1000); return; }
+  if (e.weapon === 'hawk') { for (const [s, t] of [['hwk_open', 0.23], ['hwk_out', 0.45], ['hwk_in', 1.155], ['hwk_lock', 1.235], ['hwk_spin', 1.375]]) setTimeout(() => e.alive && sfx(s, { pos: chestOf(e), vol: 0.7, ref: 2, vel: e.body.v }), t * 1000); return; }
   const pre = { thompson: 'th', mp40: 'mp', colt: 'co', garand: 'ga', kar98: 'ka' }[e.weapon] || 'th';
   const [s1, s2] = pre === 'ga' ? ['ga_open', 'ga_clip'] : pre === 'ka' ? ['ka_back', 'ka_clip'] : [pre + '_magout', pre + '_magin'];
-  sfx(s1, { alt: 'magOut', pos: e.body.p, vol: 0.75, ref: 2 });
-  setTimeout(() => e.alive && sfx(s2, { alt: 'magIn', pos: e.body.p, vol: 0.75, ref: 2 }), (WEAPONS[e.weapon].reload || 2) * 550);
+  sfx(s1, { alt: 'magOut', pos: chestOf(e), vol: 0.75, ref: 2, vel: e.body.v });
+  setTimeout(() => e.alive && sfx(s2, { alt: 'magIn', pos: chestOf(e), vol: 0.75, ref: 2, vel: e.body.v }), (WEAPONS[e.weapon].reload || 2) * 550);
 }
 // ---- sending ----
 function netEvt(a) { NET.seq++; NET.out.push({ t: performance.now(), a: [NET.seq, ...a] }); }
@@ -20208,6 +20295,7 @@ function buildMenu() {
   if (GAME.opts.bowCant !== 'r') GAME.opts.bowCant = 'l';
   chips($('lbCantS'), [['l', 'معكوس (جديد)'], ['r', 'الاتجاه الأول']], 'bowCant');
   if (GAME.opts.bowSnd !== 'old') GAME.opts.bowSnd = 'rec';
+  chips($('ear3dS'), [['on', 'تشغيل'], ['off', 'إيقاف']], 'ear3d');
   chips($('lbSndS'), [['rec', 'تسجيلات حقيقية'], ['old', 'الأصوات الأولى']], 'bowSnd');
   if (!GAME.opts.helmDrop) GAME.opts.helmDrop = 'on';
   chips($('hlmS'), [['on', 'تشغيل'], ['off', 'إيقاف']], 'helmDrop');
@@ -21925,7 +22013,7 @@ function simulate(sec, renderEvery = 0) {
   return (performance.now() - t0) / frames;
 }
 boot().catch((e) => { if (!gpuWatch.gone) SSL.fail(e); });
-window.__AU = AU; window.__AUX = { mkBuf, mkLoop, gunSynth, GUNSND, hitSynth }; window.__G = { CAMP, CAMPK, MUI, LDS, menuOpen, armsShow, campFrame, campPortrait, campHero, campInit, loadShow, showScr, toMenu, campGunBox, CFSND, worldShot, ENV, spawnP, SPR, VSH, TONE, HDRF, toneSet, MKECHO, roomIR, GYRO, gyroApply, gyroTake, gyroLook, srvAsk, SRVF, cityAr, NETPUB, GX, GXV, gxMarkCanvas, gxTexData, gxBoom, gxBlast, updateFX, HITVOL, BLSND, bulletPass, bulletRic, botShoot, fireBullet, netRemoteShot, FG, fgState, m4trs, FPT, FPG, FPH, FPW, fpElbow, fpArm, fpInit, SLIDEMOVE, SLSND, slideSndTick, slideSndStop, FCAP, FPSM, DYNR, dynResTick, MCALL, matchCall, REVG, PUM, PUC, PUK, puFov, MUS, MUSMIX, musTick, SWSND, switchSnd, FIRESYNC, GUNREC, gunshotRec, netTick, lobbyRoom, NET, openNet, netRooms, rayCharacters, PLY_: () => PLY, netHostStart, netWaitTick, netFrozen, avDefault, avMake, mktTick, MKDRY, gunshot, TAILV: () => TAILV, REFL, mktReflPass, moveChar, GLIDE, mktGeometry, mktRng, ML, L, MK, MKGD, ROOMAC, MKAU, mktDoorSnd, mktHumTick, mkgCatalog, mktDrawGoods, mktLightAt, glc: () => gl, AMB: () => AMB, walkable, floorAt, aabbHit, buildNav, MKT, MKTL, DOORK, mktDoorToggle, mktReset, mktNetOut, mktNetIn, buildMarket, wantMap, hitMarker, AMBMIX, ambLevel, ambApply, killStreak, killSound, killOnce, KILLSND, surfaceAt, footstep, STEP_CREDITS, VOICES, BWS, audioInit, gunshot, updateAmbience, AMBf: () => AMB, AMBPK, AMB_EV, ambWar, ambSfx, ECHO, GUNMIX, HX, HXP, HXW, HXE, HGRIP: () => HGRIP, hgSave, hxInspect, hxeOpen, hxeClose, hxTick, hxDyn, hxContacts, HELM, helmKnock, helmPrep,  gunIcon, hudUpdate, dynResTick, R, DYNR, raycast, LIGHTS, spawnBolt, QB, handPenDetail, handSelfPen, hcDist, hcSDF, handUpdate, m4unit, KPOSE, HANDS, handsInit, handFK, handSolve, handSolve1, handPenetration, karHandCols, renderScene, stepRender: (dt) => { simulate(dt); DYN.length = 0; renderScene(true, 0); }, renderAt: (p, yaw, pitch) => { DYN.length = 0; CAM.p = p; CAM.yaw = yaw; CAM.pitch = pitch; CAM.roll = 0; renderScene(false, 0, true); }, ANIM, VMS, CHR, KARM, KAR, THM, MP4G, UGS, ugsVMState, ugsReloadPlan, ugsKnobHand, karQ, kFrameAt, karDraw, karBoltM, karReloadPlan, karReloadEvents, karVMState, startReload, chNew, chPose, chJoints, chClipAt, chFingers, chArmTo, chPalette, clipAt, animJoints, hitMarker, playerShoot, VMR, handMesh, HAND_POSES, HANDMESH, m4trs, m4mul, m4xf, VM_SKIN, HITSEQ, LAY, throwGrenade, NET, netJoin, netConnect, netLeave, openNet, buildSoldierMeshes, vmProject, camProject, MODELS, FX_FLASH, addWorldFlash, curAds, equipLoadout, openArmory, OPTICS, PLY_OPT: () => PLY.optics, gripHand, GRIP_THUMB, buildHandMesh, UNIF, botGrenade, endMatch, showEnd, simulate, updateBot, botSpawn, makeBot, fireBullet, die, GAME, ENTS, PLY, CAM, W, NAV, RANGE, rangeHud, chTexLoad, useMap, MAPS, FOR, FL, TERR, groundH, moveChar, IN, FX, VM, startMatch, pickSpawn, ffaSpots, FFASP, beginPlay, damageEntity, poseSoldier, R, WEAPONS, CORPSES, GRENS, explode, ARROWS, LB_BODY, LBM, LBC, LBS, LBVM, LBH, LBT, lbK, lbTipAt, lbDZ, TK, tkLine, tkLen, tkLeave, lbLHand, lbRHook, handFrame, HAND_POSES, lbSlowmo, lbPop, lbWarp, IN, VM };
+window.__AU = AU; window.__AUX = { mkBuf, mkLoop, gunSynth, GUNSND, hitSynth }; window.__G = { SPACE, STEP, stepGround, stepGroundRead, stepsDecode, stepSurf, stepTake, stepPlay, stepScuff, landStep, PROP, propagate, propField, shotFrom, audioListener, doppler, sfx, roofed, blMove, CAMP, CAMPK, MUI, LDS, menuOpen, armsShow, campFrame, campPortrait, campHero, campInit, loadShow, showScr, toMenu, campGunBox, CFSND, worldShot, ENV, spawnP, SPR, VSH, TONE, HDRF, toneSet, GYRO, gyroApply, gyroTake, gyroLook, srvAsk, SRVF, cityAr, NETPUB, GX, GXV, gxMarkCanvas, gxTexData, gxBoom, gxBlast, updateFX, HITVOL, BLSND, bulletPass, bulletRic, botShoot, fireBullet, netRemoteShot, FG, fgState, m4trs, FPT, FPG, FPH, FPW, fpElbow, fpArm, fpInit, SLIDEMOVE, SLSND, slideSndTick, slideSndStop, FCAP, FPSM, DYNR, dynResTick, MCALL, matchCall, REVG, PUM, PUC, PUK, puFov, MUS, MUSMIX, musTick, SWSND, switchSnd, FIRESYNC, GUNREC, netTick, lobbyRoom, NET, openNet, netRooms, rayCharacters, PLY_: () => PLY, netHostStart, netWaitTick, netFrozen, avDefault, avMake, mktTick, gunshot, REFL, mktReflPass, moveChar, GLIDE, mktGeometry, mktRng, ML, L, MK, MKGD, ROOMAC, MKAU, mktDoorSnd, mktHumTick, mkgCatalog, mktDrawGoods, mktLightAt, glc: () => gl, AMB: () => AMB, walkable, floorAt, aabbHit, buildNav, MKT, MKTL, DOORK, mktDoorToggle, mktReset, mktNetOut, mktNetIn, buildMarket, wantMap, hitMarker, AMBMIX, ambLevel, ambApply, killStreak, killSound, killOnce, KILLSND, surfaceAt, footstep, STEP_CREDITS, VOICES, BWS, audioInit, gunshot, updateAmbience, AMBf: () => AMB, AMBPK, AMB_EV, ambWar, ambSfx, ECHO, GUNMIX, HX, HXP, HXW, HXE, HGRIP: () => HGRIP, hgSave, hxInspect, hxeOpen, hxeClose, hxTick, hxDyn, hxContacts, HELM, helmKnock, helmPrep,  gunIcon, hudUpdate, dynResTick, R, DYNR, raycast, LIGHTS, spawnBolt, QB, handPenDetail, handSelfPen, hcDist, hcSDF, handUpdate, m4unit, KPOSE, HANDS, handsInit, handFK, handSolve, handSolve1, handPenetration, karHandCols, renderScene, stepRender: (dt) => { simulate(dt); DYN.length = 0; renderScene(true, 0); }, renderAt: (p, yaw, pitch) => { DYN.length = 0; CAM.p = p; CAM.yaw = yaw; CAM.pitch = pitch; CAM.roll = 0; renderScene(false, 0, true); }, ANIM, VMS, CHR, KARM, KAR, THM, MP4G, UGS, ugsVMState, ugsReloadPlan, ugsKnobHand, karQ, kFrameAt, karDraw, karBoltM, karReloadPlan, karReloadEvents, karVMState, startReload, chNew, chPose, chJoints, chClipAt, chFingers, chArmTo, chPalette, clipAt, animJoints, hitMarker, playerShoot, VMR, handMesh, HAND_POSES, HANDMESH, m4trs, m4mul, m4xf, VM_SKIN, HITSEQ, LAY, throwGrenade, NET, netJoin, netConnect, netLeave, openNet, buildSoldierMeshes, vmProject, camProject, MODELS, FX_FLASH, addWorldFlash, curAds, equipLoadout, openArmory, OPTICS, PLY_OPT: () => PLY.optics, gripHand, GRIP_THUMB, buildHandMesh, UNIF, botGrenade, endMatch, showEnd, simulate, updateBot, botSpawn, makeBot, fireBullet, die, GAME, ENTS, PLY, CAM, W, NAV, RANGE, rangeHud, chTexLoad, useMap, MAPS, FOR, FL, TERR, groundH, moveChar, IN, FX, VM, startMatch, pickSpawn, ffaSpots, FFASP, beginPlay, damageEntity, poseSoldier, R, WEAPONS, CORPSES, GRENS, explode, ARROWS, LB_BODY, LBM, LBC, LBS, LBVM, LBH, LBT, lbK, lbTipAt, lbDZ, TK, tkLine, tkLen, tkLeave, lbLHand, lbRHook, handFrame, HAND_POSES, lbSlowmo, lbPop, lbWarp, IN, VM };
 Object.assign(window.__G, { RW, RWA, rwLight, rwEye });   // the realistic world
 
 };</script>
