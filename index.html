@@ -1332,6 +1332,27 @@ void main(){
   col = toneOut(col, uHurt);
   o = vec4(col, 1.0);
 }`;
+// the soldier in the world: the shared look of CHAR_FS with light that travels under the skin, the twill of his wool up
+// close, and field grey for the other army (the first-person arms keep CHAR_FS)
+const SOL_FS = CHAR_FS
+  .replace('uNY, uDbg, uFogK, uBare;', 'uNY, uDbg, uFogK, uBare, uAxis;')
+  .replace('  float skin = vSkin*(1.0 - hair);', `  float skin = vSkin*(1.0 - hair);
+  if (uAxis > 0.5) { float l = dot(base, vec3(0.30, 0.59, 0.11)); base = mix(base, l*vec3(0.83, 0.93, 0.87)*(vLay > 0.5 && vB.y < 0.55 ? 0.62 : 0.98), (1.0 - skin)*0.9*(1.0 - hair)); }`)
+  .replace('  float dist = length(uCam - vW);', `  float dist = length(uCam - vW);
+  { // the weave: two crossing threads, only where a thread is wider than a pixel
+    vec2 q = vUV*mix(vec2(1500.0), vec2(1250.0), vLay); float ph = (q.x + q.y)*3.14159, fw = fwidth(ph), k = (1.0 - smoothstep(0.7, 2.4, fw))*(1.0 - skin)*(1.0 - hair);
+    if (k > 0.01) { float s = sin(ph), c = sin((q.x - q.y)*3.14159*0.5); n = normalize(n + (T*(0.8*s + 0.3*c) + Bt*(0.8*s - 0.3*c))*0.07*k); base *= 1.0 + 0.10*k*(s*0.6 + c*0.4); }
+  }`)
+  .replace('  for(int i=0;i<2;i++){\n    vec3 d = uPL[i].xyz - vW; float L = length(d); vec3 Ld = d/max(L,0.001);', `  if (skin > 0.02) {
+    // each colour sees the bumps blurred by how far it travels inside
+    vec2 r2 = texture(uNrm, tc, 3.0).rg*2.0 - 1.0, g2 = texture(uNrm, tc, 1.6).rg*2.0 - 1.0; r2.y *= uNY; g2.y *= uNY;
+    vec3 nr = normalize(T*r2.x*0.5 + Bt*r2.y*0.5 + N0), ng = normalize(T*g2.x*0.8 + Bt*g2.y*0.8 + N0);
+    vec3 wr = vec3(0.42, 0.20, 0.12), nl = vec3(dot(nr, uSunDir), dot(ng, uSunDir), ndr), dl = clamp((nl + wr)/((1.0 + wr)*(1.0 + wr)), 0.0, 1.0);
+    vec3 hm = mix(uGndCol, uSkyCol, vec3(nr.y, ng.y, n.y)*0.5 + 0.5)*1.12*pow(vec3(clamp(occ, 0.02, 1.0)), vec3(0.72, 1.0, 1.08));
+    Ed = mix(Ed, hm + uSunCol*dl*pow(vec3(clamp(sh, 0.0, 1.0)), vec3(0.74, 1.0, 1.1)), skin);
+  }
+  for(int i=0;i<2;i++){
+    vec3 d = uPL[i].xyz - vW; float L = length(d); vec3 Ld = d/max(L,0.001);`);
 // textured weapon models (glTF metal-roughness materials): colour, normal and metal/rough maps per material
 const VM_ENV = `// what a remade weapon mirrors: hazy bright horizon and deeper sky with soft clouds, the glare round the sun, a broken dark
 // line of trees and walls, the lit ground, the soldier's own dark shape low behind; under a roof the sky gives way to the ceiling
@@ -6864,7 +6885,7 @@ function drawGun(u, d, emis) {
 }
 // Mixamo soldier draws (palette per draw)
 function setCharUniforms(vp) {
-  const u = P.char.u; gl.useProgram(P.char.p); setLitUniforms(u, vp);
+  const u = P.char.u; CHR.vp = vp; gl.useProgram(P.char.p); setLitUniforms(u, vp);
   gl.uniform1f(u.uNY, CHR.ny ?? 1); gl.uniform1f(u.uDbg, CHR.dbg || 0);
   gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D_ARRAY, CHR.dif); gl.uniform1i(u.uDif, 2);
   gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D_ARRAY, CHR.nrm); gl.uniform1i(u.uNrm, 3);
@@ -6873,7 +6894,8 @@ function setCharUniforms(vp) {
   return u;
 }
 function drawChar(u, d) {
-  gl.uniform4fv(u.uB, d.pal); gl.uniform3fv(u.uTint, d.tint || [1, 1, 1]); gl.uniform1f(u.uEmis, d.emis || 0); gl.uniform1f(u.uBare, d.bare ? 1 : 0);
+  if (d.gx) { girlDraw(d, () => setCharUniforms(CHR.vp)); return; }
+  gl.uniform4fv(u.uB, d.pal); gl.uniform3fv(u.uTint, d.tint || [1, 1, 1]); gl.uniform1f(u.uEmis, d.emis || 0); gl.uniform1f(u.uBare, d.bare ? 1 : 0); gl.uniform1f(u.uAxis, d.axis ? 1 : 0);
   gl.bindVertexArray(d.mesh.vao); const r = d.range;
   gl.drawElements(gl.TRIANGLES, r ? r[1] : d.mesh.count, gl.UNSIGNED_SHORT, r ? r[0] * 2 : 0);
 }
@@ -6964,7 +6986,7 @@ function renderFrame(drawViewmodel) {
     }
     if (P.chard && DYN.some(d => d.ch && !d.noShadow && !d.vm)) {
       gl.useProgram(P.chard.p); gl.uniformMatrix4fv(P.chard.u.uVP, false, LIGHT_VP);
-      for (const d of DYN) { if (!d.ch || d.noShadow || d.offS || d.vm) continue; gl.uniform4fv(P.chard.u.uB, d.pal); gl.bindVertexArray(d.shadow.vao); const sr = d.shadowRange; gl.drawElements(gl.TRIANGLES, sr ? sr[1] : d.shadow.count, gl.UNSIGNED_SHORT, sr ? sr[0] * 2 : 0); }
+      for (const d of DYN) { if (!d.ch || d.noShadow || d.offS || d.vm) continue; if (d.gx) { girlShadow(d); gl.useProgram(P.chard.p); continue; } gl.uniform4fv(P.chard.u.uB, d.pal); gl.bindVertexArray(d.shadow.vao); const sr = d.shadowRange; gl.drawElements(gl.TRIANGLES, sr ? sr[1] : d.shadow.count, gl.UNSIGNED_SHORT, sr ? sr[0] * 2 : 0); }
     }
     gl.disable(gl.POLYGON_OFFSET_FILL); gl.enable(gl.CULL_FACE);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -12344,6 +12366,7 @@ function gunButt(mdl) {
   return [0, n ? ys / n : 0, zb];
 }
 function poseSoldier(e, dt) {
+  e.clk = (e.clk || 0) + dt;
   if (animUse(e)) { e.clipMode = true; return poseAnimSoldier(e, dt); }
   e.clipMode = false;
   const b = e.body, A = e.anim, J = e.J || (e.J = {});
@@ -12399,7 +12422,7 @@ function poseSoldier(e, dt) {
   const ll = ik2(J.lsh, wL, BONE.ua, BONE.fa, vadd(vscale(up, -1), vadd(vscale(r, lerp(-0.6, -0.15, lowReady)), vscale(f, lerp(-0.2, 0.1, lowReady)))));
   J.rel = rr.elbow; J.rha = rr.hand; J.lel = ll.elbow; J.lha = ll.hand;
   e.hands = { R: hR, L: hL, pR: HF.R.pose, pL };
-  if (chUse(e) && !(typeof PLY !== 'undefined' && PLY.ent === e)) chBuildJ(e);
+  if (chUse(e) && !(typeof PLY !== 'undefined' && PLY.ent === e && charOf(e) === 'us')) chBuildJ(e);
 }
 // ankle pitch over the stride: heel strike (toes up) -> flat stance -> heel rise/toe-off -> swing
 function footPitch(e, side) {
@@ -12421,7 +12444,7 @@ function drawSoldier(e, opt = {}) {
   const back = vcross(right, up);
   // one continuous skinned body; the articulated hands ride on the weapon grips (or the wrists when ragdolled)
   // the American infantryman is the Mixamo soldier (own hands and fingers); the local player's own shadow keeps the light body
-  if (chUse(e) && !(e.isPlayer && so)) chDrawSoldier(e, J, opt);
+  if (chUse(e) && !(e.isPlayer && so && charOf(e) === 'us')) chDrawSoldier(e, J, opt);
   else {
     const feet = !e.rag && e.clipFeet && (e.clipMode || !e.ai) ? e.clipFeet : !e.rag && e.anim && e.anim.legs ? [[e.anim.legs[0].yaw, e.anim.legs[0].pitch], [e.anim.legs[1].yaw, e.anim.legs[1].pitch]] : null;
     if (e.face === undefined) e.face = (ENTS.indexOf(e) + 2) & 1;
@@ -12495,15 +12518,22 @@ const RAG_LINKS = [
   ['lsh', 'lhi'], ['rsh', 'rhi'], ['lsh', 'rhi'], ['rsh', 'lhi'], ['head', 'lsh'], ['head', 'rsh'],
   ['lsh', 'lel'], ['lel', 'lha'], ['rsh', 'rel'], ['rel', 'rha'], ['lhi', 'lkn'], ['lkn', 'lft'], ['rhi', 'rkn'], ['rkn', 'rft']
 ];
+// how rigid a link is: bones fully, the torso's diagonals and the neck give (the back bends and twists as he lands)
+const RAG_SOFT = { 'lsh,lhi': 0.3, 'rsh,rhi': 0.3, 'lsh,rhi': 0.16, 'rsh,lhi': 0.16, 'head,lsh': 0.12, 'head,rsh': 0.12 };
 // min-distance limits (prevent folding)
-const RAG_MIN = [['lhi', 'lft', 0.55], ['rhi', 'rft', 0.55], ['neck', 'lkn', 0.62], ['neck', 'rkn', 0.62], ['head', 'lft', 1.05], ['head', 'rft', 1.05], ['pelvis', 'lha', 0.18], ['pelvis', 'rha', 0.18], ['lsh', 'lha', 0.2], ['rsh', 'rha', 0.2], ['head', 'pelvis', 0.6], ['lkn', 'rkn', 0.12], ['lft', 'rft', 0.1], ['head', 'lel', 0.15], ['head', 'rel', 0.15]];
+const RAG_MIN = [['lhi', 'lft', 0.42], ['rhi', 'rft', 0.42], ['neck', 'lkn', 0.55], ['neck', 'rkn', 0.55], ['head', 'lft', 1.0], ['head', 'rft', 1.0], ['pelvis', 'lha', 0.2], ['pelvis', 'rha', 0.2], ['lsh', 'lha', 0.2], ['rsh', 'rha', 0.2], ['head', 'pelvis', 0.6], ['lkn', 'rkn', 0.14], ['lft', 'rft', 0.12], ['head', 'lel', 0.17], ['head', 'rel', 0.17], ['head', 'lha', 0.19], ['head', 'rha', 0.19], ['lkn', 'rft', 0.12], ['rkn', 'lft', 0.12], ['lsh', 'rhi', 0.34], ['rsh', 'lhi', 0.34]];
 const RAG_RAD = { head: 0.12, neck: 0.1, pelvis: 0.13, lsh: 0.09, rsh: 0.09, lel: 0.06, rel: 0.06, lha: 0.05, rha: 0.05, lhi: 0.09, rhi: 0.09, lkn: 0.07, rkn: 0.07, lft: 0.06, rft: 0.06 };
+// one over the weight each joint carries: the trunk leads, hands and feet are thrown about
+const RAG_W = { head: 0.9, neck: 0.42, pelvis: 0.34, lsh: 0.55, rsh: 0.55, lel: 1.3, rel: 1.3, lha: 2, rha: 2, lhi: 0.42, rhi: 0.42, lkn: 0.8, rkn: 0.8, lft: 1.3, rft: 1.3 };
+// the last of his strength: for a moment the body still holds its shape, then goes limp
+const RAG_HOLD = [['pelvis', 'lkn'], ['pelvis', 'rkn'], ['lhi', 'lft'], ['rhi', 'rft'], ['neck', 'lel'], ['neck', 'rel'], ['lsh', 'lha'], ['rsh', 'rha'], ['neck', 'lkn'], ['neck', 'rkn'], ['pelvis', 'lha'], ['pelvis', 'rha']];
+const RAGK = { hold: 0.34, holdT: 0.22, kneeBack: -0.015, hipBack: 0.45, vmax: 13 };
 function makeRagdoll(e, impulse, hitJoint, hitDir) {
   const J = e.J, pts = {}, prev = {}, dtv = 1 / 60;
   const v0 = e.body.v.slice();
   for (const k of JN) {
     pts[k] = J[k].slice();
-    let v = v0.slice();
+    const v = e.jv && e.jv[k] ? e.jv[k] : v0;   // the speed each limb already had
     prev[k] = vsub(pts[k], vscale(v, dtv));
   }
   // impulse at hit joint and neighbours
@@ -12516,11 +12546,18 @@ function makeRagdoll(e, impulse, hitJoint, hitDir) {
   // whole-body momentum so the body topples instead of folding in place
   for (const k of JN) { const up = ['head', 'neck', 'lsh', 'rsh', 'lel', 'rel', 'lha', 'rha'].includes(k); add(k, up ? 0.32 : 0.12); }
   // knees buckle slightly forward
-  for (const k of ['lkn', 'rkn']) prev[k] = vsub(prev[k], vscale(fwdYaw(e.yaw), 1.2 * dtv));
+  if (!e.jv) for (const k of ['lkn', 'rkn']) prev[k] = vsub(prev[k], vscale(fwdYaw(e.yaw), 1.2 * dtv));
   // slight random twist
-  prev.lsh = vsub(prev.lsh, [rand(-1, 1) * dtv, 0, rand(-1, 1) * dtv]);
-  const rest = RAG_LINKS.map(([a, b]) => [a, b, vdist(J[a], J[b])]);
-  const rag = { pts, prev, rest, t: 0, sleep: 0, gun: null, pool: false };
+  if (!e.jv) prev.lsh = vsub(prev.lsh, [rand(-1, 1) * dtv, 0, rand(-1, 1) * dtv]);
+  // a hand or a rifle arm can reach through a wall while he is alive: the falling body starts on one side of it
+  const c0 = e.body.p && [e.body.p[0], Math.max(J.pelvis[1], e.body.p[1] + 0.2), e.body.p[2]];   // where he stood is free
+  for (const k of [...(c0 ? ['pelvis'] : []), 'neck', 'head', 'lsh', 'rsh', 'lhi', 'rhi', 'lel', 'rel', 'lkn', 'rkn', 'lha', 'rha', 'lft', 'rft']) {
+    const from = k === 'pelvis' ? c0 : pts[{ neck: 'pelvis', head: 'neck', lsh: 'neck', rsh: 'neck', lhi: 'pelvis', rhi: 'pelvis', lel: 'lsh', rel: 'rsh', lkn: 'lhi', rkn: 'rhi', lha: 'lel', rha: 'rel', lft: 'lkn', rft: 'rkn' }[k]], d = vsub(pts[k], from), L = vlen(d);
+    if (L < 0.02) continue; const u = vscale(d, 1 / L), h = raycast(from, u, L + RAG_RAD[k] * 0.5);
+    if (h && h.box) { const n = vmad(from, u, Math.max(0, h.t - RAG_RAD[k])), m = vsub(n, pts[k]); pts[k] = n; prev[k] = vadd(prev[k], m); }
+  }
+  const rest = RAG_LINKS.map(([a, b]) => [a, b, vdist(J[a], J[b]), RAG_SOFT[a + ',' + b] || 1]);
+  const rag = { pts, prev, rest, hold: RAG_HOLD.map(([a, b]) => [a, b, vdist(J[a], J[b])]), limp: e.jv ? 1 : 0, t: 0, sleep: 0, gun: null, pool: false };
   // dropped weapon as simple rigid stick
   if (e.gunM) {
     const m = e.gunM, mdl = MODELS[e.weapon];
@@ -12529,14 +12566,24 @@ function makeRagdoll(e, impulse, hitJoint, hitDir) {
   }
   return rag;
 }
+// a fall played from a recording knows nothing of walls: it stops being played where one is in the way
+function ragWall(at, J) {
+  for (const k of ['pelvis', 'neck', 'head']) {
+    const p = J[k], c = [at[0], Math.max(p[1], at[1] + 0.35), at[2]], d = [p[0] - c[0], 0, p[2] - c[2]], L = Math.hypot(d[0], d[2]); if (L < 0.12) continue;
+    const h = raycast(c, [d[0] / L, 0, d[2] / L], L + RAG_RAD[k], {}); if (h && h.box) return true;
+  }
+  return false;
+}
 const _rb = [];
 function collidePoint(p, prev, r) {
   let hit = false;
   { const g0 = TERR.on ? groundH(p[0], p[2]) : 0; if (p[1] < g0 + r) { p[1] = g0 + r; hit = true; } }
   for (const b of boxesIn(p[0] - r, p[2] - r, p[0] + r, p[2] + r, _rb)) {
     if (p[0] + r <= b.min[0] || p[0] - r >= b.max[0] || p[1] + r <= b.min[1] || p[1] - r >= b.max[1] || p[2] + r <= b.min[2] || p[2] - r >= b.max[2]) continue;
-    // push out along least penetration axis
+    // back out on the side it came in from (a thin wall must not spit it out behind); otherwise the shortest way
     let best = 1e9, ax = 0, sg = 0;
+    for (let a = 0; a < 3; a++) { const d1 = p[a] + r - b.min[a], d2 = b.max[a] - (p[a] - r); if (prev[a] + r <= b.min[a] + 0.012 && d1 < best) { best = d1; ax = a; sg = -1; } if (prev[a] - r >= b.max[a] - 0.012 && d2 < best) { best = d2; ax = a; sg = 1; } }
+    if (sg) { p[ax] += sg * best; hit = true; continue; }
     for (let a = 0; a < 3; a++) {
       const d1 = p[a] + r - b.min[a], d2 = b.max[a] - (p[a] - r);
       if (d1 < best) { best = d1; ax = a; sg = -1; } if (d2 < best) { best = d2; ax = a; sg = 1; }
@@ -12549,30 +12596,47 @@ function collidePoint(p, prev, r) {
   }
   return hit;
 }
+// knees bend one way only and a thigh stops a little behind the hip
+function ragJointsLimit(P, V) {
+  const mv = (k, x, y, z) => { const p = P[k], q = V[k]; p[0] += x; p[1] += y; p[2] += z; q[0] += x; q[1] += y; q[2] += z; };   // a correction, not a push: it adds no speed
+  const r = vnorm(vsub(P.rhi, P.lhi)), up = vsub(P.neck, P.pelvis), f = vnorm(vcross(up, r));
+  for (const s of ['l', 'r']) {
+    const H = P[s + 'hi'], K = P[s + 'kn'], F = P[s + 'ft'], hf = vsub(F, H), L = vlen(hf); if (L > 0.05) {
+      const b = vcross(r, hf), bl = vlen(b); if (bl > 0.05) {
+        const nx = b[0] / bl, ny = b[1] / bl, nz = b[2] / bl, t = clamp(vdot(vsub(K, H), hf) / (L * L), 0, 1), c = (K[0] - H[0] - hf[0] * t) * nx + (K[1] - H[1] - hf[1] * t) * ny + (K[2] - H[2] - hf[2] * t) * nz, e = RAGK.kneeBack - c;
+        if (e > 0) { const q = Math.min(e, 0.04) * 0.4, w = q * 0.4; mv(s + 'kn', nx * q, ny * q, nz * q); mv(s + 'hi', -nx * w, -ny * w, -nz * w); mv(s + 'ft', -nx * w, -ny * w, -nz * w); }
+      }
+    }
+    const th = vsub(K, H), tl = vlen(th) || 1, c2 = vdot(th, f) / tl + RAGK.hipBack; if (c2 < 0) { const q = Math.min(-c2, 0.15) * tl * 0.25; mv(s + 'kn', f[0] * q, f[1] * q, f[2] * q); mv(s + 'hi', -f[0] * q * 0.35, -f[1] * q * 0.35, -f[2] * q * 0.35); }
+  }
+}
 function stepRagdoll(rag, dt) {
   rag.t += dt;
   if (rag.sleep > 1.5) return;
-  const sub = 2, h = Math.min(dt, 1 / 30) / sub, g = 14;
+  const sub = 2, h = Math.min(dt, 1 / 30) / sub, g = 14, P = rag.pts;
+  const link = (a, b, L, k) => {
+    const pa = P[a], pb = P[b], wa = RAG_W[a], wb = RAG_W[b], dx = pb[0] - pa[0], dy = pb[1] - pa[1], dz = pb[2] - pa[2], l = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-6, q = (l - L) / l * k / (wa + wb), qa = q * wa, qb = q * wb;
+    pa[0] += dx * qa; pa[1] += dy * qa; pa[2] += dz * qa; pb[0] -= dx * qb; pb[1] -= dy * qb; pb[2] -= dz * qb; return l;
+  };
+  const hold = rag.hold && !rag.limp ? RAGK.hold * Math.exp(-rag.t / RAGK.holdT) : 0;
   for (let s = 0; s < sub; s++) {
     let motion = 0;
     for (const k of JN) {
-      const p = rag.pts[k], q = rag.prev[k];
-      const vx = (p[0] - q[0]) * 0.995, vy = (p[1] - q[1]) * 0.995, vz = (p[2] - q[2]) * 0.995;
+      const p = P[k], q = rag.prev[k];
+      let vx = p[0] - q[0], vy = p[1] - q[1], vz = p[2] - q[2]; const vl = Math.sqrt(vx * vx + vy * vy + vz * vz) / h, dk = (vl > RAGK.vmax ? RAGK.vmax / vl : 1) * (rag.ct > 3 && (vl < 0.4 || rag.t > 2) ? (rag.t > 3 ? 0.5 : rag.t > 2.6 ? 0.8 : 0.9) : 0.992); vx *= dk; vy *= dk; vz *= dk;
       q[0] = p[0]; q[1] = p[1]; q[2] = p[2];
       p[0] += vx; p[1] += vy - g * h * h; p[2] += vz;
       motion += Math.abs(vx) + Math.abs(vy) + Math.abs(vz);
     }
     if (rag.pin) lbPinStep(rag, h);   // a longbow arrow carrying the body to a wall and holding it there
+    if (hold > 0.004) for (const [a, b, L] of rag.hold) link(a, b, L, hold);
     for (let it = 0; it < 8; it++) {
-      for (const [a, b, L] of rag.rest) {
-        const pa = rag.pts[a], pb = rag.pts[b], d = vsub(pb, pa), l = vlen(d) || 1e-6, diff = (l - L) / l * 0.5;
-        pa[0] += d[0] * diff; pa[1] += d[1] * diff; pa[2] += d[2] * diff; pb[0] -= d[0] * diff; pb[1] -= d[1] * diff; pb[2] -= d[2] * diff;
-      }
-      for (const [a, b, mn] of RAG_MIN) {
-        const pa = rag.pts[a], pb = rag.pts[b], d = vsub(pb, pa), l = vlen(d) || 1e-6; if (l >= mn) continue;
-        const diff = (l - mn) / l * 0.5; pa[0] += d[0] * diff; pa[1] += d[1] * diff; pa[2] += d[2] * diff; pb[0] -= d[0] * diff; pb[1] -= d[1] * diff; pb[2] -= d[2] * diff;
-      }
-      for (const k of JN) collidePoint(rag.pts[k], rag.prev[k], RAG_RAD[k]);
+      for (const [a, b, L, k] of rag.rest) link(a, b, L, k);
+      for (const [a, b, mn] of RAG_MIN) { const pa = P[a], pb = P[b], dx = pb[0] - pa[0], dy = pb[1] - pa[1], dz = pb[2] - pa[2]; if (dx * dx + dy * dy + dz * dz < mn * mn) link(a, b, mn, 1); }
+      if (it === 2 || it === 5) ragJointsLimit(P, rag.prev);
+      let ct = 0; for (const k of JN) if (collidePoint(P[k], rag.prev[k], RAG_RAD[k])) ct++; rag.ct = ct;   // joints lying on something
+      // the belly has a thickness too: it cannot sink over an edge between hips and shoulders
+      { const a = P.pelvis, b = P.neck, m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], m0 = m.slice(); if (collidePoint(m, m0, 0.12)) for (let i = 0; i < 3; i++) { const d = clamp(m[i] - (a[i] + b[i]) / 2, -0.08, 0.08); a[i] += d; b[i] += d; rag.prev.pelvis[i] += d * 0.6; rag.prev.neck[i] += d * 0.6; } }
       if (rag.pin) lbPinHold(rag);
     }
     if (rag.gun) {
@@ -12582,7 +12646,7 @@ function stepRagdoll(rag, dt) {
       const Z = vnorm(vsub(G.a, G.b)); let X = vcross([0, 1, 0], Z); X = vlen(X) < 1e-3 ? [1, 0, 0] : vnorm(X); const Y = vcross(Z, X);
       G.m = m4basis(X, Y, Z, vadd(G.b, vscale(Z, G.mz)));
     }
-    if (motion < 0.004 * JN.length * h * 60) rag.sleep += h; else rag.sleep = 0;
+    if (motion < 0.004 * JN.length * h * 60) rag.sleep += h; else if (rag.t < 3.6) rag.sleep = 0; else rag.sleep += h;
   }
 }
 function ragJoints(rag) { return rag.pts; }
@@ -13474,7 +13538,7 @@ function animJoints(S, base, yawL, yawU, pitch, J, mirror) {
   return J;
 }
 // ---- per-soldier animation state ----
-function animUse(e) { return ANIM.ready && !(e.isPlayer && PLY.ent === e) && !(MODELS[e.weapon] && MODELS[e.weapon].pistol); }
+function animUse(e) { return ANIM.ready && !(e.isPlayer && PLY.ent === e) && (!(MODELS[e.weapon] && MODELS[e.weapon].pistol) || (MOMA.ready && MOMA.on && chUse(e))); }
 const _sA = new Float32Array(AF), _sB = new Float32Array(AF), _sU = new Float32Array(AF);
 let _fA = null, _fB = null, _fU = null;
 const ALLIDX = LOWER.concat(UPPER);
@@ -13506,9 +13570,11 @@ function poseAnimSoldier(e, dt) {
   if (full && !_fA) { _fA = new Float32Array(ANIM.fw); _fB = new Float32Array(ANIM.fw); _fU = new Float32Array(ANIM.fw); }
   const SA = full ? _fA : _sA, SB = full ? _fB : _sB, SU = full ? _fU : _sU;
   const C = A.ca, st = animLowerState(e, A, F);
+  if (C.mm && !st.rev && (st.k === 'walk' || st.k === 'run' || st.k === 'sprint') && (e.lowReady ?? 0) >= 0.5) st.k = Math.hypot(b.v[0] + C.mm.a[0] * 0.14, b.v[2] + C.mm.a[1] * 0.14) < (C.k === 'sprint' ? 2 : 2.6) ? 'walk' : 'sprint';   // the legs have their own source: the arms just carry the rifle
   // ---- lower layer: current clip crossfading from the previous one ----
   if (st.k !== C.k) {
     const oc = ANIM.clips[C.k], nc = ANIM.clips[st.k];
+    if (full && C.last) { (C.snap || (C.snap = new Float32Array(ANIM.fw))).set(C.last); }   // from wherever the body is now
     C.prev = C.k; C.pt = C.t; C.prate = C.rate || 1; C.w = 0;
     // locomotion loops keep their stride phase so the feet carry on; others start from the top
     C.t = oc.loop && nc.loop && oc.speed > 0 && nc.speed > 0 ? (C.t / oc.dur % 1 + 1) % 1 * nc.dur : st.k === 'jump' ? 0.5 : 0;
@@ -13516,12 +13582,20 @@ function poseAnimSoldier(e, dt) {
   }
   C.rate = st.rate * (st.rev ? -1 : 1);
   C.t += A.dt * C.rate; C.pt += A.dt * (C.prate || 1);
+  const m = full && MOMA.ready && MOMA.on ? C.mm || (C.mm = locoNew()) : null;
+  if (m) {
+    if (A.dt > 0) locoFeel(e, C, m, A.dt);
+    if (m.on) { let t = locoClipT(C.k, m); if (t >= 0) C.t = t; if (C.prev && (t = locoClipT(C.prev, m)) >= 0) C.pt = t; }   // arms and chest in step with the legs
+  }
   C.w = Math.min(1, C.w + A.dt / (st.k === 'jump' ? 0.12 : 0.22));
   F.at(C.k, C.t, SA);
   if (C.k === 'jump') F.jump(SA);   // the clip falls from a ledge: keep its pose, not its height
-  if (C.prev && C.w < 1) { F.at(C.prev, C.pt, SB); F.mix(SB, SA, smooth(C.w), 'A'); SA.set(SB); }
+  if (m && C.w < 1 && C.snap) { SB.set(C.snap); F.mix(SB, SA, smooth(C.w), 'A'); SA.set(SB); }
+  else if (C.prev && C.w < 1) { F.at(C.prev, C.pt, SB); F.mix(SB, SA, smooth(C.w), 'A'); SA.set(SB); }
+  if (full) (C.last || (C.last = new Float32Array(ANIM.fw))).set(SA);
   // legs turn toward the direction of travel; the torso keeps facing the aim
-  const yawLT = e.yaw + st.off;
+  let yawLT = e.yaw + st.off;
+  if (m) { const run = st.sp > 0.35 && !st.rev && !st.k.startsWith('crouch') && st.k !== 'jump', rel = run ? angWrap(m.mv - e.yaw) : 0, o = clamp(rel, -0.95, 0.95); if (run) yawLT = e.yaw + o; m.ow = damp(m.ow, rel - o, 10, A.dt); }
   C.yawL = C.yawL + angWrap(yawLT - C.yawL) * Math.min(1, A.dt * 9);
   // ---- upper layer: aim / fire / reload / flinch over the legs ----
   const aiming = (e.lowReady ?? 0) < 0.5 && st.k !== 'jump', moving = st.sp > 0.35;
@@ -13538,9 +13612,12 @@ function poseAnimSoldier(e, dt) {
   if (since < 0.3 && !(e.reloadT > 0)) { F.at('fire', since, SU); F.mix(SA, SU, 0.85, 'U'); }
   const hurt = GAME.now - (e.lastHurt ?? -9);
   if (hurt < 0.5) { F.at('hit', 0.18 + hurt, SU); F.mix(SA, SU, Math.sin(hurt / 0.5 * PI) * 0.6, 'U'); }
+  // hips and legs from the recordings, or the clip's own, with every change of mind smoothed out
+  if (m && A.dt > 0) { if (!locoLower(e, C, m, st, A.dt, SA)) locoGet(SA, _ls); locoSettle(m, _ls, A.dt, st.k === 'jump' ? 0.06 : MOMAK.half); }
+  if (m && m.has) locoPut(m.L, SA);
   // ---- joints ----
   const pitch = aiming ? clamp(e.aimPitch ?? 0, -0.8, 0.8) * 0.85 : 0;
-  if (full) { const ch = e.ch || (e.ch = chNew()); chPose(ch, SA, b.p, C.yawL, e.yaw, pitch, false); chJoints(ch, J); }
+  if (full) { const ch = e.ch || (e.ch = chNew()); chPose(ch, SA, b.p, C.yawL, e.yaw, pitch, false); if (m) locoFeet(e, ch, C, m, st, A.dt); if (e.stance === 'camp') locoCamp(e, ch); chJoints(ch, J); }
   else { animJoints(SA, b.p, C.yawL, e.yaw, pitch, J); e.clipFeet = J._feet; }
   animWeapon(e, J, C, aiming);
   animFootsteps(e, J, st);
@@ -13548,6 +13625,7 @@ function poseAnimSoldier(e, dt) {
 // rifle in the animated hands; our own hands grip it (left hand off the gun while reloading)
 function animWeapon(e, J, C, aiming, freeLeft) {
   const mdl = MODELS[e.weapon] || MODELS.mp40, HF = mdl.hands;
+  if (mdl.pistol && !freeLeft && e.ch) return locoPistol(e, J, C, aiming);
   const reloading = (C.rlw || 0) > 0.5 || !!freeLeft;
   if (!mdl._lf) {
     const wR = handFrame(HF.R), wL = handFrame(HF.L), oR = [wR[12], wR[13], wR[14]], oL = [wL[12], wL[13], wL[14]];
@@ -13603,7 +13681,8 @@ function animWeapon(e, J, C, aiming, freeLeft) {
 // a footstep when a foot comes down onto the ground
 function animFootsteps(e, J, st) {
   if (!(e.isBot || e.isRemote) || GAME.state !== 'play') return;
-  const A = e.anim, fl = e.body.p[1];
+  const A = e.anim, fl = e.body.p[1], m = A.ca && A.ca.mm;
+  if (m) { for (const f of m.ft) if (f.hit && st.sp > 0.5) footstep(e, st.k === 'sprint' ? 1 : (st.k.startsWith('crouch') ? 0.3 : 0.7), false); return; }
   for (const [k, i] of [['lft', 0], ['rft', 1]]) {
     const h = J[k][1] - fl, was = A['fh' + i] ?? h;
     if (was > 0.115 && h <= 0.115 && st.sp > 0.5) footstep(e, st.k === 'sprint' ? 1 : (st.k.startsWith('crouch') ? 0.3 : 0.7), false);
@@ -13624,13 +13703,14 @@ function animDeathClip(e, info) {
 }
 function animCorpse(e, info) {
   const dc = animDeathClip(e, info); if (!dc) return null;
-  const co = { uni: e.uni, face: e.face, weapon: e.weapon, rag: null, t: 0, tint: e.tint, pool: false, J: {}, anim: { k: dc.k, t: 0, mirror: dc.mirror, p: e.body.p.slice(), yaw: e.yaw, ca: { gunRel: e.anim && e.anim.ca && e.anim.ca.gunRel } }, optic: e.optic, clipMode: true };
+  const co = { uni: e.uni, char: e.char, gx: charGive(e), face: e.face, weapon: e.weapon, rag: null, t: 0, tint: e.tint, pool: false, J: {}, anim: { k: dc.k, t: 0, mirror: dc.mirror, p: e.body.p.slice(), yaw: e.yaw, ca: { gunRel: e.anim && e.anim.ca && e.anim.ca.gunRel } }, optic: e.optic, clipMode: true };
   if (chUse(co)) co.ch = chNew();
   stepAnimCorpse(co, 0);
   return co;
 }
 function stepAnimCorpse(co, dt) {
   const a = co.anim, c = ANIM.clips[a.k];
+  const J0 = co.J && co.J.pelvis && dt > 0 ? Object.fromEntries(JN.map(k => [k, co.J[k].slice()])) : null;
   a.t += dt;
   const S = co.ch ? (_fA || (_fA = new Float32Array(ANIM.fw), _fB = new Float32Array(ANIM.fw), _fU = new Float32Array(ANIM.fw), _fA)) : _sA;
   (co.ch ? chClipAt : clipAt)(a.k, a.t, S);
@@ -13640,9 +13720,12 @@ function stepAnimCorpse(co, dt) {
   // the dropped rifle stays in the hand until the body lands
   const pseudo = { weapon: co.weapon, J: co.J, gunM: co.gunM, anim: a, ch: co.ch };
   animWeapon(pseudo, co.J, a.ca, false, true); co.gunM = pseudo.gunM; co.hands = pseudo.hands;
-  if (a.t >= c.dur - 0.05) {
+  if (J0) { co.jv = co.jv || {}; for (const k of JN) { const v = vscale(vsub(co.J[k], J0[k]), 1 / dt), o = co.jv[k] || v; co.jv[k] = [0, 1, 2].map(i => clamp(o[i] + (v[i] - o[i]) * 0.5, -5, 5)); } }
+  // down, or nearly: from here the ground and gravity finish the fall
+  const low = J0 && a.t > 0.5 && co.J.neck[1] - a.p[1] < 0.42 && co.J.pelvis[1] - a.p[1] < 0.42;
+  if (a.t >= c.dur - 0.05 || low || (J0 && ragWall(a.p, co.J))) {
     // hand the body to the ragdoll in its final pose so it settles on whatever ground is there
-    const ent = { J: co.J, body: { v: [0, 0, 0] }, yaw: a.yaw, gunM: co.gunM, weapon: co.weapon };
+    const ent = { J: co.J, jv: co.jv || {}, body: { v: [0, 0, 0], p: a.p }, yaw: a.yaw, gunM: co.gunM, weapon: co.weapon };
     co.rag = makeRagdoll(ent, 0.2, 'pelvis', [0, -1, 0]);
     co.anim = null; co.clipMode = false;
   }
@@ -13802,8 +13885,8 @@ async function charInit() {
     CHR.texRes = 1024;
     // specular strength per texel (single channel): sheet 1002 is plain fabric throughout, sheet 1001 has its map
     CHR.spc = await chTexArray([1024, () => img(CH49_SPC, 'image/png')], gl.R8, gl.RED, 56);
-    P.char = program(CHAR_VS, CHAR_FS); P.chard = program(CHARD_VS, DEPTH_FS);
-    CHR.ready = true;
+    P.char = program(CHAR_VS, SOL_FS); P.chard = program(CHARD_VS, DEPTH_FS);
+    CHR.ready = true; locoLoad();
     chTexLoad(typeof GAME !== 'undefined' ? GAME.opts.chq : 'hd');
   } catch (err) { console.warn('Ch49 unavailable:', err && err.message); CHR.ready = false; }
 }
@@ -13829,11 +13912,12 @@ async function chTexArray(srcs, fmt, upFmt = gl.RGBA, fill = 0) {
   return t;
 }
 // The soldier's own maps from the user's file (Ch49, sheets 1002 cloth and 1001 head, hands and gear): colour, and
-// normal with gloss packed in blue, as files beside the page (ch49/): the originals at 4096 and a 2048 set made from
+// normal with gloss packed in blue, as files beside the page (ch49b/): the originals at 4096 and a 2048 set made from
 // them. 'hd' (2048) is the default: on a phone screen your hands and a soldier close by already get about a texel per
 // pixel; 'orig' loads the untouched 4096 maps (about four times the graphics memory); 'std' keeps the embedded 1024.
 const CH_TEXQ = { std: 1024, hd: 2048, orig: 4096 };
 async function chTexLoad(q) {
+  if (GIRL.ready) girlTex(q);
   const want = SSL.lite ? 1024 : CH_TEXQ[q] || 2048; CHR.texWant = want;
   if (!CHR.ready || CHR.texRes === want || CHR.texBusy === want) return;
   const drop = () => { if (CHR.dif !== CHR.difE) gl.deleteTexture(CHR.dif); if (CHR.nrm !== CHR.nrmE) gl.deleteTexture(CHR.nrm); };
@@ -13841,7 +13925,7 @@ async function chTexLoad(q) {
   const res = gl.getParameter(gl.MAX_TEXTURE_SIZE) >= want ? want : 2048;
   CHR.texBusy = want;
   try {
-    const get = (f) => async () => { const r = await fetch('ch49/' + f); if (!r.ok) throw new Error('HTTP ' + r.status); return createImageBitmap(await r.blob(), CH_BMP); };
+    const get = (f) => async () => { const r = await fetch('ch49b/' + f); if (!r.ok) throw new Error('HTTP ' + r.status); return createImageBitmap(await r.blob(), CH_BMP); };
     const dif = await chTexArray([get(`dif_${res}_0.jpg`), get(`dif_${res}_1.jpg`)], gl.SRGB8_ALPHA8);
     if (CHR.texWant !== want) { gl.deleteTexture(dif); return; }
     const nrm = await chTexArray([get(`nrm_${res}_0.jpg`), get(`nrm_${res}_1.jpg`)], gl.RGBA8);
@@ -13851,7 +13935,7 @@ async function chTexLoad(q) {
   finally { if (CHR.texBusy === want) CHR.texBusy = 0; }
 }
 function chNew() { const n = CHR.n; return { q: new Float32Array(n * 4), p: new Float32Array(n * 3), us: new Float32Array(n).fill(1), st: new Float32Array(n).fill(1), pal: new Float32Array((CHR.nsk + 1) * 12) }; }
-const chUse = (e) => CHR.ready && e.uni === 'us';
+const chUse = (e) => CHR.ready;
 const chP = (ch, b) => [ch.p[b * 3], ch.p[b * 3 + 1], ch.p[b * 3 + 2]];
 const chQ = (ch, b) => [ch.q[b * 4], ch.q[b * 4 + 1], ch.q[b * 4 + 2], ch.q[b * 4 + 3]];
 const chSetQ = (ch, b, q) => { ch.q[b * 4] = q[0]; ch.q[b * 4 + 1] = q[1]; ch.q[b * 4 + 2] = q[2]; ch.q[b * 4 + 3] = q[3]; };
@@ -14063,7 +14147,7 @@ function chFromJ(ch, J, opt = {}) {
     const th = qMul(chChainQ(hi, kn, ft, fwdB), qConj(chChainQ(hi0, kn0, ft0, [0, 0, -1])));
     const shq = qMul(qFrame(vsub(ft, kn), qRot(th, [0, 0, -1])), qConj(qFrame(vsub(ft0, kn0), [0, 0, -1])));
     chSetQ(ch, S.ul, th); chSetQ(ch, S.kn, shq);
-    chSetQ(ch, S.ft, shq); chSetQ(ch, S.toe, shq);
+    { const fq = opt.loose ? qMul(shq, qAxis([1, 0, 0], -opt.loose)) : shq; chSetQ(ch, S.ft, fq); chSetQ(ch, S.toe, fq); }
   }
   for (let b = CHR.nsk; b < CHR.n; b++) chSetQ(ch, b, chQ(ch, CHR.par[b]));
   // hips: the pelvis point is the middle of the hip joints
@@ -14098,7 +14182,7 @@ function chPalette(ch, followL, pal = ch.pal) {
 // ---- third person ----
 function chDrawSoldier(e, J, opt) {
   const ch = e.ch || (e.ch = chNew());
-  if (e.rag) chFromJ(ch, J);
+  if (e.rag) chFromJ(ch, J, { loose: 0.62 * clamp(e.rag.t * 3, 0, 1) });
   else if (!e.clipMode) {
     // procedural pose (pistol): legs reach the ankles, hands go onto the weapon grips by IK
     chFromJ(ch, J, { drop: 0.055 * (CHR.bL || 1) });
@@ -14109,9 +14193,10 @@ function chDrawSoldier(e, J, opt) {
     }
   }
   const ld = CHR.lodDist ?? 18, far = vdist2(CAM.p, chP(ch, 0)) > ld * ld, mesh = far ? CHR.lod : CHR.mesh;
+  if (charOf(e) === 'girl') { const g = girlPose(e, ch); DYN.push({ ch: true, gx: true, axis: e.uni === 'de', at: chP(ch, 0), mesh: far ? GIRL.lod : GIRL.mesh, shadow: GIRL.lod, pal: g.pal, tint: e.tint || [1, 1, 1], shadowOnly: !!opt.shadowOnly, noShadow: !!opt.noShadow }); return; }
   const bare = CHR.mesh.H && (e.noHelm || (e.alive && e.helmD !== undefined && e.helmD === (e.deaths || 0)));
   ch._t = typeof GAME !== 'undefined' ? GAME.now : 0;
-  DYN.push({ ch: true, at: chP(ch, 0), mesh, shadow: CHR.lod, bare, range: bare ? [0, mesh.H.body] : null, shadowRange: bare ? [0, CHR.lod.H.body] : null, pal: chPalette(ch), tint: e.tint || [1, 1, 1], shadowOnly: !!opt.shadowOnly, noShadow: !!opt.noShadow });
+  DYN.push({ ch: true, axis: e.uni === 'de', at: chP(ch, 0), mesh, shadow: CHR.lod, bare, range: bare ? [0, mesh.H.body] : null, shadowRange: bare ? [0, CHR.lod.H.body] : null, pal: chPalette(ch), tint: e.tint || [1, 1, 1], shadowOnly: !!opt.shadowOnly, noShadow: !!opt.noShadow });
 }
 // procedural legs are longer than this body's: reach the ankles by IK from its own hips
 function chLegsIK(ch, J) {
@@ -14128,6 +14213,588 @@ function chLegsIK(ch, J) {
   for (let b = CHR.nsk; b < CHR.n; b++) chSetQ(ch, b, chQ(ch, CHR.par[b]));
 }
 
+// ---- 11k_girl_gl.js ----
+// ===== The woman: her own model, bones and materials (the soldier keeps his) =====
+// Same vertex format as the soldier's (28 bytes). aPos.w = what it is (0 cloth, 1 skin, 2 hair, 3 eye, 4 lashes, 5 collar: leather on both sides),
+// aNrm.w = texture sheet. Her bones come in a uniform block: 52 of the shared skeleton, 1 for the loose hair and
+// 72 nodes of the coat's skirt, which is a small piece of cloth simulated on the CPU.
+const GIRL_NB = 125;
+const GIRL_SKIN = `layout(location=0) in vec4 aPos; layout(location=4) in vec4 aBI; layout(location=5) in vec4 aBW;
+layout(std140) uniform Bones { vec4 uB[${GIRL_NB * 3}]; };
+vec3 bx(int i, vec4 p){ return vec3(dot(uB[i], p), dot(uB[i+1], p), dot(uB[i+2], p)); }
+vec3 skin3(vec4 p, ivec4 b){ return bx(b.x,p)*aBW.x + bx(b.y,p)*aBW.y + bx(b.z,p)*aBW.z + bx(b.w,p)*aBW.w; }`;
+const GIRL_VS = `#version 300 es
+layout(location=1) in vec4 aNrm; layout(location=2) in vec4 aTan; layout(location=3) in vec2 aUV;
+${GIRL_SKIN}
+uniform mat4 uVP, uLightVP;
+out vec3 vW; out vec3 vN; out vec3 vT; out vec2 vUV; flat out float vLay; flat out float vCls; out float vHS; out vec4 vLP;
+void main(){
+  ivec4 b = ivec4(aBI + 0.5)*3;
+  vec3 wp = skin3(vec4(aPos.xyz*(1.0/16000.0), 1.0), b);
+  vec3 n = normalize(skin3(vec4(aNrm.xyz, 0.0), b));
+  vW = wp; vN = n; vT = skin3(vec4(aTan.xyz, 0.0), b); vUV = aUV; vLay = floor(aNrm.w*2.0 + 0.5); vCls = aPos.w; vHS = aTan.w < 0.0 ? -1.0 : 1.0;
+  vLP = uLightVP*vec4(wp + n*0.045, 1.0);
+  gl_Position = uVP*vec4(wp, 1.0);
+}`;
+// the shadow mesh is the far, simpler one: drawn a centimetre slimmer so it never shades the surface it stands for
+const GIRLD_VS = `#version 300 es
+layout(location=1) in vec4 aNrm;
+${GIRL_SKIN}
+uniform mat4 uVP;
+void main(){ gl_Position = uVP*vec4(skin3(vec4(aPos.xyz*(1.0/16000.0) - aNrm.xyz*0.012, 1.0), ivec4(aBI + 0.5)*3), 1.0); }`;
+const GIRL_FS = `#version 300 es
+precision highp float; precision highp sampler2DArray; precision highp sampler2DShadow;
+uniform sampler2DArray uDif, uNrm, uSpc; uniform sampler2DShadow uShadow;
+uniform vec3 uSunDir, uSunCol, uSkyCol, uGndCol, uFogCol, uCam, uTint;
+uniform float uFogDen, uEmis, uShadowOn, uHurt, uFogK, uAC, uAxis;
+uniform vec4 uPL[2]; uniform vec3 uPLC[2];
+in vec3 vW; in vec3 vN; in vec3 vT; in vec2 vUV; flat in float vLay; flat in float vCls; in float vHS; in vec4 vLP;
+out vec4 o;
+float shad(){
+  vec3 p = vLP.xyz/vLP.w*0.5+0.5;
+  if(p.x<0.0||p.x>1.0||p.y<0.0||p.y>1.0||p.z>1.0) return 1.0;
+  vec2 ts = 1.0/vec2(textureSize(uShadow,0)); float s = 0.0;
+  s += texture(uShadow, vec3(p.xy+vec2(-0.75,-0.75)*ts*1.5, p.z)); s += texture(uShadow, vec3(p.xy+vec2( 0.75,-0.75)*ts*1.5, p.z));
+  s += texture(uShadow, vec3(p.xy+vec2(-0.75, 0.75)*ts*1.5, p.z)); s += texture(uShadow, vec3(p.xy+vec2( 0.75, 0.75)*ts*1.5, p.z));
+  return s*0.25;
+}
+const float PI_ = 3.14159265;
+vec3 ggx(vec3 n, vec3 v, vec3 L, float a2, vec3 F0){
+  vec3 h = normalize(v + L); float nh = max(dot(n, h), 0.0), nl = max(dot(n, L), 0.0), nv = max(dot(n, v), 1e-3), vh = max(dot(v, h), 0.0);
+  float d = nh*nh*(a2 - 1.0) + 1.0, D = a2/(PI_*d*d), k = sqrt(a2)*0.5;
+  float Vis = 0.25/((nl*(1.0 - k) + k)*(nv*(1.0 - k) + k));
+  return D*Vis*(F0 + (1.0 - F0)*pow(1.0 - vh, 5.0))*nl;
+}
+float strand(vec3 t, vec3 v, vec3 L, float e){ float c = dot(t, normalize(v + L)), s = sqrt(max(1.0 - c*c, 0.0)); return smoothstep(-1.0, 0.0, c)*pow(s, e); }
+void main(){
+  vec3 tc = vec3(vUV, vLay); vec4 D = texture(uDif, tc); vec3 base = D.rgb; vec3 mt = texture(uSpc, tc).rgb;
+  float isSkin = vCls > 0.5 && vCls < 1.5 ? 1.0 : 0.0, isHair = vCls > 1.5 && vCls < 2.5 ? 1.0 : 0.0, isEye = vCls > 2.5 && vCls < 3.5 ? 1.0 : 0.0, isLash = vCls > 3.5 && vCls < 4.5 ? 1.0 : 0.0;
+  float alpha = 1.0;
+  if (isHair + isLash > 0.5) {
+    vec3 raw = pow(base, vec3(1.0/2.2)); float a = raw.g;
+    a = clamp((a - 0.36)/max(fwidth(a)*0.8, 0.02) + 0.5, 0.0, 1.0);
+    if (a < (uAC > 0.5 ? 0.08 : 0.5)) discard;
+    alpha = a; float r = raw.r;
+    base = isLash > 0.5 ? vec3(0.012, 0.007, 0.005) : mix(vec3(0.030, 0.0095, 0.0045), vec3(0.270, 0.099, 0.044), r*r*(0.45 + 0.75*r));
+  }
+  base *= uTint;
+  // the other army: her leather and cloth in cold grey, so nobody shoots a friend
+  if (uAxis > 0.5 && (vCls < 0.5 || vCls > 4.5)) { float l = dot(base, vec3(0.30, 0.59, 0.11)); base = mix(base, l*vec3(0.86, 0.95, 0.92)*1.05, 0.85); }
+  vec4 nt = texture(uNrm, tc); vec2 nxy = nt.rg*2.0 - 1.0; float gloss = nt.b, face = gl_FrontFacing ? 1.0 : -1.0;
+  float nz = sqrt(max(1.0 - dot(nxy, nxy), 0.02));
+  vec3 N0 = normalize(vN); vec3 T = vT - N0*dot(vT, N0); T = dot(T,T) > 1e-8 ? normalize(T) : vec3(1.0,0.0,0.0); vec3 Bt = cross(N0, T)*vHS;
+  vec3 n = normalize(T*nxy.x + Bt*nxy.y + N0*nz)*face; N0 *= face;
+  // the lining of the coat: darker, dull
+  if (face < 0.0 && isHair + isLash < 0.5 && vCls < 4.5) { base = mix(base*0.32, vec3(0.028, 0.022, 0.018), 0.45); gloss *= 0.35; }
+  float dist = length(uCam - vW); vec3 v = normalize(uCam - vW); float nv = max(dot(n, v), 1e-3), ndr = dot(n, uSunDir);
+  float sh = 1.0; if (uShadowOn > 0.5) sh = mix(shad(), 1.0, clamp((dist - 10.0)/30.0, 0.0, 0.7));
+  float ao = mt.r*(0.66 + 0.34*clamp(vW.y*0.6 + 0.35, 0.0, 1.0)), metal = mt.g;
+  float occ = ao*mix(1.0, smoothstep(0.55, 1.0, nz), 0.35);
+  vec3 hemi = mix(uGndCol, uSkyCol, n.y*0.5 + 0.5)*occ*1.12, col;
+  if (isHair + isLash > 0.5) {
+    // hair: two shifted highlights along the strands, light coming through at the rim
+    vec3 S = normalize(Bt + n*(nxy.x*0.25)); float j = base.r*3.0 - 0.35;
+    vec3 t1 = normalize(S + N0*(-0.10 + 0.10*j)), t2 = normalize(S + N0*(0.16 + 0.12*j));
+    float wrap = clamp((dot(N0, uSunDir) + 0.35)/1.35, 0.0, 1.0), lit = mix(0.25, 1.0, smoothstep(-0.2, 0.35, dot(N0, uSunDir)))*sh;
+    col = base*(hemi*0.95 + uSunCol*wrap*wrap*sh*0.75);
+    vec3 warm = min(base*3.2 + 0.02, vec3(1.0));
+    col += uSunCol*lit*(strand(t1, v, uSunDir, 130.0)*0.13*vec3(1.0, 0.86, 0.74) + strand(t2, v, uSunDir, 24.0)*0.22*warm)*occ;
+    col += uSunCol*sh*warm*pow(max(dot(v, -uSunDir), 0.0), 7.0)*0.34*pow(1.0 - clamp(dot(N0, v), 0.0, 1.0), 2.5);
+    vec3 up = normalize(vec3(0.12, 1.0, 0.1)); col += uSkyCol*(strand(t1, v, up, 60.0)*0.10 + strand(t2, v, up, 14.0)*0.30*warm)*occ;
+    for (int i = 0; i < 2; i++) { vec3 d = uPL[i].xyz - vW; float L = length(d); vec3 Ld = d/max(L, 0.001); float att = uPL[i].w/(1.0 + L*L*0.6); col += uPLC[i]*att*(base*max(dot(N0, Ld)*0.7 + 0.3, 0.0) + warm*strand(t2, v, Ld, 18.0)*0.20 + strand(t1, v, Ld, 90.0)*0.045 + warm*pow(max(dot(v, -Ld), 0.0), 7.0)*0.4); }
+    col += base*uEmis;
+  } else if (isSkin > 0.5) {
+    // skin: light spreads under the surface, red the furthest: each colour sees the bumps blurred by its own reach
+    vec2 r2 = texture(uNrm, tc, 3.0).rg*2.0 - 1.0, g2 = texture(uNrm, tc, 1.6).rg*2.0 - 1.0;
+    vec3 nr = normalize(T*r2.x*0.5 + Bt*r2.y*0.5 + normalize(vN))*face, ng = normalize(T*g2.x*0.8 + Bt*g2.y*0.8 + normalize(vN))*face;
+    vec3 wr = vec3(0.42, 0.20, 0.12), nl = vec3(dot(nr, uSunDir), dot(ng, uSunDir), ndr), dl = clamp((nl + wr)/((1.0 + wr)*(1.0 + wr)), 0.0, 1.0);
+    vec3 shc = pow(vec3(clamp(sh, 0.0, 1.0)), vec3(0.74, 1.0, 1.1));
+    vec3 aoc = pow(vec3(clamp(occ, 0.02, 1.0)), vec3(0.72, 1.0, 1.08));
+    vec3 hm = mix(uGndCol, uSkyCol, vec3(nr.y, ng.y, n.y)*0.5 + 0.5)*1.12*aoc;
+    vec3 Ed = hm + uSunCol*dl*shc*1.02;
+    for (int i = 0; i < 2; i++) { vec3 d = uPL[i].xyz - vW; float L = length(d); vec3 Ld = d/max(L, 0.001); float att = uPL[i].w/(1.0 + L*L*0.6); vec3 q = vec3(dot(nr, Ld), dot(ng, Ld), dot(n, Ld)); Ed += uPLC[i]*att*clamp((q + wr)/((1.0 + wr)*(1.0 + wr)), 0.0, 1.0); }
+    float rough = clamp(1.0 - gloss*0.92, 0.2, 1.0), a = rough*rough, F = 0.028 + 0.972*pow(1.0 - nv, 5.0)*(1.0 - rough)*0.8;
+    col = base*Ed + base*uEmis;
+    // two layers of shine: the oily film and the broad sheen under it
+    vec3 F0 = vec3(0.028); col += uSunCol*sh*(ggx(n, v, uSunDir, a*a, F0)*0.75 + ggx(ng, v, uSunDir, 0.24, F0)*0.55)*occ;
+    for (int i = 0; i < 2; i++) { vec3 d = uPL[i].xyz - vW; float L = length(d); col += uPLC[i]*(uPL[i].w/(1.0 + L*L*0.6))*ggx(n, v, d/max(L, 0.001), a*a, F0)*0.8; }
+    vec3 r = reflect(-v, n); vec3 env = mix(uGndCol, uSkyCol, smoothstep(-0.35, 0.45, r.y)); col += env*F*occ;
+    // light through thin edges (ears, nostrils)
+    col += uSunCol*sh*vec3(0.32, 0.065, 0.027)*mt.b*pow(max(dot(v, -normalize(uSunDir + n*0.35)), 0.0), 3.0);
+  } else {
+    float eye = isEye, rough = clamp(1.0 - gloss*0.95, 0.06, 1.0); if (eye > 0.5) rough = 0.10; rough = max(rough, 0.05);
+    float a2 = rough*rough*rough*rough; vec3 F0 = mix(vec3(0.04), base, metal), dif = base*(1.0 - metal);
+    float wrap = 0.14 + 0.2*eye, dL = clamp((ndr + wrap)/(1.0 + wrap), 0.0, 1.0);
+    vec3 Ed = hemi + uSunCol*dL*dL*(3.0 - 2.0*dL)*sh; if (eye > 0.5) Ed *= vec3(smoothstep(0.05, 0.75, mt.r)*0.85 + 0.15);
+    for (int i = 0; i < 2; i++) { vec3 d = uPL[i].xyz - vW; float L = length(d); vec3 Ld = d/max(L, 0.001); Ed += uPLC[i]*(uPL[i].w/(1.0 + L*L*0.6))*max(dot(n, Ld)*0.75 + 0.25, 0.0); }
+    vec3 Fr = F0 + (max(vec3(1.0 - rough), F0) - F0)*pow(1.0 - nv, 5.0);
+    col = dif*Ed*(1.0 - Fr*0.5) + base*uEmis;
+    col += uSunCol*ggx(n, v, uSunDir, a2, F0)*sh*mix(1.0, occ, 0.5);
+    for (int i = 0; i < 2; i++) { vec3 d = uPL[i].xyz - vW; float L = length(d); col += uPLC[i]*(uPL[i].w/(1.0 + L*L*0.6))*ggx(n, v, d/max(L, 0.001), a2, F0)*0.6; }
+    vec3 r = reflect(-v, n); vec3 env = mix(uGndCol, uSkyCol, smoothstep(-0.35, 0.45, r.y)); env = mix(env, (uGndCol + uSkyCol)*0.5, rough*0.6);
+    if (eye > 0.5) env *= 0.35 + 1.1*smoothstep(0.35, 0.6, r.y);   // the sky's edge in a wet eye
+    col += env*Fr*(1.0 - rough*0.75)*occ*1.1;
+    col += (1.0 - eye)*(1.0 - metal)*pow(1.0 - nv, 4.0)*rough*0.10*(hemi + uSunCol*max(ndr, 0.0)*sh*0.6)*mix(base, vec3(0.5), 0.4);
+  }
+  col *= 1.0 + clamp((dist - 6.0)/30.0, 0.0, 1.0)*0.35*(1.0 - uFogK);
+  float hf = exp(-max(min(vW.y, uCam.y) + 1.0, 0.0)*0.22);
+  float f = 1.0 - exp(-dist*uFogDen*mix(1.0, 0.55 + 0.9*hf, uFogK)); f *= mix(clamp(1.0 - (vW.y-2.0)*0.02, 0.6, 1.0), 1.0, uFogK);
+  vec3 fcol = uFogCol*(1.0 + uFogK*0.55*pow(max(dot(normalize(vW - uCam), uSunDir), 0.0), 6.0));
+  col = mix(col, fcol, f*mix(0.25, 1.0, uFogK));
+  col = toneOut(col, uHurt);
+  o = vec4(col, alpha);
+}`;
+const GIRL_DATA = 'data/girl.71d7f390e8.json', GIRL_DIR = 'girl1/';
+const GIRL = { ready: false, p: null, ring: [], ri: 0, res: 0 };
+// her files are fetched only when somebody plays her
+function girlLoad() {
+  if (GIRL.p) return GIRL.p;
+  if (!CHR.ready) return Promise.reject(new Error('no skeleton'));
+  return GIRL.p = (async () => {
+    const r = await fetch(GIRL_DATA); if (!r.ok) throw new Error('HTTP ' + r.status);
+    const D = typeof r.json === 'function' ? await r.json() : JSON.parse(await r.text());
+    if (D.bones.length !== CHR.n) throw new Error('skeleton mismatch');
+    GIRL.rp = D.rest; GIRL.nc = D.nc; GIRL.nr = D.nr; GIRL.nodes = D.nodes; GIRL.top = D.top;
+    girlRest();
+    const mk = async (m) => {
+      const vb = await chInflate(m.vb), ib = await chInflate(m.ib), vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, vb, gl.STATIC_DRAW); const st = 28;
+      gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.SHORT, false, st, 0);
+      gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.BYTE, true, st, 8);
+      gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.BYTE, true, st, 12);
+      gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 2, gl.UNSIGNED_SHORT, true, st, 16);
+      gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 4, gl.UNSIGNED_BYTE, false, st, 20);
+      gl.enableVertexAttribArray(5); gl.vertexAttribPointer(5, 4, gl.UNSIGNED_BYTE, true, st, 24);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ib, gl.STATIC_DRAW); gl.bindVertexArray(null);
+      return { vao, count: ib.length / 2, rg: m.rg };
+    };
+    GIRL.mesh = await mk(D.mesh); GIRL.lod = await mk(D.lod);
+    P.girl = program(GIRL_VS, GIRL_FS); P.girld = program(GIRLD_VS, DEPTH_FS);
+    for (const p of [P.girl, P.girld]) gl.uniformBlockBinding(p.p, gl.getUniformBlockIndex(p.p, 'Bones'), 0);
+    for (let i = 0; i < 24; i++) { const b = gl.createBuffer(); gl.bindBuffer(gl.UNIFORM_BUFFER, b); gl.bufferData(gl.UNIFORM_BUFFER, GIRL_NB * 48, gl.DYNAMIC_DRAW); GIRL.ring.push(b); }
+    await girlTex(typeof GAME !== 'undefined' ? GAME.opts.chq : 'hd');
+    GIRL.ready = true;
+  })().catch(err => { console.warn('girl unavailable:', err && err.message); GIRL.p = null; throw err; });
+}
+async function girlTex(q) {
+  const lite = SSL.lite || q === 'std', want = lite ? 1024 : CH_TEXQ[q] === 4096 && gl.getParameter(gl.MAX_TEXTURE_SIZE) >= 4096 ? 4096 : 2048;
+  if (GIRL.res === want || GIRL.busy === want) return;
+  GIRL.busy = want;
+  try {
+    const get = (f, half) => async () => { const r = await fetch(GIRL_DIR + f); if (!r.ok) throw new Error('HTTP ' + r.status); const b = await r.blob(); return half ? createImageBitmap(b, Object.assign({ resizeWidth: half, resizeHeight: half, resizeQuality: 'high' }, CH_BMP)) : createImageBitmap(b, CH_BMP); };
+    const set = async (k, n, fmt, half) => chTexArray([0, 1, 2].map(i => get(`${k}_${n}_${i}.jpg`, half)), fmt), keep = GIRL.nrm && lite === GIRL.half;
+    const dif = await set('dif', want === 4096 ? 4096 : 2048, gl.SRGB8_ALPHA8, lite ? 1024 : 0), nrm = keep ? GIRL.nrm : await set('nrm', 2048, gl.RGBA8, lite ? 1024 : 0), mat = GIRL.mat || await set('mat', 1024, gl.RGBA8, SSL.lite ? 512 : 0);
+    if (GIRL.busy !== want) { gl.deleteTexture(dif); if (nrm !== GIRL.nrm) gl.deleteTexture(nrm); return; }   // another quality was picked meanwhile
+    if (GIRL.dif) gl.deleteTexture(GIRL.dif); if (GIRL.nrm && nrm !== GIRL.nrm) gl.deleteTexture(GIRL.nrm);
+    GIRL.dif = dif; GIRL.nrm = nrm; GIRL.mat = mat; GIRL.res = want; GIRL.half = lite;
+  } finally { if (GIRL.busy === want) GIRL.busy = 0; }
+}
+function girlUBO(d) { const b = GIRL.ring[GIRL.ri = (GIRL.ri + 1) % GIRL.ring.length]; gl.bindBufferBase(gl.UNIFORM_BUFFER, 0, b); gl.bufferSubData(gl.UNIFORM_BUFFER, 0, d.pal); }
+// drawn in the middle of the soldiers' list: takes over the program and textures and gives them back
+function girlDraw(d, back) {
+  const u = P.girl.u; gl.useProgram(P.girl.p); setLitUniforms(u, CHR.vp || CAM.vp); if (typeof rwAmbD !== 'undefined') rwAmbD(u, d);
+  gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D_ARRAY, GIRL.dif); gl.uniform1i(u.uDif, 2);
+  gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D_ARRAY, GIRL.nrm); gl.uniform1i(u.uNrm, 3);
+  gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D_ARRAY, GIRL.mat); gl.uniform1i(u.uSpc, 6); gl.activeTexture(gl.TEXTURE0);
+  gl.uniform3fv(u.uTint, d.tint || [1, 1, 1]); gl.uniform1f(u.uEmis, d.emis || 0);
+  girlUBO(d); const m = d.mesh, g = m.rg, ms = (HDRF.on ? 4 : gl.getParameter(gl.SAMPLES)) > 1;
+  gl.uniform1f(u.uAC, ms ? 1 : 0); gl.uniform1f(u.uAxis, d.axis ? 1 : 0); gl.bindVertexArray(m.vao);
+  gl.drawElements(gl.TRIANGLES, g[1], gl.UNSIGNED_SHORT, 0);
+  gl.disable(gl.CULL_FACE); gl.drawElements(gl.TRIANGLES, g[2] - g[1], gl.UNSIGNED_SHORT, g[1] * 2);
+  if (ms) gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
+  gl.drawElements(gl.TRIANGLES, g[3] - g[2], gl.UNSIGNED_SHORT, g[2] * 2);
+  if (ms) gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.enable(gl.CULL_FACE);
+  if (back) back();
+}
+function girlShadow(d, vp) {
+  gl.useProgram(P.girld.p); gl.uniformMatrix4fv(P.girld.u.uVP, false, vp || LIGHT_VP); girlUBO(d);
+  gl.bindVertexArray(d.shadow.vao); gl.drawElements(gl.TRIANGLES, d.shadow.rg[2], gl.UNSIGNED_SHORT, 0);
+}
+// ---- end 11k_girl_gl.js ----
+// ---- 11l_girl_pose.js ----
+// ===== Her pose: the soldier's own, joint for joint, on her narrower shoulders; the coat and the loose hair move on
+// their own. Hit volumes, speeds and the camera keep using the shared joints (e.J), so neither of them is favoured. =====
+const charOf = (e) => (e && e.char === 'girl' && GIRL.ready ? 'girl' : 'us');
+const CHARS = [
+  { id: 'us', ar: 'الجندي', d: 'جندي أمريكي بخوذة حديدية وعتاد كامل', ready: () => CHR.ready, load: () => CHR.ready ? Promise.resolve() : Promise.reject(new Error('no model')) },
+  { id: 'girl', ar: 'الفتاة', d: 'مقاتلة بمعطف جلدي طويل وطلاء أزرق تحت العينين', ready: () => GIRL.ready, load: () => girlLoad() }
+];
+// start a character's files if they are not here yet (she is drawn as the soldier until they are)
+function charWant(id) { const c = CHARS.find(c => c.id === id); if (c && id !== 'us' && !c.ready()) c.load().catch(() => { }); }
+// a fallen body takes the coat along as it was moving; the one who respawns gets a fresh one
+function charGive(e) { const g = e.gx; e.gx = null; return g || undefined; }
+const CLOTH = { dt: 1 / 90, it: 3, grav: 9.8, air: 0.985, keep: [0, 0.10, 0.045, 0.028, 0.02, 0.016], th: [0.128, 0.124, 0.086], sh: [0.086, 0.096, 0.082] };
+function girlRest() {
+  const G = GIRL, R = G.rp, B = CHR.B, d = (a, b) => vdist(R[B[a]], R[B[b]]); G.side = {};
+  for (const s of ['Left', 'Right']) G.side[s[0]] = { arm: B[s + 'Arm'], fa: B[s + 'ForeArm'], hand: B[s + 'Hand'], ua: d(s + 'Arm', s + 'ForeArm'), fl: d(s + 'ForeArm', s + 'Hand') };
+  // the coat's grid: rest lengths of its threads and each node's own frame
+  const nc = G.nc, nr = G.nr, N = G.nodes, id = (r, c) => r * nc + c, L = [];
+  const link = (a, b, k) => L.push([a, b, vdist(N[a], N[b]), k]);
+  for (let r = 0; r < nr; r++) for (let c = 0; c < nc; c++) {
+    if (r + 1 < nr) link(id(r, c), id(r + 1, c), 1);
+    if (r > 0 && c + 1 < nc) link(id(r, c), id(r, c + 1), 0.9);
+    if (r + 1 < nr && c + 1 < nc) { link(id(r, c), id(r + 1, c + 1), 0.35); link(id(r, c + 1), id(r + 1, c), 0.35); }
+    if (r + 2 < nr) link(id(r, c), id(r + 2, c), 0.22);
+    if (r > 0 && c + 2 < nc) link(id(r, c), id(r, c + 2), 0.30);
+  }
+  G.links = L; G.fr0 = new Float32Array(nc * nr * 9); const X = new Float32Array(N.flat()); girlFrames(X, G.fr0);
+  G.pv = [0, R[B.Head][1] + 0.12, R[B.Head][2] - 0.05];
+}
+// axes of the cloth at every node: along the hem, down the coat, outward
+function girlFrames(X, F) {
+  const nc = GIRL.nc, nr = GIRL.nr;
+  for (let r = 0; r < nr; r++) for (let c = 0; c < nc; c++) {
+    const i = r * nc + c, a = (r * nc + Math.max(c - 1, 0)) * 3, b = (r * nc + Math.min(c + 1, nc - 1)) * 3, e = (Math.max(r - 1, 0) * nc + c) * 3, f = (Math.min(r + 1, nr - 1) * nc + c) * 3, o = i * 9;
+    let ux = X[b] - X[a], uy = X[b + 1] - X[a + 1], uz = X[b + 2] - X[a + 2], l = 1 / (Math.hypot(ux, uy, uz) || 1); ux *= l; uy *= l; uz *= l;
+    let vx = X[f] - X[e], vy = X[f + 1] - X[e + 1], vz = X[f + 2] - X[e + 2]; const d = ux * vx + uy * vy + uz * vz; vx -= ux * d; vy -= uy * d; vz -= uz * d; l = 1 / (Math.hypot(vx, vy, vz) || 1); vx *= l; vy *= l; vz *= l;
+    F[o] = ux; F[o + 1] = uy; F[o + 2] = uz; F[o + 3] = vx; F[o + 4] = vy; F[o + 5] = vz; F[o + 6] = uy * vz - uz * vy; F[o + 7] = uz * vx - ux * vz; F[o + 8] = ux * vy - uy * vx;
+  }
+}
+function girlNew() { const n = CHR.n, m = GIRL.nc * GIRL.nr * 3; return { q: new Float32Array(n * 4), p: new Float32Array(n * 3), us: new Float32Array(n).fill(1), st: new Float32Array(n).fill(1), pal: new Float32Array(GIRL_NB * 12), X: new Float32Array(m), Xo: new Float32Array(m), T: new Float32Array(m), F: new Float32Array(m * 3), t: -1, hq: null, hw: [0, 0, 0] }; }
+function girlFK(g, from) {
+  const n = CHR.n, par = CHR.par, R = GIRL.rp, q = g.q, p = g.p;
+  for (let b = from + 1; b < n; b++) {
+    const a = par[b]; if (from > 0) { let x = a; while (x > from) x = par[x]; if (x !== from) continue; }
+    const vx = R[b][0] - R[a][0], vy = R[b][1] - R[a][1], vz = R[b][2] - R[a][2], x = q[a * 4], y = q[a * 4 + 1], z = q[a * 4 + 2], w = q[a * 4 + 3], tx = 2 * (y * vz - z * vy), ty = 2 * (z * vx - x * vz), tz = 2 * (x * vy - y * vx);
+    p[b * 3] = p[a * 3] + vx + w * tx + y * tz - z * ty; p[b * 3 + 1] = p[a * 3 + 1] + vy + w * ty + z * tx - x * tz; p[b * 3 + 2] = p[a * 3 + 2] + vz + w * tz + x * ty - y * tx;
+  }
+}
+const palPt = (P, b, v) => { const o = b * 12; return [P[o] * v[0] + P[o + 1] * v[1] + P[o + 2] * v[2] + P[o + 3], P[o + 4] * v[0] + P[o + 5] * v[1] + P[o + 6] * v[2] + P[o + 7], P[o + 8] * v[0] + P[o + 9] * v[1] + P[o + 10] * v[2] + P[o + 11]]; };
+function girlPose(e, ch) {
+  const g = e.gx || (e.gx = girlNew()), n = CHR.n, B = CHR.B, own = e.clk !== undefined && !e.rag, now = own ? e.clk : GAME.now;   // her own clock while she stands (also in the menu, where the match's clock is still)
+  if (g.own !== own) { if (g.t >= 0) g.t = now - 1 / 60; g.own = own; }
+ 
+  g.q.set(ch.q); g.p[0] = ch.p[0]; g.p[1] = ch.p[1]; g.p[2] = ch.p[2]; girlFK(g, 0);
+  // her arms reach the very same hand frames as his
+  for (const k of ['L', 'R']) {
+    const S = GIRL.side[k], sh = chP(g, S.arm), E = chP(g, S.fa), W = chP(g, S.hand), tgt = e.rag ? W : chP(ch, S.hand); if (e.rag) continue;
+    const pole = vsub(chP(ch, S.fa), vlerp(chP(ch, S.arm), chP(ch, S.hand), 0.5)), ik = ik2(sh, tgt, S.ua, S.fl, pole), da = qSwing(vnorm(vsub(E, sh)), vnorm(vsub(ik.elbow, sh)));
+    chSetQ(g, S.arm, qMul(da, chQ(g, S.arm))); const f0 = vnorm(qRot(da, vsub(W, E)));
+    chSetQ(g, S.fa, qMul(qSwing(f0, vnorm(vsub(ik.hand, ik.elbow))), qMul(da, chQ(g, S.fa)))); chSetP(g, S.fa, ik.elbow); chSetP(g, S.hand, ik.hand); girlFK(g, S.hand);
+  }
+  const P = g.pal, nsk = CHR.nsk, R = GIRL.rp;
+  for (let b = 0; b < nsk; b++) {
+    const x = g.q[b * 4], y = g.q[b * 4 + 1], z = g.q[b * 4 + 2], w = g.q[b * 4 + 3], r = R[b], o = b * 12;
+    const m00 = 1 - 2 * (y * y + z * z), m01 = 2 * (x * y - z * w), m02 = 2 * (x * z + y * w), m10 = 2 * (x * y + z * w), m11 = 1 - 2 * (x * x + z * z), m12 = 2 * (y * z - x * w), m20 = 2 * (x * z - y * w), m21 = 2 * (y * z + x * w), m22 = 1 - 2 * (x * x + y * y);
+    P[o] = m00; P[o + 1] = m01; P[o + 2] = m02; P[o + 3] = g.p[b * 3] - (m00 * r[0] + m01 * r[1] + m02 * r[2]);
+    P[o + 4] = m10; P[o + 5] = m11; P[o + 6] = m12; P[o + 7] = g.p[b * 3 + 1] - (m10 * r[0] + m11 * r[1] + m12 * r[2]);
+    P[o + 8] = m20; P[o + 9] = m21; P[o + 10] = m22; P[o + 11] = g.p[b * 3 + 2] - (m20 * r[0] + m21 * r[1] + m22 * r[2]);
+  }
+  const dt = g.t < 0 ? 1 : now - g.t; if (dt > 0 || g.t < 0) { g.t = now; girlHair(g, dt); girlCloth(e, g, dt); }
+  return g;
+}
+// the loose hair swings a little after the head
+function girlHair(g, dt) {
+  const B = CHR.B, q = chQ(g, B.Head), d = clamp(dt, 0.001, 0.05);
+  if (!g.hq || dt > 0.5) { g.hq = q; g.hw = [0, 0, 0]; }
+  // spring toward the head's turn; g.hw is the turning speed (small angles)
+  let e = qMul(q, qConj(g.hq)); if (e[3] < 0) e = e.map(x => -x);
+  for (let i = 0; i < 3; i++) { g.hw[i] += (e[i] * 2 * 170 - g.hw[i] * 11) * d; }
+  const w = g.hw, a = Math.hypot(w[0], w[1], w[2]) * d; if (a > 1e-6) g.hq = qN(qMul(qAxis([w[0] * d / a, w[1] * d / a, w[2] * d / a], a), g.hq));
+  let r = qMul(g.hq, qConj(q)); if (r[3] < 0) r = r.map(x => -x); const an = 2 * Math.acos(clamp(r[3], -1, 1)), lim = 0.22; if (an > lim) { r = qSlerpN([0, 0, 0, 1], r, lim / an); g.hq = qMul(r, q); }
+  const m = g.hq, x = m[0], y = m[1], z = m[2], ww = m[3], P = g.pal, o = 52 * 12, v = GIRL.pv, c = palPt(P, B.Head, v);
+  const M = [1 - 2 * (y * y + z * z), 2 * (x * y - z * ww), 2 * (x * z + y * ww), 2 * (x * y + z * ww), 1 - 2 * (x * x + z * z), 2 * (y * z - x * ww), 2 * (x * z - y * ww), 2 * (y * z + x * ww), 1 - 2 * (x * x + y * y)];
+  for (let i = 0; i < 3; i++) { P[o + i * 4] = M[i * 3]; P[o + i * 4 + 1] = M[i * 3 + 1]; P[o + i * 4 + 2] = M[i * 3 + 2]; P[o + i * 4 + 3] = c[i] - (M[i * 3] * v[0] + M[i * 3 + 1] * v[1] + M[i * 3 + 2] * v[2]); }
+}
+// ---- the skirt of the coat: position-based cloth, heavy leather. Its top row is sewn to the hips, the rest falls,
+// swings with her steps and is kept outside her legs ----
+function girlCloth(e, g, dt) {
+  const G = GIRL, nc = G.nc, nr = G.nr, N = G.nodes, n = nc * nr, P = g.pal, X = g.X, O = g.Xo, T = g.T, B = CHR.B, L = G.links;
+  // where the coat would hang if it were stiff, carried by the hips
+  for (let i = 0; i < n; i++) {
+    const v = N[i], t = G.top[i % nc], a = palPt(P, t[0], v), b = palPt(P, t[1], v), w = i < nc ? t[2] : 1; const o = i * 3;
+    if (i >= nc) { const h = palPt(P, 0, v); T[o] = h[0]; T[o + 1] = h[1]; T[o + 2] = h[2]; } else { T[o] = a[0] * w + b[0] * (1 - w); T[o + 1] = a[1] * w + b[1] * (1 - w); T[o + 2] = a[2] * w + b[2] * (1 - w); }
+  }
+  const jump = Math.hypot(T[0] - X[0], T[1] - X[1], T[2] - X[2]), fresh = !g.on || dt > 0.6 || jump > 1.2;
+  if (fresh) { X.set(T); O.set(T); g.on = true; g.acc = 0; g.fl = undefined; }
+  const D = (a, b) => vdist2(CAM.p, [T[0], T[1], T[2]]), far = D() > 900;
+  const leg = []; for (const s of ['Left', 'Right']) { const hi = chP(g, B[s + 'UpLeg']), kn = chP(g, B[s + 'Leg']), ft = chP(g, B[s + 'Foot']), fw = qRot(chQ(g, B[s + 'UpLeg']), [0, 0, -0.011]); leg.push([vadd(hi, fw), vadd(kn, fw), CLOTH.th], [kn, ft, CLOTH.sh]); }
+  const Tp = g.Tp || (g.Tp = new Float32Array(T)); if (fresh) Tp.set(T);
+  const legP = g.legP && !fresh ? g.legP : leg;
+  // ground under her: the hem never sinks into it
+  const gy = e.body && !e.rag ? e.body.p[1] : floorAt(T[0], T[2], Math.max(T[1], g.p[1]) + 0.25, 0.1);
+  const steps = fresh ? 24 : far ? 1 : clamp(Math.round(dt / CLOTH.dt), 1, 5), h = fresh ? CLOTH.dt : Math.min(dt, 0.06) / steps, damp = Math.pow(CLOTH.air, h / CLOTH.dt), gr = CLOTH.grav * h * h;
+  for (let s = 1; s <= steps; s++) {
+    const f = s / steps, W = g.t + s * h, wx = 0.35 * Math.sin(W * 0.9) + 0.2 * Math.sin(W * 2.3), wz = 0.3 * Math.cos(W * 0.7);
+    for (let i = 0; i < nc * 3; i++) { O[i] = X[i]; X[i] = Tp[i] + (T[i] - Tp[i]) * f; }
+    for (let i = nc; i < n; i++) {
+      const o = i * 3, r = (i / nc) | 0, k = CLOTH.keep[r] * (h / CLOTH.dt);
+      for (let j = 0; j < 3; j++) { const x = X[o + j], tg = Tp[o + j] + (T[o + j] - Tp[o + j]) * f; let v = (x - O[o + j]) * damp; v = clamp(v, -0.12, 0.12); O[o + j] = x; X[o + j] = x + v + (tg - x) * k + (j === 1 ? -gr : (j ? wz : wx) * h * h); }
+    }
+    for (let it = 0; it < CLOTH.it; it++) {
+      for (let l = 0; l < L.length; l++) {
+        const c = L[l], a = c[0] * 3, b = c[1] * 3; let dx = X[b] - X[a], dy = X[b + 1] - X[a + 1], dz = X[b + 2] - X[a + 2]; const d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-6, wa = c[0] < nc ? 0 : 1, wb = c[1] < nc ? 0 : 1; if (wa + wb === 0) continue;
+        const q = (d - c[2]) / d * c[3] / (wa + wb); dx *= q; dy *= q; dz *= q;
+        if (wa) { X[a] += dx; X[a + 1] += dy; X[a + 2] += dz; } if (wb) { X[b] -= dx; X[b + 1] -= dy; X[b + 2] -= dz; }
+      }
+      for (let i = nc; i < n; i++) {
+        const o = i * 3;
+        for (let q = 0; q < 4; q++) {
+          const c = leg[q], c0 = legP[q], ax = c0[0][0] + (c[0][0] - c0[0][0]) * f, ay = c0[0][1] + (c[0][1] - c0[0][1]) * f, az = c0[0][2] + (c[0][2] - c0[0][2]) * f, bx = c0[1][0] + (c[1][0] - c0[1][0]) * f - ax, by = c0[1][1] + (c[1][1] - c0[1][1]) * f - ay, bz = c0[1][2] + (c[1][2] - c0[1][2]) * f - az;
+          const px = X[o] - ax, py = X[o + 1] - ay, pz = X[o + 2] - az, t = clamp((px * bx + py * by + pz * bz) / (bx * bx + by * by + bz * bz), 0, 1), w = c[2], rr = t < 0.5 ? w[0] + (w[1] - w[0]) * 2 * t : w[1] + (w[2] - w[1]) * (2 * t - 1);
+          let dx = px - bx * t, dy = py - by * t, dz = pz - bz * t; const d2 = dx * dx + dy * dy + dz * dz; if (d2 >= rr * rr) continue;
+          // pushed out the side the stiff coat is on, so a leg can never slip through the cloth
+          const d = Math.sqrt(d2) || 1e-6; dx /= d; dy /= d; dz /= d;
+          const hx = T[o] - (ax + bx * t), hz = T[o + 2] - (az + bz * t); if (dx * hx + dz * hz < 0) { const hl = Math.hypot(hx, hz) || 1; dx = hx / hl; dy = 0; dz = hz / hl; X[o] = ax + bx * t + dx * rr; X[o + 2] = az + bz * t + dz * rr; }
+          else { X[o] += dx * (rr - d); X[o + 1] += dy * (rr - d); X[o + 2] += dz * (rr - d); }
+          O[o] += (X[o] - O[o]) * 0.35; O[o + 2] += (X[o + 2] - O[o + 2]) * 0.35;   // leather drags on the trousers
+        }
+        if (X[o + 1] < gy + 0.012) { X[o + 1] = gy + 0.012; O[o] += (X[o] - O[o]) * 0.5; O[o + 2] += (X[o + 2] - O[o + 2]) * 0.5; }
+      }
+    }
+  }
+  Tp.set(T); g.legP = leg;
+  girlFrames(X, g.F); const F = g.F, F0 = G.fr0;
+  for (let i = 0; i < n; i++) {
+    const o = (53 + i) * 12, f = i * 9, v = N[i];
+    for (let r = 0; r < 3; r++) {
+      const m0 = F[f + r] * F0[f] + F[f + 3 + r] * F0[f + 3] + F[f + 6 + r] * F0[f + 6], m1 = F[f + r] * F0[f + 1] + F[f + 3 + r] * F0[f + 4] + F[f + 6 + r] * F0[f + 7], m2 = F[f + r] * F0[f + 2] + F[f + 3 + r] * F0[f + 5] + F[f + 6 + r] * F0[f + 8];
+      P[o + r * 4] = m0; P[o + r * 4 + 1] = m1; P[o + r * 4 + 2] = m2; P[o + r * 4 + 3] = X[i * 3 + r] - (m0 * v[0] + m1 * v[1] + m2 * v[2]);
+    }
+  }
+}
+// ---- end 11l_girl_pose.js ----
+// ---- 11m_loco.js ----
+// ===== How a soldier moves: motion matching over real people's recorded walks, runs, starts, stops and turns (CMU motion
+// capture), then feet that stay where they land. The hips and legs come from here; the torso and arms keep the rifle clips,
+// carried in step with the stride. Nothing here changes where a soldier is or how fast he goes. =====
+const MOMA = { ready: false, on: true, n: 0 };
+const LOCO_FILE = 'data/loco.9183fd6cad.json', MQ = 9, MPN = 3 + MQ * 4, MFN = 22;
+const MOMAK = { every: 0.12, half: 0.11, keep: 0.86, lean: 0.011, leanMax: 0.11, warpMin: 0.55, warpMax: 1.65, step: 0.27, lift: 0.06, slip: 0.3, see: 34 };
+async function locoLoad() {
+  if (MOMA.ready || MOMA.busy || !CHR.ready) return; MOMA.busy = true;
+  try {
+    const r = await fetch(LOCO_FILE); if (!r.ok) throw new Error('HTTP ' + r.status); const D = await r.json();
+    const u8 = await chInflate(D.data), nf = D.nf, n = D.n, X = new Int16Array(u8.buffer, u8.byteOffset, u8.length >> 1); for (let i = nf; i < n * nf; i++) X[i] += X[i - nf];
+    const B = CHR.B, L = MOMA; L.n = n; L.loops = D.loops; L.bn = D.bones.map(b => B[b]); L.mb = [0, 5, 6, 7, 8, 1, 2, 3, 4];
+    L.P = new Float32Array(n * MPN); L.V = new Float32Array(n * 3); L.PH = new Float32Array(n); L.FL = new Uint8Array(n); L.E = new Int32Array(n); L.S = new Int32Array(n);
+    for (const [, a, c] of D.clips) for (let i = a; i < a + c; i++) { L.S[i] = a; L.E[i] = a + c - 1; }
+    for (let i = 0; i < n; i++) {
+      const s = i * nf, o = i * MPN, P = L.P; P[o] = X[s] / 4000; P[o + 1] = X[s + 1] / 4000; P[o + 2] = X[s + 2] / 4000;
+      for (let b = 0; b < MQ; b++) { const x = X[s + 3 + b * 3] / 32767, y = X[s + 4 + b * 3] / 32767, z = X[s + 5 + b * 3] / 32767, q = o + 3 + b * 4; P[q] = x; P[q + 1] = y; P[q + 2] = z; P[q + 3] = Math.sqrt(Math.max(0, 1 - x * x - y * y - z * z)); }
+      const t = s + 3 + MQ * 3; L.V[i * 3] = X[t] / 1000; L.V[i * 3 + 1] = X[t + 1] / 1000; L.V[i * 3 + 2] = X[t + 2] / 1000; L.PH[i] = X[t + 3] / 30000; L.FL[i] = X[t + 4];
+    }
+    locoFeatures(); L.ready = true;
+  } catch (e) { console.warn('loco unavailable:', e && e.message); } finally { MOMA.busy = false; }
+}
+// ankles of a stored pose in the character's own space
+function locoAnkle(P, o, right) {
+  const R = CHR.rp, L = MOMA, h = L.bn[0], u = right ? 5 : 1, Q = (k) => { const q = o + 3 + k * 4; return [P[q], P[q + 1], P[q + 2], P[q + 3]]; };
+  const a = qRot(Q(0), vsub(R[L.bn[u]], R[h])), b = qRot(Q(u), vsub(R[L.bn[u + 1]], R[L.bn[u]])), c = qRot(Q(u + 1), vsub(R[L.bn[u + 2]], R[L.bn[u + 1]]));
+  return [P[o] * CHR.sc + a[0] + b[0] + c[0], CHR.hC + (P[o + 1] - CHR.hY) * CHR.sc + a[1] + b[1] + c[1], P[o + 2] * CHR.sc + a[2] + b[2] + c[2]];
+}
+// what the search compares: where the body goes in the next 0.6 s, its speed, both feet and how they move
+function locoFeatures() {
+  const L = MOMA, n = L.n, F = new Float32Array(n * 2 * MFN), A = [new Float32Array(n * 3), new Float32Array(n * 3)];
+  for (let i = 0; i < n; i++) for (let s = 0; s < 2; s++) A[s].set(locoAnkle(L.P, i * MPN, s), i * 3);
+  L.A = A;
+  for (let i = 0; i < n; i++) {
+    const o = i * MFN; let x = 0, z = 0, y = 0;
+    for (let k = 1; k <= 18; k++) { const j = Math.min(i + k, L.E[i]) * 3, c = Math.cos(y), s = Math.sin(y), vx = L.V[j], vz = L.V[j + 1]; x += (vx * c + vz * s) / 30; z += (-vx * s + vz * c) / 30; y += i + k <= L.E[i] ? L.V[j + 2] / 30 : 0; if (k % 6 === 0) { const m = k / 6 - 1; F[o + m * 2] = x; F[o + m * 2 + 1] = z; if (m) F[o + 5 + m] = Math.sin(y); } }
+    F[o + 8] = L.V[i * 3]; F[o + 9] = L.V[i * 3 + 1];
+    const a = Math.max(i - 1, L.S[i]), b = Math.min(i + 1, L.E[i]), d = 30 / Math.max(1, b - a);
+    for (let s = 0; s < 2; s++) for (let c = 0; c < 3; c++) { F[o + 10 + s * 3 + c] = A[s][i * 3 + c]; F[o + 16 + s * 3 + c] = (A[s][b * 3 + c] - A[s][a * 3 + c]) * d; }
+    // the same moment seen in a mirror
+    const m = (n + i) * MFN; for (let k = 0; k < MFN; k++) F[m + k] = F[o + k];
+    for (const k of [0, 2, 4, 6, 7, 8]) F[m + k] = -F[m + k];
+    for (const g of [10, 16]) for (let c = 0; c < 3; c++) { const sg = c ? 1 : -1, l = F[o + g + c], r = F[o + g + 3 + c]; F[m + g + c] = r * sg; F[m + g + 3 + c] = l * sg; }
+  }
+  const W = [1, 1, 1, 1, 1, 1, 1.1, 1.1, 1, 1, .7, .7, .7, .7, .7, .7, .55, .55, .55, .55, .55, .55], mu = L.mu = new Float32Array(MFN), sc = L.w = new Float32Array(MFN), N = n * 2;
+  for (let k = 0; k < MFN; k++) { let a = 0, b = 0; for (let i = 0; i < N; i++) a += F[i * MFN + k]; a /= N; for (let i = 0; i < N; i++) { const d = F[i * MFN + k] - a; b += d * d; } mu[k] = a; sc[k] = W[k] / Math.max(Math.sqrt(b / N), 0.05); }
+  sc[0] = sc[2] = sc[4] = Math.min(sc[4], 5); sc[8] = Math.min(sc[8], 2.5);
+  for (let i = 0; i < N; i++) for (let k = 0; k < MFN; k++) F[i * MFN + k] = (F[i * MFN + k] - mu[k]) * sc[k];
+  L.F = F;
+}
+const _lq = new Float32Array(MFN), _ls = new Float32Array(MPN), _lt = new Float32Array(MPN);
+function locoSearch(q, cur, best) {
+  const L = MOMA, F = L.F, n = L.n, E = L.E; let bi = -1;
+  for (let i = 0; i < n * 2; i++) {
+    const f = i < n ? i : i - n; if (E[f] - f < 5) continue;
+    let o = i * MFN, c = 0, k = 0;
+    for (; k < 10; k++) { const d = F[o + k] - q[k]; c += d * d; } if (c >= best) continue;
+    for (; k < MFN; k++) { const d = F[o + k] - q[k]; c += d * d; }
+    if (c < best) { best = c; bi = i; }
+  }
+  MOMA.cost = best; return bi;
+}
+function locoNew() {
+  return { on: false, i: 0, mir: false, f: 0, t: 0, x: new Float32Array(3 + MQ * 3), v: new Float32Array(3 + MQ * 3), L: new Float32Array(MPN), Lp: new Float32Array(MPN), has: 0, ow: 0, warp: 1, up: 0, stop: 0, pv: null, a: [0, 0], w: 0, fl: 3,
+    ft: [0, 1].map(() => ({ lk: false, x: 0, z: 0, y: 0, ox: 0, oz: 0, oy: 0, g: 0, st: -1, sx: 0, sz: 0, sy: 0, hit: false })), pd: 0, ext: 0, sq: 0, sv: 0, air: 0, lx: 0, lz: 0 };
+}
+// a stored pose at frame f (with fraction), mirrored if asked
+function locoAt(f, mir, out) {
+  const L = MOMA, i = Math.floor(f), j = Math.min(i + 1, L.E[i]), u = f - i, P = L.P, a = i * MPN, b = j * MPN;
+  for (let k = 0; k < 3; k++) out[k] = P[a + k] + (P[b + k] - P[a + k]) * u; if (mir) out[0] = -out[0];
+  for (let k = 0; k < MQ; k++) {
+    const s = 3 + (mir ? L.mb[k] : k) * 4, A = a + s, B = b + s, o = 3 + k * 4, g = P[A] * P[B] + P[A + 1] * P[B + 1] + P[A + 2] * P[B + 2] + P[A + 3] * P[B + 3] < 0 ? -1 : 1;
+    let x = P[A] + (P[B] * g - P[A]) * u, y = P[A + 1] + (P[B + 1] * g - P[A + 1]) * u, z = P[A + 2] + (P[B + 2] * g - P[A + 2]) * u, w = P[A + 3] + (P[B + 3] * g - P[A + 3]) * u; const l = 1 / (Math.hypot(x, y, z, w) || 1); if (mir) { y = -y; z = -z; }
+    out[o] = x * l; out[o + 1] = y * l; out[o + 2] = z * l; out[o + 3] = w * l;
+  }
+  return out;
+}
+// turn (as a rotation vector) taking stored pose b's bone onto a's
+function locoDiff(a, b, o, out, k) {
+  const ax = a[o], ay = a[o + 1], az = a[o + 2], aw = a[o + 3], bx = -b[o], by = -b[o + 1], bz = -b[o + 2], bw = b[o + 3];
+  let x = aw * bx + ax * bw + ay * bz - az * by, y = aw * by - ax * bz + ay * bw + az * bx, z = aw * bz + ax * by - ay * bx + az * bw, w = aw * bw - ax * bx - ay * by - az * bz; if (w < 0) { x = -x; y = -y; z = -z; w = -w; }
+  const s = Math.hypot(x, y, z), g = s < 1e-6 ? 2 : 2 * Math.atan2(s, w) / s; out[k] = x * g; out[k + 1] = y * g; out[k + 2] = z * g;
+}
+const _d1 = new Float32Array(3 + MQ * 3);
+// a jump from one recording to another: the difference is kept and dies away like a sprung weight, speed included
+function locoBlend(m, src, svel, dt) {
+  const x = m.x, v = m.v; if (!m.has) { x.fill(0); v.fill(0); return; }
+  for (let k = 0; k < 3; k++) { const nx = m.L[k] - src[k]; v[k] = (m.L[k] - m.Lp[k]) / dt - (svel ? svel[k] : 0); x[k] = nx; }
+  for (let b = 0; b < MQ; b++) { const o = 3 + b * 4, k = 3 + b * 3; locoDiff(m.L, src, o, x, k); locoDiff(m.L, m.Lp, o, _d1, k); for (let c = 0; c < 3; c++) v[k + c] = clamp(_d1[k + c] / dt - (svel ? svel[k + c] : 0), -9, 9); }
+}
+function locoSettle(m, src, dt, half) {
+  const y = 1.386 / half, e = Math.exp(-y * dt), x = m.x, v = m.v, L = m.L; m.Lp.set(L);
+  for (let k = 0; k < x.length; k++) { const j = v[k] + x[k] * y; x[k] = e * (x[k] + j * dt); v[k] = e * (v[k] - j * y * dt); }
+  for (let k = 0; k < 3; k++) L[k] = src[k] + x[k];
+  for (let b = 0; b < MQ; b++) {
+    const k = 3 + b * 3, o = 3 + b * 4, a = Math.hypot(x[k], x[k + 1], x[k + 2]), s = a < 1e-6 ? 0.5 : Math.sin(a / 2) / a, X = x[k] * s, Y = x[k + 1] * s, Z = x[k + 2] * s, W = Math.cos(a / 2), bx = src[o], by = src[o + 1], bz = src[o + 2], bw = src[o + 3];
+    L[o] = W * bx + X * bw + Y * bz - Z * by; L[o + 1] = W * by - X * bz + Y * bw + Z * bx; L[o + 2] = W * bz + X * by - Y * bx + Z * bw; L[o + 3] = W * bw - X * bx - Y * by - Z * bz;
+  }
+  if (!m.has) m.Lp.set(L); m.has = 1;
+}
+// game speeds are higher than anybody's in the recordings: the nearest natural pace, then quicker and longer steps
+const locoPace = (v) => (v < 2 ? v : Math.min(2 + (v - 2) * 0.46, 4.9));
+// which way, how fast, how hard he speeds up or turns
+function locoFeel(e, C, m, dt) {
+  const b = e.body, vx = b.v[0], vz = b.v[2], sp = Math.hypot(vx, vz);
+  if (!m.pv) { m.pv = [vx, vz]; m.mv = e.yaw; }
+  const k = 1 - Math.exp(-dt * 16), ax = (vx - m.pv[0]) / dt, az = (vz - m.pv[1]) / dt; m.a[0] += (clamp(ax, -40, 40) - m.a[0]) * k; m.a[1] += (clamp(az, -40, 40) - m.a[1]) * k; m.pv[0] = vx; m.pv[1] = vz;
+  if (sp > 0.35) { const y = Math.atan2(-vx, -vz), d = angWrap(y - m.mv); m.w += (clamp(d / dt, -6, 6) - m.w) * (1 - Math.exp(-dt * 9)); m.mv = y; } else m.w *= Math.exp(-dt * 9);
+  return sp;
+}
+// the lower body from the recordings; returns true while it is in charge
+function locoLower(e, C, m, st, dt, S) {
+  const L = MOMA, sp = st.sp, ok = !st.rev && (st.k === 'walk' || st.k === 'walkAim' || st.k === 'run' || st.k === 'sprint' || ((st.k === 'idle' || st.k === 'aim') && m.on));
+  if (ok && sp < 0.35) { m.stop += dt; } else m.stop = 0;
+  const go = ok && m.stop < 0.55;
+  if (!go) { if (m.on) { m.on = false; locoGet(S, _ls); locoBlend(m, _ls, null, dt); } return false; }
+  const U = CHR.sc * (CHR.bL || 1), T = C.yawL + m.ow, dy = sp > 0.35 ? angWrap(m.mv - T) : 0, v0 = locoPace(sp) / CHR.sc, vf = locoPace(Math.hypot(e.body.v[0] + m.a[0] * 0.14, e.body.v[2] + m.a[1] * 0.14)) / CHR.sc;
+  let fresh = false; m.t -= dt;
+  const end = L.E[m.i] - 1.01;
+  if (!m.on || m.t <= 0 || m.f >= end) {
+    // the wanted path
+    const q = _lq; let x = 0, z = 0; for (let k = 1; k <= 18; k++) { const t = k / 30, y = clamp(dy * Math.exp(-t * 4) + m.w * t * 0.8, -1.4, 1.4), v = lerp(v0, vf, Math.min(1, t / 0.25)); x -= Math.sin(y) * v / 30; z -= Math.cos(y) * v / 30; if (k % 6 === 0) { const j = k / 6 - 1; q[j * 2] = x; q[j * 2 + 1] = z; if (j) q[5 + j] = Math.sin(y); } }
+    q[8] = -Math.sin(dy) * v0; q[9] = -Math.cos(dy) * v0;
+    if (m.on) { const fi = Math.min(Math.round(m.f), L.E[m.i]), r = (m.mir ? L.n + fi : fi) * MFN; for (let k = 10; k < MFN; k++) q[k] = L.F[r + k]; }
+    else { locoGet(S, _ls); for (let s = 0; s < 2; s++) { const a = locoAnkle(_ls, 0, s); for (let c = 0; c < 3; c++) { q[10 + s * 3 + c] = a[c]; q[16 + s * 3 + c] = 0; } } }
+    for (let k = 0; k < MFN; k++) if (k < 10 || !m.on) q[k] = (q[k] - L.mu[k]) * L.w[k];
+    let cur = 1e9, fi = Math.round(m.f);
+    if (m.on && m.f < end) { const r = (m.mir ? L.n + fi : fi) * MFN; cur = 0; for (let k = 0; k < 10; k++) { const d = L.F[r + k] - q[k]; cur += d * d; } }
+    const bi = locoSearch(q, 0, cur * MOMAK.keep);
+    if (bi >= 0) { const mir = bi >= L.n, f = mir ? bi - L.n : bi; if (!m.on || mir !== m.mir || Math.abs(f - m.f) > 4) { m.i = f; m.f = f; m.mir = mir; fresh = true; } }
+    else if (m.f >= end) { m.f = Math.min(m.f, L.E[m.i]); }
+    m.t = MOMAK.every + (m.f % 3) * 0.01;
+  }
+  // his pace against the recording's: part quicker steps, part longer ones
+  const fi = Math.min(Math.round(m.f), L.E[m.i]) * 3, vc = Math.hypot(L.V[fi], L.V[fi + 1]) * U, k = sp / Math.max(vc, 0.4), rate = m.stop > 0 ? 1.5 : clamp(Math.pow(Math.max(k, 0.01), 0.5), 0.8, 1.42), wr = m.stop > 0 ? 1 : clamp(k / rate, MOMAK.warpMin, MOMAK.warpMax);
+  m.warp = damp(m.warp, wr, 14, dt);
+  const f0 = m.f; m.f = Math.min(m.f + dt * 30 * rate, L.E[m.i]); locoAt(m.f, m.mir, _ls);
+  if (fresh || !m.on) {
+    locoAt(Math.min(m.f + 1, L.E[m.i]), m.mir, _lt); const sv = _d1.slice(); for (let c = 0; c < 3; c++) sv[c] = (_lt[c] - _ls[c]) * 30 * rate; for (let b = 0; b < MQ; b++) { locoDiff(_lt, _ls, 3 + b * 4, sv, 3 + b * 3); for (let c = 0; c < 3; c++) sv[3 + b * 3 + c] *= 30 * rate; }
+    locoBlend(m, _ls, sv, dt);
+  }
+  // stride phase for the arms and chest, following smoothly over jumps
+  const i = Math.floor(m.f), ph = L.PH[i] + (m.mir ? 0.5 : 0) + (m.f - i) * 0.5 / 11; if (!m.on) m.up = ph; m.up += dt * 30 * rate / 22; { let d = (ph - m.up) % 1; if (d > 0.5) d -= 1; if (d < -0.5) d += 1; m.up += d * (1 - Math.exp(-dt * 14)); }
+  const fl = L.FL[Math.min(Math.round(m.f), L.E[m.i])]; m.fl = m.mir ? (fl & 1) << 1 | fl >> 1 & 1 : fl;
+  m.on = true; return true;
+}
+// time of an arm clip at the stride phase
+function locoClipT(k, m) { const l = MOMA.loops[k], c = ANIM.clips[k]; if (!l) return -1; let u = (m.up - l[0]) / l[1]; u -= Math.floor(u); return u * c.dur; }
+function locoGet(S, out) { for (let k = 0; k < 3; k++) out[k] = S[k]; for (let b = 0; b < MQ; b++) { const s = 3 + MOMA.bn[b] * 4, o = 3 + b * 4; for (let c = 0; c < 4; c++) out[o + c] = S[s + c]; } }
+function locoPut(L, S) { for (let k = 0; k < 3; k++) S[k] = L[k]; for (let b = 0; b < MQ; b++) { const s = 3 + MOMA.bn[b] * 4, o = 3 + b * 4; for (let c = 0; c < 4; c++) S[s + c] = L[o + c]; } }
+// ---- feet on the ground: longer strides, planted feet that do not slide, the ground's height and slope, the body's lean ----
+const _qY = (a) => [0, Math.sin(a / 2), 0, Math.cos(a / 2)];
+function locoFeet(e, ch, C, m, st, dt) {
+  const b = e.body, B = CHR.B, K = CHR.bL || 1, p = ch.p, base = b.p, yL = C.yawL, air = st.k === 'jump', still = st.sp < 0.35, near = e.stance !== 'camp' && vdist2(CAM.p, base) < MOMAK.see * MOMAK.see;
+  const dx = -Math.sin(yL), dz = -Math.cos(yL), ow = m.on ? m.ow : 0, co = Math.cos(ow), so = Math.sin(ow);
+  let wr = 1; if (m.on) wr = m.warp; else if (!still && !air && ANIM.full[st.k] && ANIM.full[st.k].speed > 0) wr = clamp(st.sp / (ANIM.full[st.k].speed * CHR.sc * K * st.rate), 0.6, 1.8);
+  m.wr = damp(m.wr ?? wr, wr, 12, dt); wr = m.wr;
+  // landing: the knees give
+  if (air) { m.air += dt; m.fall = Math.min(0, b.v[1]); } else { if (m.air > 0.16) m.sv = Math.max(-2.2, (m.fall || 0) * 0.34); m.air = 0; }
+  m.sv += (-190 * m.sq - 21 * m.sv) * dt; m.sq = clamp(m.sq + m.sv * dt, -0.2, 0.03);
+  const F = [];
+  let low = 0, ext = 0;
+  for (let s = 0; s < 2; s++) {
+    const S = CHR.side[s ? 'R' : 'L'], f = m.ft[s], A = chP(ch, S.ft), T = chP(ch, S.toe); f.hit = false;
+    if (!air && (wr !== 1 || ow)) {
+      const rx = A[0] - base[0], rz = A[2] - base[2], al = (rx * dx + rz * dz) * (wr - 1), nx = rx + dx * al, nz = rz + dz * al, qx = nx * co + nz * so, qz = -nx * so + nz * co, mx = qx - rx, mz = qz - rz; A[0] += mx; A[2] += mz; T[0] += mx; T[2] += mz;
+    }
+    const hA = A[1] - base[1] - CHR.ankle * K, hT = T[1] - base[1] - CHR.rp[S.toe][1] * K, con = !air && (m.on ? !!(m.fl & (1 << s)) : Math.min(hA, hT) < (still ? 0.05 : 0.03));
+    // a planted foot keeps its spot and its heading; let go, it catches up while it swings
+    if (still && !m.on && con && f.lk) {
+      const ex = Math.hypot(f.x - T[0], f.z - T[2]), ey = Math.abs(angWrap(f.y - yL));
+      if (f.st < 0 && (ex > 0.13 || ey > 0.5) && m.ft[1 - s].st < 0) { f.st = 0; f.sx = f.x - T[0]; f.sz = f.z - T[2]; f.sy = angWrap(f.y - yL); }
+    }
+    let lift = 0;
+    if (f.st >= 0 && still) {
+      f.st += dt / MOMAK.step; const u = smooth(Math.min(1, f.st)); lift = Math.sin(Math.min(1, f.st) * PI) * MOMAK.lift; f.ox = f.sx * (1 - u); f.oz = f.sz * (1 - u); f.oy = f.sy * (1 - u); f.lk = false;
+      if (f.st >= 1) { f.st = -1; f.lk = true; f.x = T[0]; f.z = T[2]; f.y = yL; f.hit = true; }
+    } else {
+      f.st = -1;
+      if (con) {
+        if (!f.lk && !f.bad) { f.lk = true; f.x = T[0] + f.ox; f.z = T[2] + f.oz; f.y = yL + f.oy; f.hit = true; }
+        if (f.lk) { f.ox = f.x - T[0]; f.oz = f.z - T[2]; f.oy = clamp(angWrap(f.y - yL), -0.9, 0.9); if (Math.hypot(f.ox, f.oz) > (still ? 0.6 : MOMAK.slip)) { f.lk = false; f.bad = true; } }
+      } else { f.lk = false; f.bad = false; }
+      if (!f.lk) { const d = Math.exp(-dt * 13); f.ox *= d; f.oz *= d; f.oy *= d; }
+    }
+    const tx = A[0] + f.ox, tz = A[2] + f.oz; let g = 0, sl = 0;
+    if (near && !air) {
+      const top = base[1] + 0.55, gA = floorAt(tx, tz, top, 0.03) - base[1], gT = floorAt(T[0] + f.ox, T[2] + f.oz, top, 0.03) - base[1];
+      g = gA < -0.5 ? 0 : gA; const gt = gT < -0.5 ? 0 : gT; if (Math.abs(gt - g) < 0.09) sl = Math.atan2(gt - g, Math.hypot(T[0] - A[0], T[2] - A[2])); else g = Math.max(g, gt);
+    }
+    f.g = damp(f.g, g, con ? 26 : 14, dt); f.sl = damp(f.sl || 0, con ? sl : 0, 14, dt);
+    if (con || still) low = Math.min(low, f.g);
+    F.push({ S, f, x: tx, y: A[1] + f.g + lift, z: tz, con });
+  }
+  m.pd = damp(m.pd, clamp(low, -0.45, 0), 11, dt);
+  // lean: into the push when starting, back when braking, into the turn; about the feet
+  const lk = 1 - Math.exp(-dt * 9), lm = Math.hypot(m.a[0], m.a[1]), lt = lm > 0.01 && !air ? Math.min(MOMAK.leanMax, lm * MOMAK.lean) / lm : 0; m.lx += (m.a[0] * lt - m.lx) * lk; m.lz += (m.a[1] * lt - m.lz) * lk;
+  let dyp = m.pd + m.sq;
+  // a planted leg that cannot reach: the hips come down to it
+  for (const t of F) if (t.con) { const h = chP(ch, t.S.ul), R = (t.S.th * chLenK(ch, t.S.ul) + t.S.shl * chLenK(ch, t.S.kn)) * 0.992, d2 = (h[0] - t.x) ** 2 + (h[2] - t.z) ** 2, top = t.y + Math.sqrt(Math.max(0, R * R - d2)); ext = Math.min(ext, top - (h[1] + dyp)); }
+  m.ext = damp(m.ext, Math.max(ext, -0.12), 24, dt); dyp += m.ext;
+  const la = Math.hypot(m.lx, m.lz), n = CHR.n, q = ch.q, ql = la > 1e-4 ? qAxis([m.lz / la, 0, -m.lx / la], la) : null;
+  const keep = F.map(t => [chQ(ch, t.S.ft), chQ(ch, t.S.toe)]);
+  if (ql || Math.abs(dyp) > 1e-4) for (let i = 0; i < n; i++) {
+    const o = i * 3; if (ql) { const r = qRot(ql, [p[o] - base[0], p[o + 1] - base[1], p[o + 2] - base[2]]); p[o] = base[0] + r[0]; p[o + 1] = base[1] + r[1]; p[o + 2] = base[2] + r[2]; chSetQ(ch, i, qMul(ql, chQ(ch, i))); }
+    p[o + 1] += dyp;
+  }
+  if (air) return;
+  for (let s = 0; s < 2; s++) {
+    const t = F[s], S = t.S, hi = chP(ch, S.ul), kn0 = chP(ch, S.kn), ft0 = chP(ch, S.ft), W = [t.x, t.y, t.z], ik = ik2(hi, W, S.th * chLenK(ch, S.ul), S.shl * chLenK(ch, S.kn), vadd(vsub(kn0, vlerp(hi, ft0, 0.5)), [dx * 0.03, 0, dz * 0.03]));
+    const d1 = qSwing(vnorm(vsub(kn0, hi)), vnorm(vsub(ik.elbow, hi))); chSetQ(ch, S.ul, qMul(d1, chQ(ch, S.ul)));
+    const d2 = qSwing(vnorm(qRot(d1, vsub(ft0, kn0))), vnorm(vsub(ik.hand, ik.elbow))); chSetQ(ch, S.kn, qMul(d2, qMul(d1, chQ(ch, S.kn))));
+    // the foot keeps the recorded angle to the ground, turned with the spot it stands on and tipped to the slope
+    const yw = t.f.oy + ow * 0.6, fw = qRot(keep[s][0], [0, 0, -1]); let r = _qY(yw); if (Math.abs(t.f.sl) > 0.01) { const y = yL + yw; r = qMul(qAxis([Math.cos(y), 0, -Math.sin(y)], t.f.sl), r); }
+    chSetQ(ch, S.ft, qMul(r, keep[s][0])); chSetQ(ch, S.toe, qMul(r, keep[s][1])); chFK(ch, S.ul);
+  }
+  for (let i = CHR.nsk; i < n; i++) chSetQ(ch, i, chQ(ch, CHR.par[i]));
+}
+// standing by the fire: the weight shifts slowly, he breathes, looks into the flames and now and then around him
+function locoCamp(e, ch) {
+  const t = e.clk || 0, B = CHR.B, s = e._cs ?? (e._cs = Math.random() * 40), look = Math.sin((t + s) * 0.23) + 0.6 * Math.sin((t + s) * 0.41 + 1.3), yw = 0.34 * Math.sign(look) * smooth(clamp((Math.abs(look) - 0.35) * 1.4, 0, 1)), pt = -0.10 + 0.05 * Math.sin((t + s) * 0.31), br = 0.012 * Math.sin(t * 1.55), y = e.yaw, r = [Math.cos(y), 0, -Math.sin(y)];
+  const turn = (b, q) => { chSetQ(ch, b, qMul(q, chQ(ch, b))); };
+  const all = (from, q) => { const p = CHR.par; for (let b = from; b < CHR.n; b++) { let a = b; while (a > from) a = p[a]; if (a === from) turn(b, q); } chFK(ch, from); };
+  all(B.Spine1, qAxis(r, br)); all(B.Neck, qMul(_qY(yw * 0.4), qAxis(r, pt * 0.4))); all(B.Head, qMul(_qY(yw * 0.6), qAxis(r, pt * 0.6)));
+}
+// a handgun in a moving soldier's hands: held out in front, or low by the chest while he runs
+function locoPistol(e, J, C, aiming) {
+  const mdl = MODELS[e.weapon], HF = mdl.hands, ch = e.ch, k = 1 - smooth(e.lowReady ?? 0), up = [0, 1, 0], f = fwdYaw(e.yaw), r = rightYaw(e.yaw), P = clamp(e.aimPitch ?? 0, -0.9, 0.9);
+  const aF = vadd(vscale(f, Math.cos(P)), vscale(up, Math.sin(P))), aU = vcross(r, aF), g1 = m4basis(r, aU, vscale(aF, -1), vadd(J.rsh, vadd(vscale(aF, 0.43), vadd(vscale(aU, -0.03), vscale(r, -0.17)))));
+  const sp = vnorm(vsub(J.neck, J.pelvis)), fb = vnorm(vsub(f, vscale(sp, vdot(f, sp)))), d = vnorm(vadd(vscale(fb, Math.cos(0.75)), vscale(sp, -Math.sin(0.75)))), gx = vnorm(vcross(d, sp)), g2 = m4basis(gx, vcross(gx, d), vscale(d, -1), vadd(J.chest, vadd(vscale(fb, 0.27), vadd(vscale(sp, -0.08), vscale(gx, 0.03)))));
+  const M = e.gunM = m4blend(g2, g1, k), hR = m4mul(M, handFrame(HF.R)); let hL = m4mul(M, handFrame(HF.L)), pL = HF.L.pose;
+  if (e.reloadT > 0) { const t = e.isRemote ? C.rl || 0 : e.reloadT, q = Math.sin(clamp(t, 0, 1) * PI); hL = m4blend(hL, m4mul(M, m4mul(m4trs([0, -0.1 * q, 0.02 * q], 0, 0, 0), handFrame(HF.M))), q); if (q > 0.5) pL = HF.M.pose; }
+  const pole = (o) => vadd(vscale(up, -1), vadd(vscale(r, o), vscale(f, -0.25)));
+  chArmTo(ch, 'R', hR, pole(0.55)); chArmTo(ch, 'L', hL, pole(-0.45));
+  const hp = (x) => (typeof x === 'object' ? x : HAND_POSES[x]) || HAND_POSES.hold; chFingers(ch, 'R', hp(HF.R.pose)); chFingers(ch, 'L', hp(pL));
+  chJoints(ch, J); e.hands = { R: hR, L: hL, pR: HF.R.pose, pL };
+  // where the gun sits in the right hand, for when he falls with it
+  { const fa = vnorm(vsub(J.rha, J.rel)); let hx = vcross(fa, J._hdR); if (vlen(hx) < 1e-3) hx = vcross(fa, [0, 1, 0]); hx = vnorm(hx); C.gunRel = m4mul(m4invRigid(m4basis(hx, vcross(fa, hx), vscale(fa, -1), J.rha), m4()), M); }
+}
+// ---- end 11m_loco.js ----
 // ---- 11g_hand.js ----
 // ===== Hands: one model for every first-person grip =====
 // The arm rig's fingers are measured once in our hand frame (X little-finger side, Y toward the wrist, Z out of the
@@ -15838,7 +16505,7 @@ function helmHeadPose(e, J) {
 }
 // a hit to the head: the helmet comes off when the strike lands (a round's bolt gets there a moment later)
 function helmKnock(e, info, life = e.deaths || 0) {
-  if (!info || info.part !== 'head' || info.explosion || info.fall || !helmOn() || !chUse(e)) return;
+  if (!info || info.part !== 'head' || info.explosion || info.fall || !helmOn() || !chUse(e) || charOf(e) !== 'us') return;
   if (e.helmD === life || e.helmP === life) return;
   if (!helmPrep()) return;
   e.helmP = life;
@@ -15887,7 +16554,7 @@ function helmSpawn(e, info, life) {
     spawnP({ p: info.p, life: 0.05, s0: 0.1, s1: 0.06, spr: SPR.STAR, c: [1, 0.85, 0.6, 0.8], add: true });
   }
   sfx('helm_pop', { pos: h.x, vol: info.arrow ? 0.45 : 0.7, ref: 3, roll: 1.2, rev: 0.08, rate: rand(0.94, 1.06) });
-  HELM.list.push(h);
+  h.axis = e.uni === 'de'; HELM.list.push(h);
   while (HELM.list.filter(x => !x.sink).length > HELM.max) { const o = HELM.list.find(x => !x.sink); o.sink = 1e-3; }
 }
 // joints the helmet carries (the frame an arrow in it is kept in): taken from the head at the blow, moved with it
@@ -16031,7 +16698,7 @@ function helmDraw() {
     const Ra = m3axis(HELM.ax, h.phi), Rs = m3mul(R, Ra), ts = vadd(m3v(R, vsub(vsub(HELM.piv, m3v(Ra, HELM.piv)), c)), h.x), o = nsk * 12;
     pal[o] = Rs[0]; pal[o + 1] = Rs[1]; pal[o + 2] = Rs[2]; pal[o + 3] = ts[0]; pal[o + 4] = Rs[3]; pal[o + 5] = Rs[4]; pal[o + 6] = Rs[5]; pal[o + 7] = ts[1]; pal[o + 8] = Rs[6]; pal[o + 9] = Rs[7]; pal[o + 10] = Rs[8]; pal[o + 11] = ts[2];
     const mesh = vdist(CAM.p, h.x) > ld ? CHR.lod : CHR.mesh;
-    DYN.push({ ch: true, at: h.x, mesh, range: mesh.H.helm, shadow: CHR.lod, shadowRange: CHR.lod.H.helm, pal, tint: h.tint });
+    DYN.push({ ch: true, axis: h.axis, at: h.x, mesh, range: mesh.H.helm, shadow: CHR.lod, shadowRange: CHR.lod.H.helm, pal, tint: h.tint });
   }
 }
 // a round through the air: does it strike a helmet lying (or flying) about? (it goes on; the helmet jumps and rings)
@@ -18811,7 +19478,7 @@ function botShoot(e, tgt, now) {
 
 // ---- 14_game.js ----
 // ===== Game logic: match, damage, death, grenades, spawns =====
-const GAME = { state: 'loading', mode: 'pvp', now: 0, opts: { enemies: 1, diff: 'regular', limit: 20, time: 600, primary: 'thompson', sens: 1, adsSens: 1, gyro: 'off', gyroSens: 1, gyroAds: 1, gyroInv: 'n', aimAssist: 'light', tracers: 'bf', smoke: 'on', quality: 'med', chq: 'hd', map: 'village', cine: 'auto', vol: 0.9, gunVol: 1, ear3d: 'on', ambVol: 1, musVol: 1, hpP: 200, hpE: 150, optics: {} }, scoreA: 0, scoreB: 0, tLeft: 600, deathT: 0, killer: null, over: false };
+const GAME = { state: 'loading', mode: 'pvp', now: 0, opts: { enemies: 1, diff: 'regular', limit: 20, time: 600, primary: 'thompson', sens: 1, adsSens: 1, gyro: 'off', gyroSens: 1, gyroAds: 1, gyroInv: 'n', aimAssist: 'light', tracers: 'bf', smoke: 'on', quality: 'med', chq: 'hd', char: 'us', map: 'village', cine: 'auto', vol: 0.9, gunVol: 1, ear3d: 'on', ambVol: 1, musVol: 1, hpP: 200, hpE: 150, optics: {} }, scoreA: 0, scoreB: 0, tLeft: 600, deathT: 0, killer: null, over: false };
 const CORPSES = [], GRENS = [];
 function pickSpawn(team, self) {
   // against the AI in two sides: the opening is at the sides' own ends, and everyone who falls after that, the player
@@ -18894,15 +19561,17 @@ function startMatch() {
   const o = GAME.opts;
   ENTS.length = 0; CORPSES.length = 0; HELM.list.length = 0; GRENS.length = 0; FXQ.length = 0; hawkClear(); FX.parts.length = 0; gxClear(); FX.decals.length = 0; FX.tracers.length = 0; FX.trails.length = 0; FX.casings.length = 0; NOISES.length = 0; ARROWS.length = 0; LB_BODY.length = 0;
   const online = GAME.mode === 'online', ffa = GAME.mode === 'ffa';
-  const pl = newSoldier({ name: 'أنت', uni: online ? NET.uni : 'us', team: online && NET.cfg && NET.cfg.m === 'tdm' ? NET.team || 'A' : 'A', weapon: o.primary, isPlayer: true });
+  const pl = newSoldier({ name: 'أنت', uni: online ? NET.uni : 'us', team: online && NET.cfg && NET.cfg.m === 'tdm' ? NET.team || 'A' : 'A', char: o.char, weapon: o.primary, isPlayer: true });
+  charWant(o.char);
   ENTS.push(pl); if (online) NET.peers.clear();
   const range = GAME.mode === 'range', sp = range ? { p: RANGE.p, yaw: RANGE.yaw } : netTeamSpawn(pl) || pickSpawn('A', pl); pl.body.p = sp.p.slice(); pl.yaw = sp.yaw;
   pl.hpMax = online ? (NET.cfg ? NET.cfg.hp : 150) : (o.hpP || 100); pl.hp = pl.hpMax; pl.spawnT = GAME.now;
   playerSetup(pl, o.primary);
-  const botW = ['mp40', 'kar98', 'mp40', 'mp40', 'kar98'];
+  const botW = ['mp40', 'kar98', 'mp40', 'mp40', 'kar98'], charMix = o.enemies === 1 ? pick([0, 1, 2]) : pick([0, 1]);
   if (range) rangeSetup();
   else if (!online && GAME.mode !== 'explore') for (let i = 0; i < o.enemies; i++) {
     const b = makeBot(i, o.diff, o.enemies === 1 ? pick(['mp40', 'mp40', 'kar98']) : botW[i]); b.optic = b.weapon === 'kar98' ? 'scope4' : pick(['iron', 'iron', 'reflex']);
+    b.char = i % 3 === charMix % 3 ? 'girl' : 'us'; if (b.char === 'girl') charWant('girl');
     if (ffa) b.team = 'F' + i;   // free-for-all: every soldier for himself
     ENTS.push(b); botSpawn(b, GAME.now);
   }
@@ -18947,7 +19616,7 @@ function die(e, info) {
   // ragdoll
   if (!e.J) poseSoldier(e, 0.016);
   // bots fall with a motion-captured death (then settle as a ragdoll); blasts and the player's own body go straight to the ragdoll
-  const corpse = (!e.isPlayer && e.clipMode && !info.arrow && animCorpse(e, info)) || { uni: e.uni, face: e.face, weapon: e.weapon, rag: makeRagdoll(e, (info.impulse || 3) * (info.explosion ? 1 : 1), info.joint, info.dir), t: 0, tint: e.tint, pool: false };
+  const corpse = (!e.isPlayer && e.clipMode && !info.arrow && animCorpse(e, info)) || { uni: e.uni, char: e.char, gx: charGive(e), face: e.face, weapon: e.weapon, rag: makeRagdoll(e, (info.impulse || 3) * (info.explosion ? 1 : 1), info.joint, info.dir), t: 0, tint: e.tint, pool: false };
   CORPSES.push(corpse); while (CORPSES.length > 4) CORPSES.shift();
   e.corpse = corpse;
   if (e.helmD === e.deaths - 1) corpse.noHelm = true;   // he lost his helmet before he fell
@@ -19307,7 +19976,7 @@ function lobbyRoom(api, code, pid) {
     leave: async () => {
       if (over) return; over = true; clearInterval(timer);
       for (const u of subs) { try { u(); } catch (e) { } } subs = [];
-      await api.presence({ s: null, e: null, md: null, cfg: null, u: null, w: null, o: null, k: null, d: null, j: null, av: null, h: null, ph: null, g: null, rdy: null, go: null, pid: null, ss: null, ek: null, pg: null }).catch(() => { });
+      await api.presence({ s: null, e: null, md: null, cfg: null, u: null, ch: null, w: null, o: null, k: null, d: null, j: null, av: null, h: null, ph: null, g: null, rdy: null, go: null, pid: null, ss: null, ek: null, pg: null }).catch(() => { });
     },
   };
 }
@@ -19375,7 +20044,7 @@ function netReadPeer(rec, q, now) {
     ENTS.push(rec.ent); hudNote(name + ' دخل المعركة');
   }
   const e = rec.ent;
-  e.name = name; e.uni = uni; e.team = netTdm() && (q.tm === 'A' || q.tm === 'B') ? q.tm : 'R:' + rec.peer; e.weapon = wk; e.optic = OPTICS[q.o] && opticOk(wk, q.o) ? q.o : defaultOptic(wk);
+  e.name = name; e.uni = uni; if (e.char !== (q.ch === 'girl' ? 'girl' : 'us')) { e.char = q.ch === 'girl' ? 'girl' : 'us'; charWant(e.char); } e.team = netTdm() && (q.tm === 'A' || q.tm === 'B') ? q.tm : 'R:' + rec.peer; e.weapon = wk; e.optic = OPTICS[q.o] && opticOk(wk, q.o) ? q.o : defaultOptic(wk);
   e.kills = Math.max(0, q.k | 0); e.deaths = Math.max(0, q.d | 0); e.netPing = clamp(q.pg | 0, 0, 9999); rec.rd = rd; rec.j = +q.j || 0;
   // rules and round: the earliest player in the room sets the rules; everyone follows the newest round
   if (q.cfg && typeof q.cfg === 'object' && (!NET.adopted || rec.j < NET.cfgFrom)) {
@@ -19460,7 +20129,7 @@ function netRemoteDie(e, killer, info) {
   if (!e || !e.alive) return;
   e.alive = false; e.hp = 0;
   if (!e.J) return;
-  const corpse = (e.clipMode && animCorpse(e, info)) || { uni: e.uni, face: e.face, weapon: e.weapon, rag: makeRagdoll(e, info.impulse || 3, info.joint, info.dir), t: 0, tint: e.tint, pool: false };
+  const corpse = (e.clipMode && animCorpse(e, info)) || { uni: e.uni, char: e.char, gx: charGive(e), face: e.face, weapon: e.weapon, rag: makeRagdoll(e, info.impulse || 3, info.joint, info.dir), t: 0, tint: e.tint, pool: false };
   CORPSES.push(corpse); while (CORPSES.length > 6) CORPSES.shift(); e.corpse = corpse;
   sfx('land', { pos: e.J.pelvis, vol: 0.7, rate: 0.8, ref: 3, delay: 0.5 });
   hudKillfeed(killer, e, info);
@@ -19516,7 +20185,7 @@ function netPublish() {
   const fl = (e.alive ? 1 : 0) | (b.onGround ? 2 : 0) | (ws.s === 'reload' ? 4 : 0);
   const s = [Math.round(now), netNum(b.p[0]), netNum(b.p[1]), netNum(b.p[2]), netNum(b.v[0]), netNum(b.v[1]), netNum(b.v[2]), netNum(PLY.yaw, 1000), netNum(PLY.pitch, 1000), netNum(e.crouchA || 0),
     fl, Math.round(e.hp), netNum(lr), NET.shotSeq, netNum(NET.lastDir[0], 1000), netNum(NET.lastDir[1], 1000), netNum(NET.lastDir[2], 1000)];
-  const pres = { v: 1, n: netClean(GAME.opts.netName) || 'جندي', u: NET.uni, w: PLY.cur, o: PLY.optics[PLY.cur] || 'iron', k: e.kills | 0, d: e.deaths | 0, rd: NET.rd, j: NET.joinT, cfg: NET.adopted ? NET.cfg : null, s, e: NET.out.map(x => x.a),
+  const pres = { v: 1, n: netClean(GAME.opts.netName) || 'جندي', u: NET.uni, ch: GAME.opts.char === 'girl' ? 'girl' : 'us', w: PLY.cur, o: PLY.optics[PLY.cur] || 'iron', k: e.kills | 0, d: e.deaths | 0, rd: NET.rd, j: NET.joinT, cfg: NET.adopted ? NET.cfg : null, s, e: NET.out.map(x => x.a),
     h: NET.host ? NET.hep : 0, ph: NET.ph, g: NET.gid, rdy: NET.rdy, go: NET.go, av: null, tm: NET.team || '',
     ce: NET.ph === 'cd' ? Math.max(0, Math.round(NET.cdEnd - performance.now())) : 0, tl: Math.round(GAME.tLeft * 10) / 10, pid: NET.pid, ss: NET.ss, pg: Math.round(NET.ping) };
   if (NET.kind === 'claude') pres.ek = netEchoOut(now);
@@ -20633,7 +21302,7 @@ function netBeep(f, d, v) {
 // what we tell the room while not yet in the match (sent on change, and every 2.5 s)
 function netWaitPub() {
   const R = NET.room; if (!R) return;
-  const pres = { v: 1, n: netClean(GAME.opts.netName) || 'جندي', u: netTdm() && NET.team ? (NET.team === 'B' ? 'de' : 'us') : GAME.opts.netUni === 'de' ? 'de' : 'us', av: avMine(), tm: NET.team || '', j: NET.joinT, h: NET.host ? NET.hep : 0, ph: NET.ph, g: NET.gid, rdy: NET.rdy, go: NET.go, rd: NET.rd, pid: NET.pid, ss: NET.ss, cfg: NET.host || NET.adopted ? NET.cfg : null, as: NET.host && NET.autoEnd ? Math.max(1, Math.ceil((NET.autoEnd - performance.now()) / 1000)) : 0 };
+  const pres = { v: 1, n: netClean(GAME.opts.netName) || 'جندي', u: netTdm() && NET.team ? (NET.team === 'B' ? 'de' : 'us') : GAME.opts.netUni === 'de' ? 'de' : 'us', av: avMine(), ch: GAME.opts.char === 'girl' ? 'girl' : 'us', tm: NET.team || '', j: NET.joinT, h: NET.host ? NET.hep : 0, ph: NET.ph, g: NET.gid, rdy: NET.rdy, go: NET.go, rd: NET.rd, pid: NET.pid, ss: NET.ss, cfg: NET.host || NET.adopted ? NET.cfg : null, as: NET.host && NET.autoEnd ? Math.max(1, Math.ceil((NET.autoEnd - performance.now()) / 1000)) : 0 };
   const s = JSON.stringify(pres), now = performance.now();
   if (s === NET.wsent && now - NET.wsentT < 2500) return;
   NET.wsent = s; NET.wsentT = now; R.presence(pres).catch(() => { });
@@ -21941,7 +22610,8 @@ function campDepth(vp) {   // everything in DYN into the bound depth map
   gl.useProgram(P.depth.p); gl.uniformMatrix4fv(P.depth.u.uVP, false, vp);
   for (const d of DYN) { if (d.noShadow || d.bones || d.ch || d.blend) continue; gl.uniformMatrix4fv(P.depth.u.uModel, false, d.m); gl.bindVertexArray(d.mesh.vao); if (d.mesh.gun) gl.drawElements(gl.TRIANGLES, d.mesh.count, gl.UNSIGNED_SHORT, 0); else gl.drawArrays(gl.TRIANGLES, 0, d.mesh.count); }
   if (DYN.some(d => d.bones)) { gl.useProgram(P.depths.p); gl.uniformMatrix4fv(P.depths.u.uVP, false, vp); for (const d of DYN) if (d.bones) { gl.uniformMatrix4fv(P.depths.u.uBones, false, d.bones); gl.bindVertexArray(d.mesh.vao); gl.drawArrays(gl.TRIANGLES, 0, d.mesh.count); } }
-  if (P.chard && DYN.some(d => d.ch)) { gl.useProgram(P.chard.p); gl.uniformMatrix4fv(P.chard.u.uVP, false, vp); for (const d of DYN) if (d.ch && d.shadow) { gl.uniform4fv(P.chard.u.uB, d.pal); gl.bindVertexArray(d.shadow.vao); const r = d.shadowRange; gl.drawElements(gl.TRIANGLES, r ? r[1] : d.shadow.count, gl.UNSIGNED_SHORT, r ? r[0] * 2 : 0); } }
+  if (P.chard && DYN.some(d => d.ch)) { gl.useProgram(P.chard.p); gl.uniformMatrix4fv(P.chard.u.uVP, false, vp); for (const d of DYN) if (d.ch && d.shadow && d.gx) girlShadow(d, vp);
+    gl.useProgram(P.chard.p); for (const d of DYN) if (d.ch && d.shadow && !d.gx) { gl.uniform4fv(P.chard.u.uB, d.pal); gl.bindVertexArray(d.shadow.vao); const r = d.shadowRange; gl.drawElements(gl.TRIANGLES, r ? r[1] : d.shadow.count, gl.UNSIGNED_SHORT, r ? r[0] * 2 : 0); } }
 }
 function campSolid(vp) {   // everything in DYN with the game's shaders
   const u = P.lit.u; gl.useProgram(P.lit.p); setLitUniforms(u, vp); for (const d of DYN) if (!d.bones && !d.ch && !d.mesh.gun && !d.blend) drawLit(u, d.mesh, d.m, d.tint, d.emis);
@@ -22500,7 +23170,11 @@ function renderScene(fp, dt, frozen) {
     if (e.isPlayer && !fp) continue;
     drawSoldier(e);
   }
-  for (const co of CORPSES) drawSoldier(co.anim ? co : { uni: co.uni, weapon: co.weapon, rag: co.rag, tint: co.tint, noHelm: co.noHelm, ch: co.ch || (co.ch = chUse(co) ? chNew() : undefined) });
+  for (const co of CORPSES) {
+    if (co.anim) { drawSoldier(co); continue; }
+    if (!co.ch && chUse(co)) co.ch = chNew();
+    const v = co.dv || (co.dv = { uni: co.uni, char: co.char, weapon: co.weapon, tint: co.tint, gx: co.gx }); v.rag = co.rag; v.noHelm = co.noHelm; v.ch = co.ch; drawSoldier(v);
+  }
   helmDraw();
   drawGrenades(); drawCasings(); drawArrows(); if (MKT.on) mktDraw();
   if (fp && !frozen) updateViewmodel(dt, GAME.now);
@@ -22533,7 +23207,7 @@ function simulate(sec, renderEvery = 0) {
   return (performance.now() - t0) / frames;
 }
 boot().catch((e) => { if (!gpuWatch.gone) SSL.fail(e); });
-window.__AU = AU; window.__AUX = { mkBuf, mkLoop, gunSynth, GUNSND, hitSynth }; window.__G = { WGT, VSM, VOC, vsmInit, ARMS, ARMK, GAR, armFull, armReady, armInit, armGeo, SPACE, STEP, stepGround, stepGroundRead, stepsDecode, stepSurf, stepTake, stepPlay, stepScuff, landStep, PROP, propagate, propField, shotFrom, audioListener, doppler, sfx, roofed, blMove, CAMP, CAMPK, MUI, LDS, menuOpen, armsShow, campFrame, campPortrait, campHero, campInit, loadShow, showScr, toMenu, campGunBox, CFSND, worldShot, ENV, spawnP, SPR, VSH, TONE, HDRF, toneSet, GYRO, gyroApply, gyroTake, gyroLook, srvAsk, SRVF, cityAr, NETPUB, GX, GXV, gxMarkCanvas, gxTexData, gxBoom, gxBlast, updateFX, HITVOL, BLSND, bulletPass, bulletRic, botShoot, fireBullet, netRemoteShot, FG, fgState, m4trs, FPT, FPG, FPH, FPW, fpElbow, fpArm, fpInit, SLIDEMOVE, SLSND, slideSndTick, slideSndStop, FCAP, FPSM, DYNR, dynResTick, MCALL, matchCall, REVG, PUM, PUC, PUK, puFov, MUS, MUSMIX, musTick, SWSND, switchSnd, FIRESYNC, GUNREC, netTick, lobbyRoom, NET, openNet, netRooms, rayCharacters, PLY_: () => PLY, netHostStart, netWaitTick, netFrozen, avDefault, avMake, mktTick, gunshot, REFL, mktReflPass, moveChar, GLIDE, mktGeometry, mktRng, ML, L, MK, MKGD, ROOMAC, MKAU, mktDoorSnd, mktHumTick, mkgCatalog, mktDrawGoods, mktLightAt, glc: () => gl, AMB: () => AMB, walkable, floorAt, aabbHit, buildNav, MKT, MKTL, DOORK, mktDoorToggle, mktReset, mktNetOut, mktNetIn, buildMarket, wantMap, hitMarker, AMBMIX, ambLevel, ambApply, killStreak, killSound, killOnce, KILLSND, surfaceAt, footstep, STEP_CREDITS, VOICES, BWS, audioInit, gunshot, updateAmbience, AMBf: () => AMB, AMBPK, AMB_EV, ambWar, ambSfx, ECHO, GUNMIX, HX, HXP, HXW, HXE, HGRIP: () => HGRIP, hgSave, hxInspect, hxeOpen, hxeClose, hxTick, hxDyn, hxContacts, HELM, helmKnock, helmPrep,  gunIcon, hudUpdate, dynResTick, R, DYNR, raycast, LIGHTS, spawnBolt, QB, handPenDetail, handSelfPen, hcDist, hcSDF, handUpdate, m4unit, KPOSE, HANDS, handsInit, handFK, handSolve, handSolve1, handPenetration, karHandCols, renderScene, stepRender: (dt) => { simulate(dt); DYN.length = 0; renderScene(true, 0); }, renderAt: (p, yaw, pitch) => { DYN.length = 0; CAM.p = p; CAM.yaw = yaw; CAM.pitch = pitch; CAM.roll = 0; renderScene(false, 0, true); }, ANIM, VMS, CHR, KARM, KAR, THM, MP4G, UGS, ugsVMState, ugsReloadPlan, ugsKnobHand, karQ, kFrameAt, karDraw, karBoltM, karReloadPlan, karReloadEvents, karVMState, startReload, chNew, chPose, chJoints, chClipAt, chFingers, chArmTo, chPalette, clipAt, animJoints, hitMarker, playerShoot, VMR, handMesh, HAND_POSES, HANDMESH, m4trs, m4mul, m4xf, VM_SKIN, HITSEQ, LAY, throwGrenade, NET, netJoin, netConnect, netLeave, openNet, buildSoldierMeshes, vmProject, camProject, MODELS, FX_FLASH, addWorldFlash, curAds, equipLoadout, openArmory, OPTICS, PLY_OPT: () => PLY.optics, gripHand, GRIP_THUMB, buildHandMesh, UNIF, botGrenade, endMatch, showEnd, simulate, updateBot, botSpawn, makeBot, fireBullet, die, GAME, ENTS, PLY, CAM, W, NAV, RANGE, rangeHud, chTexLoad, useMap, MAPS, FOR, FL, TERR, groundH, moveChar, IN, FX, VM, startMatch, pickSpawn, ffaSpots, FFASP, beginPlay, damageEntity, poseSoldier, R, WEAPONS, CORPSES, GRENS, explode, ARROWS, LB_BODY, LBM, LBC, LBS, LBVM, LBH, LBT, lbK, lbTipAt, lbDZ, TK, tkLine, tkLen, tkLeave, lbLHand, lbRHook, handFrame, HAND_POSES, lbSlowmo, lbPop, lbWarp, IN, VM };
+window.__AU = AU; window.__AUX = { mkBuf, mkLoop, gunSynth, GUNSND, hitSynth }; window.__G = { girlTex, damageEntity, simulate, NAV, stepAnimCorpse, stepRagdoll, makeRagdoll, CORPSES, MOMA, MOMAK, HB, poseAnimSoldier, floorAt, DYN, drawSoldier, GIRL, CHARS, girlLoad, girlPose, CLOTH, charOf, poseSoldier, newSoldier, die, startMatch, WGT, VSM, VOC, vsmInit, ARMS, ARMK, GAR, armFull, armReady, armInit, armGeo, SPACE, STEP, stepGround, stepGroundRead, stepsDecode, stepSurf, stepTake, stepPlay, stepScuff, landStep, PROP, propagate, propField, shotFrom, audioListener, doppler, sfx, roofed, blMove, CAMP, CAMPK, MUI, LDS, menuOpen, armsShow, campFrame, campPortrait, campHero, campInit, loadShow, showScr, toMenu, campGunBox, CFSND, worldShot, ENV, spawnP, SPR, VSH, TONE, HDRF, toneSet, GYRO, gyroApply, gyroTake, gyroLook, srvAsk, SRVF, cityAr, NETPUB, GX, GXV, gxMarkCanvas, gxTexData, gxBoom, gxBlast, updateFX, HITVOL, BLSND, bulletPass, bulletRic, botShoot, fireBullet, netRemoteShot, FG, fgState, m4trs, FPT, FPG, FPH, FPW, fpElbow, fpArm, fpInit, SLIDEMOVE, SLSND, slideSndTick, slideSndStop, FCAP, FPSM, DYNR, dynResTick, MCALL, matchCall, REVG, PUM, PUC, PUK, puFov, MUS, MUSMIX, musTick, SWSND, switchSnd, FIRESYNC, GUNREC, netTick, lobbyRoom, NET, openNet, netRooms, rayCharacters, PLY_: () => PLY, netHostStart, netWaitTick, netFrozen, avDefault, avMake, mktTick, gunshot, REFL, mktReflPass, moveChar, GLIDE, mktGeometry, mktRng, ML, L, MK, MKGD, ROOMAC, MKAU, mktDoorSnd, mktHumTick, mkgCatalog, mktDrawGoods, mktLightAt, glc: () => gl, AMB: () => AMB, walkable, floorAt, aabbHit, buildNav, MKT, MKTL, DOORK, mktDoorToggle, mktReset, mktNetOut, mktNetIn, buildMarket, wantMap, hitMarker, AMBMIX, ambLevel, ambApply, killStreak, killSound, killOnce, KILLSND, surfaceAt, footstep, STEP_CREDITS, VOICES, BWS, audioInit, gunshot, updateAmbience, AMBf: () => AMB, AMBPK, AMB_EV, ambWar, ambSfx, ECHO, GUNMIX, HX, HXP, HXW, HXE, HGRIP: () => HGRIP, hgSave, hxInspect, hxeOpen, hxeClose, hxTick, hxDyn, hxContacts, HELM, helmKnock, helmPrep,  gunIcon, hudUpdate, dynResTick, R, DYNR, raycast, LIGHTS, spawnBolt, QB, handPenDetail, handSelfPen, hcDist, hcSDF, handUpdate, m4unit, KPOSE, HANDS, handsInit, handFK, handSolve, handSolve1, handPenetration, karHandCols, renderScene, stepRender: (dt) => { simulate(dt); DYN.length = 0; renderScene(true, 0); }, renderAt: (p, yaw, pitch) => { DYN.length = 0; CAM.p = p; CAM.yaw = yaw; CAM.pitch = pitch; CAM.roll = 0; renderScene(false, 0, true); }, ANIM, VMS, CHR, KARM, KAR, THM, MP4G, UGS, ugsVMState, ugsReloadPlan, ugsKnobHand, karQ, kFrameAt, karDraw, karBoltM, karReloadPlan, karReloadEvents, karVMState, startReload, chNew, chPose, chJoints, chClipAt, chFingers, chArmTo, chPalette, clipAt, animJoints, hitMarker, playerShoot, VMR, handMesh, HAND_POSES, HANDMESH, m4trs, m4mul, m4xf, VM_SKIN, HITSEQ, LAY, throwGrenade, NET, netJoin, netConnect, netLeave, openNet, buildSoldierMeshes, vmProject, camProject, MODELS, FX_FLASH, addWorldFlash, curAds, equipLoadout, openArmory, OPTICS, PLY_OPT: () => PLY.optics, gripHand, GRIP_THUMB, buildHandMesh, UNIF, botGrenade, endMatch, showEnd, simulate, updateBot, botSpawn, makeBot, fireBullet, die, GAME, ENTS, PLY, CAM, W, NAV, RANGE, rangeHud, chTexLoad, useMap, MAPS, FOR, FL, TERR, groundH, moveChar, IN, FX, VM, startMatch, pickSpawn, ffaSpots, FFASP, beginPlay, damageEntity, poseSoldier, R, WEAPONS, CORPSES, GRENS, explode, ARROWS, LB_BODY, LBM, LBC, LBS, LBVM, LBH, LBT, lbK, lbTipAt, lbDZ, TK, tkLine, tkLen, tkLeave, lbLHand, lbRHook, handFrame, HAND_POSES, lbSlowmo, lbPop, lbWarp, IN, VM };
 Object.assign(window.__G, { RW, RWA, rwLight, rwEye });   // the realistic world
 
 };</script>
