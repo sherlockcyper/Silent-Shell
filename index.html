@@ -1751,7 +1751,7 @@ function qbDraw(qb) {
 // Collision, navigation and bullets still use the boxes of buildMap(): the picture changed, the fight did not.
 // Texture units: 9 material colour, 10 material normals, 11 + 12 light maps, 13 splat picture of the ground, 8 sky,
 // (the foliage atlas shares 9 and 10 while the leaves are drawn).
-const RWF = /*RWF*/{"m":{"grass":"m/grass.53262608f8.json","soil":"m/soil.32aab07f17.json","mud":"m/mud.03ef8817b4.json","cobble":"m/cobble.8d7f137799.json","gravel":"m/gravel.b624b8186b.json","stone":"m/stone.65dc77b6dc.json","drystone":"m/drystone.ed0dfb501c.json","ashlar":"m/ashlar.f9cd376b56.json","plaster":"m/plaster.f4f49fc20f.json","peel":"m/peel.8ce330b4fa.json","brick":"m/brick.2f44316613.json","rooftile":"m/rooftile.b9452b46dd.json","slate":"m/slate.4177592d3f.json","barn":"m/barn.dc270c32d9.json","floor":"m/floor.7bbff80b6c.json","beam":"m/beam.5c9fc558c4.json","paint":"m/paint.872db602e2.json","wood":"m/wood.d184a497f8.json","rust":"m/rust.93b8659d4b.json","metal":"m/metal.5800abc1e9.json","burlap":"m/burlap.330b348320.json","straw":"m/straw.4c4dae4ce3.json","bark":"m/bark.50c92f6895.json","rubble":"m/rubble.c1f6d2cbed.json","flag":"m/flag.b5ddb2b711.json","checker":"m/checker.aae4c10583.json","linen":"m/linen.029edc90cf.json","steel":"m/steel.7ef8a5b1fd.json","hedge":"m/hedge.848144b05b.json","honey":"m/honey.0a0e94e3ee.json","brass":"m/brass.3f3900197b.json","plain":"m/plain.4267490b04.json","fol0":"m/fol0.872c1ed934.json","fol1":"m/fol1.48dc54f8a4.json","fol2":"m/fol2.40e140932b.json","fol3":"m/fol3.cf7155eb46.json","fol4":"m/fol4.85b6f0929b.json","fol5":"m/fol5.fa37e20204.json","fol6":"m/fol6.275985950f.json","fol7":"m/fol7.660d254767.json","mtile":"m/mtile.d719977b3d.json","subway":"m/subway.c3dc1bb28f.json","hexm":"m/hexm.fd7f688496.json","tin":"m/tin.0fb9f8cb45.json","wpaint":"m/wpaint.5e2c398f9b.json","sconc":"m/sconc.6b00226eb7.json","carton":"m/carton.4ce67756d1.json","enamel":"m/enamel.15cd329a55.json","stain":"m/stain.c80dadfb29.json","chrome":"m/chrome.3d41d05fd1.json","crust":"m/crust.adca04f3a9.json","meat":"m/meat.d151843bab.json","fruit":"m/fruit.ae178dbcb2.json","leafy":"m/leafy.0be52edde1.json","lids":"m/lids.336376ba11.json","lino":"m/lino.a50da4dd28.json","gd0":"m/gd0.4dface49a6.json","gd1":"m/gd1.fa63c079e6.json","gd2":"m/gd2.071f3a6c8c.json","gd3":"m/gd3.f99d9e18ba.json","gd4":"m/gd4.862ec49b73.json","sg0":"m/sg0.5833cd2599.json","sg1":"m/sg1.5d68addd88.json","sg2":"m/sg2.a938781fcc.json","sg3":"m/sg3.478f07d5ea.json","sg4":"m/sg4.eb291023de.json","sg5":"m/sg5.d82109fa02.json","concrete":"m/concrete.1d3a451275.json","needles":"m/needles.a8d2d9f263.json","moss":"m/moss.24e621e253.json","spruce":"m/spruce.719a47a90a.json","logend":"m/logend.bcae12d2bb.json","ff0":"m/ff0.c3ed907d0d.json","ff1":"m/ff1.8bf2da0390.json","ff2":"m/ff2.5ea8f7f5c8.json","ff3":"m/ff3.c9548aec2d.json","ff4":"m/ff4.423cc9d8e6.json","ff5":"m/ff5.3dd54a503e.json","ff6":"m/ff6.bde52a69f0.json","ff7":"m/ff7.23febf4de1.json"},"village":{"map":"village.4f2caed55d.json","lm":"village_lm.e68bdc4446.json","lo":"village_lo.e4ef278e1a.json","env":{"sunDir":[0.618764,0.359282,0.698604],"sunCol":[3.0,2.36,1.66],"sky":[0.46,0.47,0.52],"gnd":[0.17,0.15,0.12],"fog":[0.5,0.52,0.58],"fogSun":[1.15,0.92,0.66],"fogDen":0.0022,"lbox":[-40,-1,-29,40,12,29],"wet":1,"cloud":0.0,"expo":1.0},"splat":"village_splat.438cd1061b.webp","sky":"village_sky.d1103c4728.json"},"astc":"astc.eb096680f5.json","market":{"map":"market.c8a5fe90dc.json","lm":"market_lm.377209b240.json","lo":"market_lo.2c48ae5733.json","env":{"sunDir":[0.618764,0.359282,0.698604],"sunCol":[2.7,2.12,1.5],"sky":[0.46,0.42,0.36],"gnd":[0.2,0.17,0.13],"fog":[0.36,0.33,0.28],"fogSun":[0.4,0.36,0.3],"fogDen":0.0012,"lbox":[-31,-1,-17,31,7,39],"wet":0,"cloud":0,"expo":1.0,"indoor":{"box":[-29.6,0.15,-6,29.6,4.27,33.6],"grid":[-26.975,-3.6,4.15,4.8],"n":[14,8],"lamp":[1.93,1.75,1.5],"r":0.19,"at":[4.15,1.95,13.2]}},"sky":"village_sky.d1103c4728.json"},"hurtgen":{"map":"hurtgen.0ed5b2d4a7.json","lm":"hurtgen_lm.4b411d5bb7.json","lo":"hurtgen_lo.0c2cd04ce7.json","env":{"sunDir":[0.618764,0.359282,0.698604],"sunCol":[3.0,2.36,1.66],"sky":[0.4,0.44,0.44],"gnd":[0.14,0.13,0.1],"fog":[0.4,0.44,0.44],"fogSun":[0.95,0.86,0.66],"fogDen":0.0082,"haze":0.62,"lbox":[-58,-4,-42,58,12,42],"wet":1,"cloud":0.25,"expo":1.0},"splat":"hurtgen_splat.ac0a5f78bc.webp","sky":"village_sky.d1103c4728.json"}}/*RWF*/;
+const RWF = /*RWF*/{"m":{"grass":"m/grass.53262608f8.json","soil":"m/soil.32aab07f17.json","mud":"m/mud.03ef8817b4.json","cobble":"m/cobble.8d7f137799.json","gravel":"m/gravel.b624b8186b.json","stone":"m/stone.65dc77b6dc.json","drystone":"m/drystone.ed0dfb501c.json","ashlar":"m/ashlar.f9cd376b56.json","plaster":"m/plaster.f4f49fc20f.json","peel":"m/peel.8ce330b4fa.json","brick":"m/brick.2f44316613.json","rooftile":"m/rooftile.b9452b46dd.json","slate":"m/slate.4177592d3f.json","barn":"m/barn.dc270c32d9.json","floor":"m/floor.7bbff80b6c.json","beam":"m/beam.5c9fc558c4.json","paint":"m/paint.872db602e2.json","wood":"m/wood.d184a497f8.json","rust":"m/rust.93b8659d4b.json","metal":"m/metal.5800abc1e9.json","burlap":"m/burlap.330b348320.json","straw":"m/straw.4c4dae4ce3.json","bark":"m/bark.50c92f6895.json","rubble":"m/rubble.c1f6d2cbed.json","flag":"m/flag.b5ddb2b711.json","checker":"m/checker.aae4c10583.json","linen":"m/linen.029edc90cf.json","steel":"m/steel.4f3ab218f9.json","hedge":"m/hedge.1dd91d68f4.json","honey":"m/honey.0a0e94e3ee.json","brass":"m/brass.376296a26f.json","plain":"m/plain.4267490b04.json","fol0":"m/fol0.872c1ed934.json","fol1":"m/fol1.48dc54f8a4.json","fol2":"m/fol2.40e140932b.json","fol3":"m/fol3.cf7155eb46.json","fol4":"m/fol4.85b6f0929b.json","fol5":"m/fol5.fa37e20204.json","fol6":"m/fol6.275985950f.json","fol7":"m/fol7.660d254767.json","mtile":"m/mtile.d719977b3d.json","subway":"m/subway.c3dc1bb28f.json","hexm":"m/hexm.fd7f688496.json","tin":"m/tin.3b46646e94.json","wpaint":"m/wpaint.5e2c398f9b.json","sconc":"m/sconc.6b00226eb7.json","carton":"m/carton.d7744102cb.json","enamel":"m/enamel.15cd329a55.json","stain":"m/stain.189c82abed.json","chrome":"m/chrome.7dc107b730.json","crust":"m/crust.adca04f3a9.json","meat":"m/meat.d151843bab.json","fruit":"m/fruit.ae178dbcb2.json","leafy":"m/leafy.0be52edde1.json","lids":"m/lids.336376ba11.json","lino":"m/lino.a50da4dd28.json","gd0":"m/gd0.4dface49a6.json","gd1":"m/gd1.fa63c079e6.json","gd2":"m/gd2.071f3a6c8c.json","gd3":"m/gd3.f99d9e18ba.json","gd4":"m/gd4.862ec49b73.json","sg0":"m/sg0.5833cd2599.json","sg1":"m/sg1.5d68addd88.json","sg2":"m/sg2.a938781fcc.json","sg3":"m/sg3.478f07d5ea.json","sg4":"m/sg4.eb291023de.json","sg5":"m/sg5.d82109fa02.json","concrete":"m/concrete.1d3a451275.json","needles":"m/needles.a8d2d9f263.json","moss":"m/moss.24e621e253.json","spruce":"m/spruce.719a47a90a.json","logend":"m/logend.a168747eeb.json","ff0":"m/ff0.c3ed907d0d.json","ff1":"m/ff1.8bf2da0390.json","ff2":"m/ff2.5ea8f7f5c8.json","ff3":"m/ff3.c9548aec2d.json","ff4":"m/ff4.423cc9d8e6.json","ff5":"m/ff5.3dd54a503e.json","ff6":"m/ff6.bde52a69f0.json","ff7":"m/ff7.23febf4de1.json"},"village":{"map":"village.4f2caed55d.json","lm":"village_lm.e68bdc4446.json","lo":"village_lo.3a40fa8c63.json","env":{"sunDir":[0.618764,0.359282,0.698604],"sunCol":[3.0,2.36,1.66],"sky":[0.46,0.47,0.52],"gnd":[0.17,0.15,0.12],"fog":[0.5,0.52,0.58],"fogSun":[1.15,0.92,0.66],"fogDen":0.0022,"lbox":[-40,-1,-29,40,12,29],"wet":1,"cloud":0.0,"expo":1.0},"splat":"village_splat.438cd1061b.webp","sky":"village_sky.d1103c4728.json"},"astc":"astc.eb096680f5.json","market":{"map":"market.c8a5fe90dc.json","lm":"market_lm.377209b240.json","lo":"market_lo.3923e84229.json","env":{"sunDir":[0.618764,0.359282,0.698604],"sunCol":[2.7,2.12,1.5],"sky":[0.46,0.42,0.36],"gnd":[0.2,0.17,0.13],"fog":[0.36,0.33,0.28],"fogSun":[0.4,0.36,0.3],"fogDen":0.0012,"lbox":[-31,-1,-17,31,7,39],"wet":0,"cloud":0,"expo":0.84,"indoor":{"box":[-29.6,0.15,-6,29.6,4.27,33.6],"grid":[-26.975,-3.6,4.15,4.8],"n":[14,8],"lamp":[1.93,1.75,1.5],"r":0.19,"at":[4.15,1.95,13.2]}},"sky":"village_sky.d1103c4728.json"},"hurtgen":{"map":"hurtgen.2679f5cc00.json","lm":"hurtgen_lm.315de94ca9.json","lo":"hurtgen_lo.1a9196db45.json","env":{"sunDir":[0.618764,0.359282,0.698604],"sunCol":[3.0,2.36,1.66],"sky":[0.4,0.44,0.44],"gnd":[0.14,0.13,0.1],"fog":[0.4,0.44,0.44],"fogSun":[0.95,0.86,0.66],"fogDen":0.0082,"haze":0.62,"lbox":[-58,-4,-42,58,12,42],"wet":1,"cloud":0.25,"expo":1.0},"splat":"hurtgen_splat.ac0a5f78bc.webp","sky":"village_sky.d1103c4728.json"}}/*RWF*/;
 const RW = { cur: null, sets: {}, astc: undefined, lodK: 250, grassR: 16, hq: false, expo: 1, off: false, skies: {} };
 // the light the village had before: the supermarket and what is baked for it start from this
 const ENV0 = { sunDir: vnorm([0.62, 0.36, 0.7]), sunCol: [2.5, 2.0, 1.45], sky: [0.36, 0.4, 0.48], gnd: [0.2, 0.18, 0.15], fog: [0.42, 0.38, 0.33], fogDen: 0.0042, zen: [0.16, 0.22, 0.33], hor: [0.62, 0.55, 0.46] };
@@ -1845,16 +1845,17 @@ function rwParam(tg, wrap, aniso, mip = true) {
   gl.texParameteri(tg, gl.TEXTURE_WRAP_S, wrap); gl.texParameteri(tg, gl.TEXTURE_WRAP_T, wrap);
   const ext = aniso > 1 && gl.getExtension('EXT_texture_filter_anisotropic'); if (ext) gl.texParameterf(tg, ext.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(aniso, gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
 }
+const rwNewTex = () => { const t = gl.createTexture(); if (RW.born) RW.born.push(t); return t; };   // RW.born: the pictures of the map being loaded
 const rwLv = (s) => Math.floor(Math.log2(s)) + 1;
 // an array of square pictures; phones get the small levels first and the sharp ones while the player is already in the menu
 function rwArray(n, size, srgb, wrap, aniso) {
-  const A = rwAstc(), t = gl.createTexture(), T = gl.TEXTURE_2D_ARRAY, fmt = A ? (srgb ? A.COMPRESSED_SRGB8_ALPHA8_ASTC_6x6_KHR : A.COMPRESSED_RGBA_ASTC_6x6_KHR) : (srgb ? gl.SRGB8_ALPHA8 : gl.RGBA8);
+  const A = rwAstc(), t = rwNewTex(), T = gl.TEXTURE_2D_ARRAY, fmt = A ? (srgb ? A.COMPRESSED_SRGB8_ALPHA8_ASTC_6x6_KHR : A.COMPRESSED_RGBA_ASTC_6x6_KHR) : (srgb ? gl.SRGB8_ALPHA8 : gl.RGBA8);
   gl.activeTexture(gl.TEXTURE9); gl.bindTexture(T, t); const top = SSL.lite ? 1 : 0; size >>= top;
   gl.texStorage3D(T, rwLv(size), fmt, size, size, n); rwParam(T, wrap, aniso); gl.activeTexture(gl.TEXTURE0);
   return { t, n, size, fmt, top };
 }
 function rwBlocks(a, layer, lv, b) {   // lv = level in the file (0 = 1024); b = ASTC blocks, or pixels where the chip cannot read them
-  lv -= a.top; if (lv < 0) return; const s = Math.max(1, a.size >> lv), T = gl.TEXTURE_2D_ARRAY;
+  lv -= a.top; if (lv < 0 || a.dead) return; const s = Math.max(1, a.size >> lv), T = gl.TEXTURE_2D_ARRAY;
   gl.activeTexture(gl.TEXTURE9); gl.bindTexture(T, a.t); if (rwAstc()) gl.compressedTexSubImage3D(T, lv, 0, 0, layer, s, s, 1, a.fmt, b); else { rwPlain(); gl.texSubImage3D(T, lv, 0, 0, layer, s, s, 1, gl.RGBA, gl.UNSIGNED_BYTE, b); } gl.activeTexture(gl.TEXTURE0);
 }
 // the largest level of a picture that comes without one: one colour (matTex never looks at it)
@@ -1865,7 +1866,7 @@ function rwFill(a, layer, c) {
 }
 const rwPlain = () => { gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); };
 async function rwPool(jobs, k = 6) { let i = 0; const run = async () => { while (i < jobs.length) { const j = jobs[i++]; await j(); } }; await Promise.all(Array.from({ length: Math.min(k, jobs.length) }, run)); }
-function rwBase(a, lv) { gl.activeTexture(gl.TEXTURE9); gl.bindTexture(gl.TEXTURE_2D_ARRAY, a.t); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_BASE_LEVEL, lv); gl.activeTexture(gl.TEXTURE0); }
+function rwBase(a, lv) { if (a.dead) return; gl.activeTexture(gl.TEXTURE9); gl.bindTexture(gl.TEXTURE_2D_ARRAY, a.t); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_BASE_LEVEL, lv); gl.activeTexture(gl.TEXTURE0); }
 // the materials (or leaf pictures) `names` as two arrays. Returns when something can be drawn; `S.sharp` settles when all is in
 async function rwMats(S, key, names, L, wrap, aniso) {
   const c = rwArray(names.length, 1024, true, wrap, aniso), n = rwArray(names.length, 1024, false, wrap, Math.min(aniso, 4)); S[key] = { c, n };
@@ -1877,7 +1878,7 @@ async function rwMats(S, key, names, L, wrap, aniso) {
 const rwIdle = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
 // one flat picture: its levels as blocks or pixels, or a webp file
 async function rwPic(w, h, wrap, blocks, file) {
-  const A = rwAstc(), T = gl.TEXTURE_2D, t = gl.createTexture(), im = blocks ? null : await createImageBitmap(await SSL.get('rw/' + file), RWI), n = im ? 1 : blocks.length;
+  const A = rwAstc(), T = gl.TEXTURE_2D, t = rwNewTex(), im = blocks ? null : await createImageBitmap(await SSL.get('rw/' + file), RWI), n = im ? 1 : blocks.length;
   gl.activeTexture(gl.TEXTURE9); gl.bindTexture(T, t); rwPlain();
   const iw = im ? im.width : 0, ih = im ? im.height : 0;
   if (im) { gl.texStorage2D(T, 1, gl.RGBA8, im.width, im.height); gl.texSubImage2D(T, 0, 0, 0, im.width, im.height, gl.RGBA, gl.UNSIGNED_BYTE, im); im.close && im.close(); }
@@ -1953,7 +1954,7 @@ void main(){
     }
     // the picture's own axes on the surface, from how both change across the screen
     vec2 d1 = dFdx(vUV), d2 = dFdy(vUV); vec3 p1 = cross(dy, Ng), p2 = cross(Ng, dx), T = p1*d1.x + p2*d2.x, B = p1*d1.y + p2*d2.y;
-    float m = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-20)); vec2 q = n.xy*2.0 - 1.0; float z = sqrt(max(1.0 - dot(q, q), 0.05));
+    float m = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-20)); vec2 q = (n.xy*2.0 - 1.0)*(1.0 - 0.6*metal); float z = sqrt(max(1.0 - dot(q, q), 0.05));
     N = normalize((T*q.x - B*q.y)*m + Ng*z);
   }
 #endif
@@ -2109,16 +2110,24 @@ async function rwLoad(name, prog) {
   let got = 0; const need = [f.map, f.lm, f.lo, ...(RW.skies[f.sky] ? [] : [f.sky])], [M, L, O, Y] = await Promise.all(need.map(async (x) => { const r = await rwJson(x); pr(0, .7)(++got / need.length); return r; }));
   S.size = M.size; S.mats = M.mats; S.ground = M.ground; S.gsize = M.gsize; S.gbox = M.gbox;
   S.mesh = rwVerts(M.mesh); rwCells(S, M.mesh); await rwIdle(); if (M.cards) await rwCards(S, M.cards); if (M.parts) { S.parts = rwVerts(M.parts); S.parts.at = {}; for (const [k, a, b] of M.parts.list) S.parts.at[k] = [a, b]; } if (M.goods) S.goods = M.goods; if (M.wheel) S.wheel = rwVerts(M.wheel, M.wheelMats); if (M.grass) await rwGrass(S, M.grass); await rwProbes(S, M.probes); pr(0, .8)(1); await rwIdle();
-  await rwMats(S, 'mat', M.mats, O, gl.REPEAT, IS_TOUCH ? 4 : 8);
-  if (M.cards) await rwMats(S, 'fol', M.fol || ['fol0', 'fol1', 'fol2', 'fol3', 'fol4', 'fol5', 'fol6', 'fol7'], O, gl.CLAMP_TO_EDGE, 2); pr(0, .92)(1); await rwIdle();
-  S.la = await rwPic(M.lm[0], M.lm[1], gl.CLAMP_TO_EDGE, L.a); S.lb = await rwPic(M.lm[0], M.lm[1], gl.CLAMP_TO_EDGE, L.b);
-  S.splat = f.splat ? await rwPic(0, 0, gl.CLAMP_TO_EDGE, null, f.splat) : null; S.sky = RW.skies[f.sky] || (RW.skies[f.sky] = await rwPic(4096, 1024, gl.CLAMP_TO_EDGE, Y.a));
-  gl.activeTexture(gl.TEXTURE9); gl.bindTexture(gl.TEXTURE_2D, S.sky); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.activeTexture(gl.TEXTURE0);
-  const MET = { steel: 0.85, brass: 1, stain: 1, chrome: 1 }; S.met = new Float32Array(48); M.mats.forEach((m, i) => { S.met[i] = (MET[m] || 0) + (O[m].half ? 2 : 0); }); S.env = f.env; if (inn) { pr(0, .95)(1); await rwIdle(); rwInPrograms(); }
-  // the sharp levels come in the background; nothing waits for them
-  if (S.jobs.length) { const J = S.jobs; S.jobs = []; rwPool(J, 3).then(() => { S.done.forEach(d => d()); S.sharp = true; }).catch(e => console.warn('rw textures', e)); }
+  S.tx = { lm: M.lm, mats: M.mats, fol: M.cards ? M.fol || ['fol0', 'fol1', 'fol2', 'fol3', 'fol4', 'fol5', 'fol6', 'fol7'] : null }; S.env = f.env;
+  S.sky = RW.skies[f.sky] || (RW.skies[f.sky] = await rwPic(4096, 1024, gl.CLAMP_TO_EDGE, Y.a)); gl.activeTexture(gl.TEXTURE9); gl.bindTexture(gl.TEXTURE_2D, S.sky); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.activeTexture(gl.TEXTURE0);
+  await rwTex(S, L, O, pr(.8, .95)); if (inn) { await rwIdle(); rwInPrograms(); }
   pr(0, 1)(1); RW.tick = null; return RW.sets[name] = S;
 }
+// the pictures of a map: materials, leaves, light maps, the mix of the ground
+async function rwTex(S, L, O, step) {
+  const T = S.tx; S.sharp = false; S.jobs = []; S.done = []; RW.born = S.born = [];
+  await rwMats(S, 'mat', T.mats, O, gl.REPEAT, IS_TOUCH ? 4 : 8); if (T.fol) await rwMats(S, 'fol', T.fol, O, gl.CLAMP_TO_EDGE, 2); step(.8); await rwIdle();
+  S.la = await rwPic(T.lm[0], T.lm[1], gl.CLAMP_TO_EDGE, L.a); S.lb = await rwPic(T.lm[0], T.lm[1], gl.CLAMP_TO_EDGE, L.b); S.splat = S.f.splat ? await rwPic(0, 0, gl.CLAMP_TO_EDGE, null, S.f.splat) : null; RW.born = null;
+  const MET = { steel: 0.85, brass: 1, stain: 1, chrome: 1 }; S.met = new Float32Array(48); T.mats.forEach((m, i) => { S.met[i] = (MET[m] || 0) + (O[m].half ? 2 : 0); });
+  // the sharp levels come in the background; nothing waits for them
+  const D = S.done; rwPool(S.jobs, 3).then(() => { D.forEach(d => d()); if (S.done === D && !S.asleep) S.sharp = true; }).catch(e => console.warn('rw textures', e)); step(1);
+}
+// a device short of memory keeps the pictures of one map only: the others sleep, and are fetched again (from its own store) on the way back
+const rwTight = () => !rwAstc() || SSL.lite || (IS_TOUCH && (navigator.deviceMemory || 8) <= 4);
+function rwRest(name) { if (rwTight()) for (const n in RW.sets) { const S = RW.sets[n]; if (n === name || !S || S.asleep) continue; S.asleep = true; S.sharp = false; for (const k of ['mat', 'fol']) if (S[k]) S[k].c.dead = S[k].n.dead = true; for (const t of S.born) gl.deleteTexture(t); S.born = []; } }
+async function rwWake(name, prog) { const S = RW.sets[name]; if (!S || !S.asleep) return; const [L, O] = await Promise.all([rwJson(S.f.lm), rwJson(S.f.lo)]); prog && prog(.5); S.asleep = false; await rwTex(S, L, O, x => prog && prog(.5 + .5 * x)); }
 function rwVerts(m, map) {   // map: the piece has its own list of materials
   const n = m.nv, B = new ArrayBuffer(n * 32), F = new Float32Array(B), I8 = new Int8Array(B), I16 = new Int16Array(B), U16 = new Uint16Array(B), U8 = new Uint8Array(B);
   let a = rwDelta(m.p, n, 3); for (let i = 0; i < n; i++) { F[i * 8] = a[i * 3] / 2048; F[i * 8 + 1] = a[i * 3 + 1] / 2048; F[i * 8 + 2] = a[i * 3 + 2] / 2048; }
@@ -2239,7 +2248,7 @@ function rwUse(name) {
 // swap the old picture of a map for the new one; false if its files could not be had (the old one is drawn then)
 async function rwTake(name, prog) {
   try { const S = await rwLoad(name, prog); if (!S) return false; W.mesh = { rw: true, vao: S.mesh.vao, count: S.mesh.count }; W.geo = null; rwUse(name); LIGHT_VP = rwLightVP(S.env); return true; }
-  catch (e) { console.warn('rw', name, e); return false; }
+  catch (e) { RW.born = null; console.warn('rw', name, e); return false; }
 }
 // what the picture settings mean here: how far small things and the grass are drawn
 function rwQuality() { const q = GAME.opts.quality; RW.lodK = q === 'low' ? 170 : IS_TOUCH ? (q === 'high' ? 340 : 250) : 520; RW.grassR = q === 'low' ? 0 : IS_TOUCH ? (q === 'high' ? 17 : 12) : q === 'high' ? 30 : 22; if (P.rw) rwPrograms(); if (P.rwi) rwInPrograms(); }
@@ -2354,7 +2363,7 @@ void main(){
   uint fl = vL.z; float l0 = float(vL.x), m0 = uMet[vL.x]; c = matTex(uMC, vec3(vUV, l0), m0);
 #ifndef MIR
   n = matTex(uMN, vec3(vUV, l0), m0); vec3 dx = dFdx(vW), dy = dFdy(vW); vec2 d1 = dFdx(vUV), d2 = dFdy(vUV); vec3 p1 = cross(dy, Ng), p2 = cross(Ng, dx), T = p1*d1.x + p2*d2.x, B = p1*d1.y + p2*d2.y;
-  float m = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-20)); vec2 q = n.xy*2.0 - 1.0; vec3 N = normalize((T*q.x - B*q.y)*m + Ng*sqrt(max(1.0 - dot(q, q), 0.05)));
+  float m = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-20)); vec2 q = (n.xy*2.0 - 1.0)*(mod(m0, 2.0) > 0.5 ? 0.3 : 1.0); vec3 N = normalize((T*q.x - B*q.y)*m + Ng*sqrt(max(1.0 - dot(q, q), 0.05)));
 #else
   vec3 N = Ng;
 #endif
@@ -4595,7 +4604,7 @@ async function useMap(name, prog) {
   if (MAPS.st[name]) mapRestore(MAPS.st[name], name);
   else if (name === 'market') { await buildMarket(prog); TEXARR = MKT.tex; LIGHT_VP = MKT.lightVP; FOR.on = false; }
   else if (name === 'hurtgen') { if (MKT.baseTex) TEXARR = MKT.baseTex; await buildForest(prog); FOR.on = true; }
-  MAPS.cur = name; MKT.on = name === 'market'; RW.cur = W.mesh && W.mesh.rw ? RW.sets[name] || null : null;
+  await rwWake(name, prog); MAPS.cur = name; MKT.on = name === 'market'; RW.cur = W.mesh && W.mesh.rw ? RW.sets[name] || null : null; rwRest(name);
   // the things that hang on the map: the HUD's little map, the corpses and marks of the last fight
   MMBASE = null; FX.decals.length = 0; CORPSES.length = 0; HELM.list.length = 0; FX.parts.length = 0; gxClear();
   mapMenuText();

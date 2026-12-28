@@ -1,0 +1,15 @@
+Silent Shell: the realistic maps (rw/)
+
+Shapes, light and most pictures were made for the game. Photographs and patterns used for the materials, all from
+opengameart.org under CC0 1.0 (public domain), cut, recoloured and made seamless:
+
+Nobiax / Yughues: "50 Free Textures" packs 2, 3, 4 and 5, "Free Photogrammetric Forest Ground 01"
+Screaming Brain Studios: "Photorealistic Texture Pack" 1, 2 and 3
+rubberduck: seamless texture packs (walls, windows and doors, textile, tiles)
+paramecij: "CC0 hedges texture pack"
+
+Signs and labels are set in fonts under the SIL Open Font License 1.1 (from Google Fonts): Abril Fatface, Alfa Slab One,
+Bebas Neue, Fjalla One, Limelight, Lobster, Oswald, Playfair Display SC, Racing Sans One, Rye, Ultra, Yellowtail.
+
+Pictures are stored as ASTC 6x6. The decoder for chips without ASTC (astc.json) is built from texture2ddecoder by K0lb3
+(MIT License, Copyright (c) 2020 K0lb3).
