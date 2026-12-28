@@ -10005,32 +10005,14 @@ function buildWeaponModels() {
     // no optic rides on a Luger: the toggle rises through where a mount would sit
     delete NY_MOUNT.colt; { const wo = WEAPON_OPTICS.colt || []; for (let i = wo.length - 1; i >= 0; i--) if (wo[i] !== 'iron') wo.splice(i, 1); }
   }
-  if (WBM.ready) wbModel();   // the user's Webley in place of the procedural one
   hawkModel();
   lbBuild();
   armModels();   // the remade ones (10i_arms)
 }
 
 // ---- 10f_webley.js ----
-// ===== Webley Mk VI: the user's model =====
-// The revolver comes from the user's glTF model, unreduced (about 200 000 triangles), with its own textures: blued steel,
-// the chequered grip, brass, the knurled hammer spur and latch, the case heads and the stamped markings, each with its
-// normal and occlusion-roughness-metal maps. Its moving parts are the model's own nodes and pivots: the barrel group
-// (barrel, top strap, cylinder) breaks down 78 degrees about the frame hinge, the cylinder turns 60 degrees a shot, the
-// extractor star rides out 12 mm carrying the six rounds, the hammer cocks 39 degrees, the trigger pulls 17 degrees and
-// the stirrup latch swings 13 degrees. The model is in files of its own beside the page: webley/webley_mk6.json (gzip in
-// base64: one JSON header, then quantised vertex buffers and 16-bit index buffers) and the original JPEG / PNG images
-// in webley/; without them the procedural Webley stays in place.
-const WBM = { ready: false, S: null };
-async function wbmInit() {
-  if (typeof DecompressionStream === 'undefined' || typeof createImageBitmap === 'undefined' || typeof fetch === 'undefined') return;
-  try {
-    const r = await fetch('webley/webley_mk6.json'); if (!r.ok) throw new Error('HTTP ' + r.status);
-    const j = await r.json(), s = atob(j.gz), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
-    const ab = await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
-    WBM.S = await wbmLoad(ab); WBM.ready = true;
-  } catch (err) { console.warn('Webley model unavailable:', err && err.message); WBM.ready = false; }
-}
+// ===== The weapons' model files: quantised parts to vertex buffers (the Webley that began this format is in 10i_arms now) =====
+// header + quantised parts -> VAOs in the textured-gun layout (pos f32x3, uv f32x2, normal i16x4, tangent i16x4, material + colour u8x4)
 function gunParts(ab) {
   const dv = new DataView(ab);
   if (dv.getUint32(0, true) !== 0x314d4257) throw new Error('not a gun file');
@@ -10060,59 +10042,7 @@ function gunParts(ab) {
   }
   S.B0 = B0; return S;
 }
-// header + quantised parts -> VAOs in the textured-gun layout (pos f32x3, uv f32x2, normal i16x4, tangent i16x4, material + colour u8x4)
-async function wbmLoad(ab) {
-  const S = gunParts(ab), H = S.H;
-  // textures: colour layers (sRGB) and data layers (normal, occlusion-roughness-metal), every layer 1024 square
-  const opt = { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }, N = 1024;
-  const dec = async (i) => { const r = await fetch(H.tex[i].file); if (!r.ok) throw new Error('HTTP ' + r.status); return createImageBitmap(await r.blob(), opt); };
-  const arr = async (ids, fmt) => {
-    const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D_ARRAY, t);
-    gl.texStorage3D(gl.TEXTURE_2D_ARRAY, Math.floor(Math.log2(N)) + 1, fmt, N, N, Math.max(1, ids.length));
-    for (let i = 0; i < ids.length; i++) {
-      let im = await dec(ids[i]);
-      if (im.width !== N || im.height !== N) { const r = await createImageBitmap(im, Object.assign({ resizeWidth: N, resizeHeight: N, resizeQuality: 'high' }, opt)); im.close && im.close(); im = r; }
-      gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, N, N, 1, gl.RGBA, gl.UNSIGNED_BYTE, im); im.close && im.close();
-    }
-    gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
-    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.REPEAT);
-    const ext = gl.getExtension('EXT_texture_filter_anisotropic');
-    if (ext) gl.texParameterf(gl.TEXTURE_2D_ARRAY, ext.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
-    return t;
-  };
-  const M = H.mats, cIds = [...new Set(M.map(m => m.ct).filter(i => i >= 0))], dIds = [...new Set(M.flatMap(m => [m.nt, m.mrt]).filter(i => i >= 0))];
-  S.ct = await arr(cIds, gl.SRGB8_ALPHA8); S.dt = await arr(dIds, gl.RGBA8);
-  // material table (up to 12): base colour + colour layer | metal, rough, normal layer, orm layer | normal scale | alpha cut, occlusion strength
-  S.mb = new Float32Array(48); S.mp = new Float32Array(48); S.mns = new Float32Array(12); S.mx = new Float32Array(48);
-  M.forEach((m, i) => {
-    S.mb.set([m.base[0], m.base[1], m.base[2], m.ct >= 0 ? cIds.indexOf(m.ct) : -1], i * 4);
-    S.mp.set([m.metal, m.rough, m.nt >= 0 ? dIds.indexOf(m.nt) : -1, m.mrt >= 0 ? dIds.indexOf(m.mrt) : -1], i * 4);
-    S.mns[i] = m.ns; S.mx.set([m.alpha || 0, m.ao || 0, 0, 0], i * 4);
-  });
-  if (!P.gun) P.gun = program(GUN_VS, GUN_FS);
-  return S;
-}
-// triangles of a part as a flat position list (the hand solver's contact geometry)
-function wbmTris(S, k) { const p = S.pos[k], ix = S.idx[k], o = new Float32Array(ix.length * 3); for (let i = 0; i < ix.length; i++) { o[i * 3] = p[ix[i] * 3]; o[i * 3 + 1] = p[ix[i] * 3 + 1]; o[i * 3 + 2] = p[ix[i] * 3 + 2]; } return o; }
-// put the user's parts in place of the procedural ones (MODELS.webley keeps its first-person logic, webleyVM)
-function wbModel() {
-  const S = WBM.S, A = S.A, PT = S.parts, W_ = MODELS.webley, D = W_.wb, H = (K, pa, pn, pose) => ({ K, pa, pn, pose });
-  const yc = A.Cylinder[1], cz0 = A.Round_0[2], NT = A.NotchTop ?? A.RearSight[1], RS = A.RearSight, FS = A.FrontSight, sl = (FS[1] - NT) / (RS[2] - FS[2]);
-  Object.assign(D, { barrel: PT.barrel, cyl: PT.cyl, star: PT.star, rims: PT.rounds, hammer: PT.hammer, trigger: PT.trigger, latch: PT.latch,
-    yb: 0, yc, CR: A.CR, cz0, HP: A.BarrelGroup, HMp: A.Hammer, TRp: A.Trigger, LTp: A.Latch, openA: 78 * PI / 180, extT: 0.012, hamMax: 39 * PI / 180, trgMax: 17 * PI / 180,
-    // the support hand on the reload: palm on top of the barrel pushing it down, then under it snapping it shut
-    onTop: [[-0.003, 0.0052, -0.118], [0.22, 0.05, -0.97], [0, -1, 0]], under: [[0, -0.0072, -0.122], [0.2, 0, -0.98], [0, 1, 0]],
-    toLoader: m4trs([0, -yc, -cz0], 0, 0, 0), user: true });
-  Object.assign(W_, { body: PT.body, bodyTP: PT.tp, mag: PT.tpRounds, muzzle: A.Muzzle, eject: [0, yc, cz0], grip: A.Hand_R, fore: A.Hand_L,
-    // aiming over the irons: the blade's top level with the top of the notch in the stirrup's bridge; the revolver is
-    // pitched by that line (the blade stands higher than the notch), the eye 36 cm behind
-    sightY: NT + RS[2] * sl, adsPitch: -Math.atan(sl), adsZ: -0.47, hip: [0.083, -0.045, -0.457], vmRot: [0.06, 0.01, -0.04],
-    col: wbmTris(S, 'tp'), colBody: wbmTris(S, 'tp'), colCyc: null, colMag: wbmTris(S, 'tpRounds') });
-  // the grip on this frame: upright, square-butted, the trigger lower under the bore than on the procedural one
-  W_.hands = { R: H([0.0175, -0.096, 0.037], [0, -0.3, -0.954], [-1, 0, 0.08], 'trigger'), L: H([-0.012, -0.135, 0.045], [0.35, -0.3, -0.89], [0.7, 0.7, 0], 'cup'), M: H([-0.012, -0.143, 0.052], [0, -0.1, -0.995], [1, 0, 0], 'hold') };
-  W_.ugDraw = (push, wm) => push(PT.body, wm);
-}
+
 // ---- 10g_hawk.js ----
 // ===== Hawk .50: a heavy five-shot revolver of the game's own design, carried as a primary =====
 // Held in both hands and fired with slow, hard, very accurate shots: 45 to the body, 1.5 times that to the head, no fall-off with
@@ -10241,7 +10171,7 @@ async function hawkLoad(dir) {
   Object.assign(HWK, { parts: S.parts, A: H.anchors, col: f32(H.col), cylCol: f32(H.cylCol), holds: H.hands || null });
   if (!P.gun) P.gun = program(GUN_VS, GUN_FS);
 }
-const HWT = { wood: [1, 0.94, 0.9], steel: [0.9, 0.92, 0.97], lacquer: 0.55 };   // tints, and how strongly the lacquer on the walnut shines
+const HWT = { wood: [0.62, 0.66, 0.74], steel: [0.9, 0.92, 0.97], lacquer: 0.55 };   // tints, and how strongly the lacquer on the walnut shines
 function hawkModel() {
   if (!HWK.ready) { if (MODELS.webley) MODELS.hawk = MODELS.webley; return; }   // its files did not come: the other revolver stands in, nothing breaks
   const A = HWK.A, PT = HWK.parts, H = (K, pa, pn, pose) => ({ K, pa, pn, pose });
@@ -10387,6 +10317,7 @@ function hawkCyl(push, M, ch) {
 function hawkDraw(push, M, st = {}) {
   const P = HWK.parts, A = HWK.A, at = (p, x = 0, z = 0) => m4mul(M, m4trs(p, 0, x, z));
   const opt = !!st.optic && st.optic !== 'iron';
+  if (!st.hawk && st.icon && !st.tp) st = { ...st, hawk: true, cyl: true, ch: [0, 0, 0, 0, 0], ang: 0, ham: 0, trg: 0, lat: 0, arb: 0, digit: 5 };   // on show: at rest and full
   if (st.tp || !st.hawk) { push(opt ? P.farNS : P.far, M); if (!(st.reloadT > 0.26 && st.reloadT < 0.58)) push(P.farCyl, at(A.Cyl)); return; }
   push(opt ? P.steelNS : P.steel, M); push(P.wood, M); push(P.bezel, M);
   push(P.hammer, at(A.Hammer, st.ham)); push(P.trigger, at(A.Trigger, -st.trg)); push(P.latch, st.lat ? at([0.0012 * st.lat, 0, -0.0028 * st.lat]) : M);
@@ -10603,17 +10534,17 @@ async function k98Pack(pairs) {
 out vec2 v; void main(){ v = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); gl_Position = vec4(v*2.0 - 1.0, 0.0, 1.0); }`, `#version 300 es
 precision highp float; uniform sampler2D uN, uO; in vec2 v; out vec4 o;
 void main(){ ivec2 q = ivec2(gl_FragCoord.xy); vec3 m = texelFetch(uO, q, 0).rgb; o = vec4(texelFetch(uN, q, 0).rg, m.g, m.r); }`);
-  const vao = gl.createVertexArray(), fb = gl.createFramebuffer(); let t = null, N = 0;
+  const vao = gl.createVertexArray(), fb = gl.createFramebuffer(); let t = null, N = 0, NH = 0;
   const tex = async (src, unit) => {
-    const im = await src(), x = gl.createTexture(); N = im.width; gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, x);
+    const im = await src(), x = gl.createTexture(); N = im.width; NH = im.height; gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, x);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, im); im.close && im.close();
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST); return x;
   };
   for (let i = 0; i < pairs.length; i++) {
     const a = await tex(pairs[i][0], 0), b = await tex(pairs[i][1], 1);
-    gl.activeTexture(gl.TEXTURE2); if (!t) { t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, Math.floor(Math.log2(N)) + 1, gl.RGBA8, N, N, pairs.length); }
+    gl.activeTexture(gl.TEXTURE2); if (!t) { t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, Math.floor(Math.log2(Math.max(N, NH))) + 1, gl.RGBA8, N, NH, pairs.length); }
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, a); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, b);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, t, 0, i); gl.viewport(0, 0, N, N);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, t, 0, i); gl.viewport(0, 0, N, NH);
     const on = [gl.DEPTH_TEST, gl.CULL_FACE, gl.BLEND, gl.SCISSOR_TEST].filter(c => gl.isEnabled(c)); on.forEach(c => gl.disable(c)); gl.colorMask(true, true, true, true);
     gl.useProgram(p.p); gl.uniform1i(p.u.uN, 0); gl.uniform1i(p.u.uO, 1); gl.bindVertexArray(vao); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindVertexArray(null);
     on.forEach(c => gl.enable(c)); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteTexture(a); gl.deleteTexture(b);
@@ -11545,7 +11476,7 @@ function mpReload(C, out, k, mode, X) {
 // 5 000 triangles, one 512 page: other soldiers' hands, shadows, icons); its full pages (2048) are fetched when it is
 // first drawn close (armFull), so only the weapons really carried stay in the graphics memory: phones keep ARMS.keep sets.
 // Sources and rebuild: Library, weapons-remake/README.md.
-const ARMS = { dir: 'arms5/', names: ['garand', 'thompson', 'mp40', 'luger', 'mk2', 'optics'], S: {}, keep: 4, use: 0, q: Promise.resolve() };
+const ARMS = { dir: 'arms5/', names: ['garand', 'thompson', 'mp40', 'luger', 'webley', 'mk2', 'optics'], S: {}, keep: 4, use: 0, q: Promise.resolve() };
 const ARMK = { wood: [0.86, 0.86, 0.90], metal: [0.95, 0.92, 0.88], bake: [0.80, 0.86, 0.92], paint: [0.40, 0.42, 0.33], coat: 0.35 };   // tints; the lacquer's own shine on wood
 async function armInit() {
   if (typeof DecompressionStream === 'undefined' || typeof createImageBitmap === 'undefined' || typeof fetch === 'undefined') return;
@@ -11604,7 +11535,7 @@ function armFull(n) {
 // the player's own weapons in full before the loading picture goes away (but never waits longer than 12 s for them, 3 s online: the others are playing already)
 function armHold() {
   const o = GAME.opts, L = [o.primary, sidearmKey(), 'mk2'].map(w => w === 'colt' ? 'luger' : w); if ([o.primary, sidearmKey()].some(w => ARMO[(o.optics || {})[w]])) L.push('optics');
-  return Promise.race([Promise.all(L.map(n => armFull(n))), new Promise(r => setTimeout(r, GAME.mode === 'online' ? 3000 : 12000))]);
+  return Promise.race([Promise.all([...L.map(n => armFull(n)), fpSleeves(o.char === 'girl' ? 'girl' : 'us')]), new Promise(r => setTimeout(r, GAME.mode === 'online' ? 3000 : 12000))]);
 }
 // the weapon longest unused gives its pages back (phones)
 function armTrim(n) {
@@ -11741,7 +11672,7 @@ Object.assign(GAR, { hk: [[-0.42, 0.3, -0.86], [-0.72, -0.62, 0.14]], cl: [[-0.5
 // ---- Luger P08: the new parts on the same pins (lugerToggle), its reload and holds as they were ----
 function armLuger(S) {
   const W = MODELS.colt, D = W.lg, P = S.parts, A = S.A;
-  D.arm = S; Object.assign(D, { rc: P.rc, bb: P.bb, tf: P.tf, tr: P.tr, trig: P.trigger, mags: [P.mag, P.magw].filter(Boolean) });
+  D.arm = W.arm = S; Object.assign(D, { rc: P.rc, bb: P.bb, tf: P.tf, tr: P.tr, trig: P.trigger, mags: [P.mag, P.magw].filter(Boolean) });
   const mg = Object.keys(S.H.colR).filter(n => n.startsWith('mag'));
   Object.assign(W, { body: P.far, bodyTP: P.far, col: S.col, colBody: armRest(S, ...mg), colMag: armTris(S, ...mg), hcol: null, muzzle: A.Muzzle });
   if (A.Notch && A.Post) { const N = A.Notch, F = A.Post, sl = (F[1] - N[1]) / (N[2] - F[2]); W.sightY = N[1] + N[2] * sl; W.adsPitch = -Math.atan(sl); }
@@ -11753,6 +11684,27 @@ function armLuger(S) {
   };
 }
 // ---- the Mk 2 grenade and the cases ----
+// the Webley: its reload (webleyVM) turns the new parts about the same pins; the barrel, the cylinder and the star in the weapon's
+// own space, the speed loader and a round in theirs
+function armWebley(S) {
+  const W = MODELS.webley, D = W.wb, P = S.parts, A = S.A, H = (K, pa, pn, pose) => ({ K, pa, pn, pose }), CR = 0.01422, yc = A.Cylinder[1], cz0 = A.Round_0[2];
+  D.arm = W.arm = S;
+  Object.assign(D, { barrel: P.barrel, cyl: P.cyl, star: P.star, rims: P.mag, hammer: P.hammer, trigger: P.trigger, latch: P.latch, round: P.round, loaderE: P.loader, loader: P.loader,
+    six: [0, 1, 2, 3, 4, 5].map(i => m4trs([CR * Math.sin(i / 6 * TAU), yc + CR * Math.cos(i / 6 * TAU), cz0], 0, 0, 0)), flip: m4trs([0, 0, 0], PI, 0, 0),
+    yb: 0, yc, CR, cz0, HP: A.BarrelGroup, HMp: A.Hammer, TRp: A.Trigger, LTp: A.Latch, openA: 78 * PI / 180, extT: 0.012, hamMax: 39 * PI / 180, trgMax: 17 * PI / 180,
+    // the support hand on the reload: palm on top of the barrel pushing it down, then under it snapping it shut
+    onTop: [[-0.003, 0.0052, -0.118], [0.22, 0.05, -0.97], [0, -1, 0]], under: [[0, -0.0072, -0.122], [0.2, 0, -0.98], [0, 1, 0]], toLoader: m4trs([0, -yc, -cz0], 0, 0, 0) });
+  const N = A.RearSight, F = A.FrontSight, sl = (F[1] - N[1]) / (N[2] - F[2]);   // the blade's top level with the stirrup's notch, the eye 47 cm behind
+  Object.assign(W, { body: P.far, bodyTP: P.far, mag: P.farMag, muzzle: A.Muzzle, eject: [0, yc, cz0], grip: A.Hand_R, fore: A.Hand_L, col: S.col, colBody: armRest(S, 'heads'), colMag: armTris(S, 'heads'), colCyc: null, hcol: null,
+    sightY: N[1] + N[2] * sl, adsPitch: -Math.atan(sl), adsZ: -0.47, hip: [0.083, -0.045, -0.457], vmRot: [0.06, 0.01, -0.04] });
+  // the grip on this frame: upright, square-butted
+  W.hands = { R: H([0.0175, -0.096, 0.037], [0, -0.3, -0.954], [-1, 0, 0.08], 'trigger'), L: H([-0.012, -0.135, 0.045], [0.35, -0.3, -0.89], [0.7, 0.7, 0], 'cup'), M: H([-0.012, -0.143, 0.052], [0, -0.1, -0.995], [1, 0, 0], 'hold') };
+  W.ugDraw = (push, wm, st = {}) => {   // on show the action is shut and full; in the hand webleyVM moves it
+    if (st.tp || !armReady(S)) { push(P.far, wm); push(P.farMag, wm); return; }
+    for (const a of S.H.pages) push(P[a], wm);
+    if (st.icon) { for (const q of [D.barrel, D.cyl, D.star, D.hammer, D.trigger, D.latch]) push(q, wm); for (const m of D.six) push(D.round, m4mul(wm, m)); }
+  };
+}
 function armGrenade(S) {
   const P = S.parts; GREN.S = S; MODELS.grenade = P.far;
 }
@@ -11772,13 +11724,13 @@ function armShow(k, ok, m, far, add) {
   const P = om.arm.parts, [b, , g] = ARMO[om.k]; add(P[b], M); if (om.k === 'lens') add(P.lnB, M); add(P[g], M, 'glass');
 }
 // a spent case of the weapon that fired, once its full parts are here (its own axis along -Z, the rim at the origin)
-const ARMC = { garand: ['garand', 0.0316], kar98: ['garand', 0.0285], thompson: ['thompson', 0.0114], mp40: ['mp40', 0.0096], colt: ['luger', 0.0096] };
+const ARMC = { garand: ['garand', 0.0316], kar98: ['garand', 0.0285], thompson: ['thompson', 0.0114], mp40: ['mp40', 0.0096], colt: ['luger', 0.0096], webley: ['webley', 0.0097] };
 function armCase(c) {
   const k = ARMC[c.gun] || ARMC[c.big ? 'garand' : 'thompson'], S = ARMS.S[k[0]];
   return S && S.full && S.parts.case ? [S.parts.case, k[1]] : null;
 }
 function armModels() {
-  const G = ARMS.S; if (G.garand) garModel(G.garand); if (G.luger && MODELS.colt.lg) armLuger(G.luger); if (G.mk2) armGrenade(G.mk2); if (G.optics) armOptics(G.optics);
+  const G = ARMS.S; if (G.garand) garModel(G.garand); if (G.luger && MODELS.colt.lg) armLuger(G.luger); if (G.webley && MODELS.webley.wb) armWebley(G.webley); if (G.mk2) armGrenade(G.mk2); if (G.optics) armOptics(G.optics);
 }
 // ---- the three sights that were boxes and plain tubes: the reflector, the short tube, the Garand's x4 ----
 // Same sight lines, same windows, same distance to the eye as before, so aiming with them is unchanged. at: how far the mount
@@ -11831,7 +11783,7 @@ function armOcc(mdl) {
 // the light forms that throw the weapon's shadow, from what is drawn of it this frame
 function vsmCasters() {
   const mdl = MODELS[PLY.cur], L = [], wm = VM.wm; if (!mdl || !wm || VM.hide) return L;
-  const S = mdl.ugs ? mdl.ugs.S.arm : mdl.lg && mdl.lg.arm || mdl.garand && ARMS.S.garand, ks = VM.KS || {};
+  const S = mdl.ugs ? mdl.ugs.S.arm : mdl.arm || mdl.garand && ARMS.S.garand, ks = VM.KS || {};
   if (mdl.ugs && S) { L.push([S.parts.far, wm]); if (!ks.noMag) L.push([S.parts.farMag, ks.magM ? m4mul(wm, ks.magM) : wm]); }
   else if (S || mdl.kar) L.push([mdl.body, wm]);
   else for (const d of DYN) if (d.vm && !d.ch && !d.blend && d.mesh.count < 60000) L.push([d.mesh, d.m]);
@@ -13893,14 +13845,14 @@ const CH_BMP = { colorSpaceConversion: 'none', premultiplyAlpha: 'none' };
 // a texture array from layer sources (async functions giving an image each, or a number: a layer of one plain value,
 // fill, that size), decoded and sent to the GPU one at a time so a phone never holds two big images at once
 async function chTexArray(srcs, fmt, upFmt = gl.RGBA, fill = 0) {
-  let t = null, size = 0;
+  let t = null, size = 0, high = 0;   // a page may be taller than wide
   const lv = (n) => Math.floor(Math.log2(n)) + 1;
   for (let i = 0; i < srcs.length; i++) {
     const src = srcs[i], im = typeof src === 'number' ? null : await src(), n = im ? im.width : src;
-    if (!t) { size = n; t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, lv(size), fmt, size, size, srcs.length); }
+    if (!t) { size = n; high = im ? im.height : n; t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, lv(Math.max(size, high)), fmt, size, high, srcs.length); }
     gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-    if (im) { gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, size, size, 1, upFmt, gl.UNSIGNED_BYTE, im); im.close && im.close(); }
-    else gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, size, size, 1, upFmt, gl.UNSIGNED_BYTE, new Uint8Array(size * size * (upFmt === gl.RED ? 1 : 4)).fill(fill));
+    if (im) { gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, size, high, 1, upFmt, gl.UNSIGNED_BYTE, im); im.close && im.close(); }
+    else gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, size, high, 1, upFmt, gl.UNSIGNED_BYTE, new Uint8Array(size * high * (upFmt === gl.RED ? 1 : 4)).fill(fill));
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
   }
   gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
@@ -15929,8 +15881,26 @@ window.addEventListener('touchstart', (e) => {
 // turns half the angle (knuckles keep their volume when bent, the wrist does not wring). Everything is measured from this mesh: the contact solver (11g) gets this hand's
 // joints, skin thickness and palm, so any weapon that lists its colliders is gripped by it without further work.
 // Files missing: the soldier's own arms are used, as before.
-const FPH = { tint: [0.68, 0.635, 0.58], ready: false, off: false, B: 40, tex: 2048, st: { R: {}, L: {} } };
+const FPH = { tint: [0.68, 0.635, 0.58], sl: 'us', ready: false, off: false, B: 40, tex: 2048, st: { R: {}, L: {} } };
 const fpOn = () => FPH.ready && !FPH.off;
+// Whose sleeves: the woman's come as one page for both arms (its left half her right arm, the coat's worn leather and a knit cuff;
+// its right half her left arm, knit and the shirt above it). It takes the sleeve layer's place while she is the one played.
+async function fpSleeves(id) {
+  if (!FPH.ready || FPH.slBusy || FPH.sl === id || performance.now() < (FPH.slWait || 0)) return;
+  FPH.slBusy = true;
+  try {
+    const ims = await Promise.all((id === 'girl' ? ['girl_dif', 'girl_nrm'] : ['dif_2', 'nrm_2']).map(async (f) => {
+      const r = await fetch('hands5/' + f + '.jpg'); if (!r.ok) throw new Error(f + ' HTTP ' + r.status);
+      return createImageBitmap(await r.blob(), Object.assign({ resizeWidth: FPH.w, resizeHeight: FPH.w, resizeQuality: 'high' }, CH_BMP));
+    }));
+    [FPH.dif, FPH.nrm].forEach((t, i) => {
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, 2, FPH.w, FPH.w, 1, gl.RGBA, gl.UNSIGNED_BYTE, ims[i]);
+      gl.generateMipmap(gl.TEXTURE_2D_ARRAY); ims[i].close && ims[i].close();
+    });
+    FPH.sl = id;
+  } catch (err) { console.warn('Sleeves:', err && err.message); FPH.slWait = performance.now() + 20000; }   // the soldier's stay on
+  FPH.slBusy = false;
+}
 async function fpInit(dir = 'hands5/') {
   if (FPH.ready || !CHR.ready) return;
   try {
@@ -15948,7 +15918,7 @@ async function fpInit(dir = 'hands5/') {
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, x, gl.STATIC_DRAW);
       gl.bindVertexArray(null); return { vao, count: x.length };
     };
-    const img = (f) => async () => createImageBitmap(await (await get(f)).blob(), CH_BMP);
+    const img = (f) => async () => { const b = await createImageBitmap(await (await get(f)).blob(), CH_BMP); FPH.w = b.width; return b; };
     FPH.dif = await chTexArray([img('dif_0.jpg'), img('dif_1.jpg'), img('dif_2.jpg')], gl.SRGB8_ALPHA8);
     FPH.nrm = await chTexArray([img('nrm_0.jpg'), img('nrm_1.jpg'), img('nrm_2.jpg')], gl.RGBA8);
     FPH.mesh = { R: mk(vb, ib), L: mk(vl, il) }; FPH.low = { R: mk(vb, fpLow(vb, ib)), L: mk(vl, fpLow(vl, il)) }; FPH.D = D;
@@ -16342,7 +16312,7 @@ const FP_FS = `#version 300 es
 precision highp float; precision highp sampler2DArray; precision highp sampler2DShadow;
 uniform sampler2DArray uDif, uNrm; uniform sampler2DShadow uShadow;
 uniform vec3 uSunDir, uSunCol, uSkyCol, uGndCol, uFogCol, uCam, uTint, uHor, uZen;
-uniform float uFogDen, uEmis, uShadowOn, uHurt, uNY, uDbg, uFogK, uSkyO;
+uniform float uFogDen, uEmis, uShadowOn, uHurt, uNY, uDbg, uFogK, uSkyO; uniform vec2 uSl;   // uSl: this arm's part of a shared sleeve page (width, start)
 uniform vec4 uPL[2]; uniform vec3 uPLC[2]; uniform vec4 uVML;
 in vec3 vW; in vec3 vN; in vec3 vT; in vec2 vUV; flat in float vLay; in float vSkin; in float vHS; in vec4 vLP; in vec3 vOC;
 out vec4 o;
@@ -16360,7 +16330,7 @@ float ggx(vec3 n, vec3 v, vec3 L, float rough, float F0){
   float d = nh*nh*(a2 - 1.0) + 1.0, k = a*0.5; return a2/(3.14159*d*d)*0.25/((nl*(1.0 - k) + k)*(nv*(1.0 - k) + k))*(F0 + (1.0 - F0)*pow(1.0 - vh, 5.0))*nl;
 }
 void main(){
-  vec3 tc = vec3(vUV, vLay); float skin = step(0.5, vSkin);
+  vec3 tc = vec3(vUV, vLay); float skin = step(0.5, vSkin); if (vLay > 1.5 && uSl.x > 0.0) tc.x = uSl.y + uSl.x*tc.x;
   vec3 base = texture(uDif, tc).rgb*mix(vec3(1.0), uTint, skin); vec4 nt = texture(uNrm, tc);
   vec2 nxy = nt.rg*2.0 - 1.0; nxy.y *= uNY; nxy *= mix(1.0, 1.1, skin);
   vec3 N0 = normalize(vN), T = vT - N0*dot(vT, N0); T = dot(T,T) > 1e-8 ? normalize(T) : vec3(1.0,0.0,0.0); vec3 Bt = cross(N0, T)*vHS, dn = T*nxy.x + Bt*nxy.y;
@@ -16407,7 +16377,8 @@ function fpDrawAll(vvp) {
   gl.activeTexture(gl.TEXTURE0);
   vmLight(u); gl.uniform3fv(u.uSunCol, vscale(ENV.sunCol, VM.sunK ?? 1));
   const kl = vnorm(vadd(vadd(CAM.up, vscale(CAM.fwd, 0.6)), vscale(CAM.right, 0.15))); gl.uniform4f(u.uVML, kl[0], kl[1], kl[2], 1.1 * (0.45 + 0.55 * (VM.sunK ?? 1)));
-  for (const d of DYN) if (d.fp) { gl.uniform4fv(u.uOc, d.oc); drawChar(u, d); }
+  const who = charOf(PLY.ent); if (FPH.sl !== who) fpSleeves(who);
+  for (const d of DYN) if (d.fp) { gl.uniform4fv(u.uOc, d.oc); gl.uniform2f(u.uSl, FPH.sl === 'girl' ? 0.46 : 0, d.mesh === FPH.mesh.L ? 0.52 : 0.02); drawChar(u, d); }
 }
 // ---- end 11j_fphands.js ----
 
@@ -17642,7 +17613,8 @@ function webleyVM(W_, ws, now, hs) {
   const parts = [[D.barrel, BM], [D.cyl, CYL], [D.star, EX],
     [D.hammer, m4mul(m4trs(D.HMp, 0, hamA, 0), m4trs(vscale(D.HMp, -1), 0, 0, 0))],
     [D.trigger, m4mul(m4trs(D.TRp, 0, -trgA, 0), m4trs(vscale(D.TRp, -1), 0, 0, 0))]];
-  if (!rel || k < 0.155 || k >= 0.585) parts.push([D.rims, EX]);
+  const six = (M) => { if (D.six) for (const q of D.six) parts.push([D.round, m4mul(M, q)]); else parts.push([D.rims, M]); };   // the rounds, each its own; at rest their heads are all that shows
+  if (!rel) parts.push([D.rims, EX]); else if (k < 0.155 || k >= 0.585) six(EX);
   // the stirrup latch: thumbed forward to free the top strap, pushed aside by it again as the action snaps shut
   if (D.latch) { const la = !rel ? 0 : k < 0.04 ? 0 : k < 0.08 ? wbSeg(k, 0.04, 0.08) : k < 0.12 ? 1 : k < 0.2 ? 1 - wbSeg(k, 0.12, 0.2) : k > 0.77 && k < 0.8 ? 0.65 * Math.sin(wbSeg(k, 0.77, 0.8) * PI) : 0;
     parts.push([D.latch, la ? m4mul(m4trs(D.LTp, 0, la * 13 * PI / 180, 0), m4trs(vscale(D.LTp, -1), 0, 0, 0)) : m4trs([0, 0, 0], 0, 0, 0)]); }
@@ -17652,7 +17624,7 @@ function webleyVM(W_, ws, now, hs) {
     const ax = vnorm(m4xd(VM.wm, m4xd(BM, [0, 0, 1]))), pv = PLY.ent ? PLY.ent.body.v : [0, 0, 0];
     for (let i = 0; i < 6; i++) {
       const a = i / 6 * TAU, p = m4xf(VM.wm, m4xf(EX, [D.CR * Math.sin(a), D.yc + D.CR * Math.cos(a), D.cz0 + 0.004]));
-      ejectCasing(p, vadd(vadd(vscale(ax, rand(1.6, 2.6)), vscale(CAM.up, rand(0.6, 1.4))), vadd(vscale(CAM.right, rand(-0.5, 0.5)), pv)), false);
+      ejectCasing(p, vadd(vadd(vscale(ax, rand(1.6, 2.6)), vscale(CAM.up, rand(0.6, 1.4))), vadd(vscale(CAM.right, rand(-0.5, 0.5)), pv)), false, 'webley');
     }
   }
   // ---- hands ----
@@ -17675,8 +17647,8 @@ function webleyVM(W_, ws, now, hs) {
     else if (k >= 0.54 && k < 0.585) Lm = seat;
     else if (k >= 0.585 && k < 0.62) Lm = m4mul(seat, m4trs([0, 0, 0], 0, 0, 0.45 * wbSeg(k, 0.585, 0.62)));
     else if (k >= 0.62 && k < 0.69) Lm = wbArc(twist, low, wbSeg(k, 0.62, 0.69), [-0.05, 0.03, 0.05]);
-    if (Lm) { if (D.toLoader) { parts.push([D.loaderE, Lm]); if (k < 0.585) parts.push([D.rims, m4mul(Lm, D.toLoader)]); } else parts.push([k < 0.585 ? D.loader : D.loaderE, Lm]); }
-    const onLoader = (m) => m4mul(m, hf([0.002, 0.004, 0.0295], fpOn() ? [0.98, -0.2, 0] : [0.25, 0.97, 0], [0, 0, -1]));           // palm on the knob, fingers over and round it
+    if (Lm) { if (D.toLoader) { parts.push([D.loaderE, D.flip ? m4mul(Lm, D.flip) : Lm]); if (k < 0.585) six(m4mul(Lm, D.toLoader)); } else parts.push([k < 0.585 ? D.loader : D.loaderE, Lm]); }
+    const onLoader = (m) => m4mul(m, hf(...(fpOn() ? [[0.008, 0, 0.026], [0.8, -0.3, 0.5], [0.5, 0, -0.8]] : [[0.002, 0.004, 0.0295], [0.25, 0.97, 0], [0, 0, -1]])));           // held between the thumb and the fingers, the forearm straight behind
     if (k < 0.06) lh = { M: wbArc(idleL, onTop, wbSeg(k, 0.0, 0.06), [-0.06, 0.04, 0]), pose: KPOSE.open, name: 'open' };
     else if (k < 0.21) lh = { M: onTop, pose: KPOSE.palm, name: 'palm' };
     else if (k < 0.33) lh = { M: wbArc(onTop, pouch, wbSeg(k, 0.21, 0.33), [-0.08, 0.0, 0.04]), pose: KPOSE.open, name: 'open' };
@@ -17685,6 +17657,7 @@ function webleyVM(W_, ws, now, hs) {
     else if (k < 0.8) lh = { M: under, pose: KPOSE.palm, name: 'palm' };
     else { const s = wbSeg(k, 0.8, 0.93); lh = { M: wbArc(under, idleL, s, [-0.05, -0.03, 0.02]), pose: s > 0.6 ? HF.L.pose : KPOSE.open, name: s > 0.6 ? HF.L.pose : 'open' }; }
   }
+  if (D.arm && !D.arm.full) parts.length = 0;
   return { tilt, parts, rh, lh, lhLock, gen: { magOff: [0, 0, 0], magVis: true, cu: 0 } };
 }
 // ===== Luger P08 in first person: the toggle and the magazine change =====
@@ -18820,7 +18793,7 @@ function lbSounds(ctx) {
 // A laminated riser of streaked dark wood with maple and padauk stripes through it, black limb pads held by brass
 // bolts, a felt rug on the shelf and a leather strike plate in the sight window; two limbs faced with burl veneer that
 // curl forward at the ends into black tips with a white band; 1.42 m from tip to tip. The model is in files of its own
-// beside the page: bow/takedown.json (gzip in base64: a JSON header, then the riser and hardware in the textured-gun
+// beside the page: bow/takedown2.json (gzip in base64: a JSON header, then the riser and hardware in the textured-gun
 // layout and the limb as a template the game bends every frame) and its 1536 x 3072 textures (colour + normal map for
 // the riser and for the limbs), a little lighter than the full model (riser 400 x 112, limbs 320 x 56 grid). Without the files the procedural longbow stays in its place.
 // The limbs bend the way such a limb does: the working part over its length, the curled ends stiffer, unrolling as
@@ -18833,7 +18806,7 @@ const TK = { ready: false, mir: false };
 async function tkInit() {
   if (typeof DecompressionStream === 'undefined' || typeof createImageBitmap === 'undefined' || typeof fetch === 'undefined') return;
   try {
-    const r = await fetch('bow/takedown.json'); if (!r.ok) throw new Error('HTTP ' + r.status);
+    const r = await fetch('bow/takedown2.json'); if (!r.ok) throw new Error('HTTP ' + r.status);
     const j = await r.json(), s = atob(j.gz), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
     const ab = await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
     await tkLoad(ab); TK.ready = true;
@@ -18899,33 +18872,16 @@ async function tkLoad(ab) {
   for (let i = 1; i < N; i++) TK.I[i] = TK.I[i - 1] + 0.5 * (kb(TK.s[i - 1]) + kb(TK.s[i])) * (TK.s[i] - TK.s[i - 1]);
   let g = 0, i0 = 0; for (let i = 0; i < N; i++) { if (Math.abs(TK.s[i] - TK.GROOVE) < Math.abs(TK.s[g] - TK.GROOVE)) g = i; if (TK.s[i] < TK.LL - 0.4) i0 = i + 1; }
   TK.g = g; TK.i0 = i0;
-  // textures: the riser's and the limbs' colour (sRGB) and normal maps, full size (smaller only where the GPU cannot hold them)
-  const opt = { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }, MX = gl.getParameter(gl.MAX_TEXTURE_SIZE);
-  const dec = async (f) => { const r = await fetch(f); if (!r.ok) throw new Error('HTTP ' + r.status); return createImageBitmap(await r.blob(), opt); };
-  const arr = async (files, fmt) => {
-    const ims = []; for (const f of files) ims.push(await dec(f));
-    let W = Math.max(...ims.map(m => m.width)), Hh = Math.max(...ims.map(m => m.height)); const k = Math.min(1, MX / Math.max(W, Hh)); W = Math.round(W * k); Hh = Math.round(Hh * k);
-    const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D_ARRAY, t);
-    gl.texStorage3D(gl.TEXTURE_2D_ARRAY, Math.floor(Math.log2(Math.max(W, Hh))) + 1, fmt, W, Hh, ims.length);
-    for (let i = 0; i < ims.length; i++) {
-      let im = ims[i];
-      if (im.width !== W || im.height !== Hh) { const r = await createImageBitmap(im, Object.assign({ resizeWidth: W, resizeHeight: Hh, resizeQuality: 'high' }, opt)); im.close && im.close(); im = r; }
-      gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, W, Hh, 1, gl.RGBA, gl.UNSIGNED_BYTE, im); im.close && im.close();
-    }
-    gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
-    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    const ext = gl.getExtension('EXT_texture_filter_anisotropic');
-    if (ext) gl.texParameterf(gl.TEXTURE_2D_ARRAY, ext.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(16, gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
-    if (gl.getError() === gl.OUT_OF_MEMORY) throw new Error('out of GPU memory');
-    return t;
+  // its surfaces, painted after the owner's photographs: colour, and normal + roughness + shade packed in one layer; the riser's
+  // pages first, the limbs' second. Half size where memory is short, or where the GPU cannot hold them
+  const bmp = { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }, half = armHalf() || gl.getParameter(gl.MAX_TEXTURE_SIZE) < 3072;
+  const img = (f) => async () => {
+    const r = await fetch('bow/' + f + '.jpg'); if (!r.ok) throw new Error(f + ' HTTP ' + r.status); const b = await createImageBitmap(await r.blob(), bmp); if (!half) return b;
+    const q = await createImageBitmap(b, Object.assign({ resizeWidth: b.width >> 1, resizeHeight: b.height >> 1, resizeQuality: 'high' }, bmp)); b.close && b.close(); return q;
   };
-  S.ct = await arr([H.tex[0], H.tex[1]], gl.SRGB8_ALPHA8); S.dt = await arr([H.tex[2], H.tex[3]], gl.RGBA8);
+  Object.assign(S, { arm: true, ct: await chTexArray(H.tex.map(n => img(n + '_col')), gl.SRGB8_ALPHA8), dt: await k98Pack(H.tex.map(n => [img(n + '_nrm'), img(n + '_orm')])) });
   S.mb = new Float32Array(48); S.mp = new Float32Array(48); S.mns = new Float32Array(12); S.mx = new Float32Array(48);
-  H.mats.forEach((m, i) => {
-    S.mb.set([m.base[0], m.base[1], m.base[2], m.ct], i * 4);
-    S.mp.set([m.metal, m.rough, m.nt >= 0 ? m.nt - 2 : -1, -1], i * 4); S.mns[i] = m.ns;
-  });
+  H.mats.forEach((m, i) => { S.mb.set([...m.base, m.ct ?? -1], i * 4); S.mp.set([m.metal, m.rough, m.nl ?? -1, -1], i * 4); S.mns[i] = 1; S.mx.set([0, 1, 0, m.coat ?? 0], i * 4); });
   if (!P.gun) P.gun = program(GUN_VS, GUN_FS);
 }
 // ---- bending ----
@@ -22035,7 +21991,7 @@ async function loadEnter() {
   audioInit(); IN.sens = GAME.opts.sens; if (IS_TOUCH) reqFS(); else lockPointer();   // while the tap still counts for the browser
   loadShow(wantMap()); await new Promise(r => requestAnimationFrame(() => setTimeout(r, 40))); const arms = armHold();
   if (wantMap() !== MAPS.cur) await new Promise(r => switchMapThen(wantMap(), r)); else await loadHold();
-  LDS.on = true; await arms; LDS.on = false;
+  LDS.on = true; await Promise.all([arms, charHold(12000)]); LDS.on = false;
   if (GAME.mode === 'online' && !NET.active) { if (document.pointerLockElement) document.exitPointerLock(); showScr('menu'); return; }   // the room went away meanwhile
   if (IS_TOUCH) campFree(); LDS.go = true; try { beginPlay(true); } finally { LDS.go = false; }
 }
@@ -22434,7 +22390,7 @@ window.addEventListener('pagehide', () => { if (CLOUD.timer) cloudSave(0); });
 // ground and the trees) and the eye can drift a little. The character and the weapon are the game's own models, drawn by the
 // game's own shaders under the fire's light, so new models and new shaders show up here by themselves.
 // the menu's files carry a piece of their own content in the name, so a changed one is never taken from a cache
-const MFILES = {"camp.json":"camp.da11c142.json","depth.json":"depth.12914a79.json","ember.webp":"ember.1ce5cb8a.webp","fire.mp3":"fire.f36a71eb.mp3","fire.webp":"fire.caaf34ce.webp","flame.webp":"flame.e24715bb.webp","load_camp.webp":"load_camp.65789ec5.webp","load_hurtgen.webp":"load_hurtgen.bfb05664.webp","load_hurtgen_s.webp":"load_hurtgen_s.d1289610.webp","load_market.webp":"load_market.ebcac497.webp","load_market_s.webp":"load_market_s.eea2bf66.webp","load_range.webp":"load_range.e863235e.webp","load_range_s.webp":"load_range_s.c94abf5e.webp","load_village.webp":"load_village.ffc6670d.webp","load_village_s.webp":"load_village_s.e4d90e49.webp","mix.webp":"mix.04912b54.webp","moon.webp":"moon.e14455a3.webp"}, mfile = (n) => 'menu/' + (MFILES[n] || n);
+const MFILES = {"camp.json":"camp.da11c142.json","depth.json":"depth.12914a79.json","ember.webp":"ember.1ce5cb8a.webp","fire.mp3":"fire.f36a71eb.mp3","fire.webp":"fire.caaf34ce.webp","flame.webp":"flame.e24715bb.webp","load_camp.webp":"load_camp.65789ec5.webp","load_hurtgen.webp":"load_hurtgen.bfb05664.webp","load_hurtgen_s.webp":"load_hurtgen_s.d1289610.webp","load_market.webp":"load_market.ebcac497.webp","load_market_s.webp":"load_market_s.eea2bf66.webp","load_range.webp":"load_range.be8b1bce.webp","load_range_s.webp":"load_range_s.1192535c.webp","load_village.webp":"load_village.c61464c6.webp","load_village_s.webp":"load_village_s.9dd8ef38.webp","mix.webp":"mix.04912b54.webp","moon.webp":"moon.e14455a3.webp"}, mfile = (n) => 'menu/' + (MFILES[n] || n);
 const CAMPK = {
   asp: 2.8, fov: 31 * PI / 180, eye: [0.10, 1.18, 4.55], pitch: Math.atan2(-0.16, 4.55),
   hero: [0, 0, 0], yaw: PI - 0.42, mid: 0.43,           // mid: the part of the picture that is kept in the middle of the free space
@@ -22679,7 +22635,7 @@ function campBare(dt) {
 function campGunParts(k, ok, m, far) {
   const mdl = k === 'grenade' ? null : MODELS[k], add = (mesh, mm, x) => { if (mesh) DYN.push({ mesh, m: mm, blend: x === 'glass', noShadow: x === 'glass', emis: typeof x === 'number' ? x : undefined }); };
   if (!mdl) { armShow(k, ok, m, far, add); return; }
-  if (mdl.ug || mdl.lg && mdl.lg.arm) mdl.ugDraw((mesh, mm, x) => add(mesh, mm, typeof x === 'number' ? x : 0), m, { optic: ok, tp: !!far || !!mdl.showTP, reloadT: 0, icon: true });
+  if (mdl.ug || mdl.arm) mdl.ugDraw((mesh, mm, x) => add(mesh, mm, typeof x === 'number' ? x : 0), m, { optic: ok, tp: !!far || !!mdl.showTP, reloadT: 0, icon: true });
   else { add(mdl.bodyTP || mdl.body, m); if (mdl.mag && mdl.mag !== mdl.body) add(mdl.mag, m); }
   armShow(k, ok, m, far, add);
   if (ok === 'nydar') nydarDraw(k, m, (mesh, mm, gls) => add(mesh, mm, gls ? 'glass' : 0));
@@ -22866,6 +22822,8 @@ function armsShow(k, ok) {
 }
 // ---- characters: whoever is in CHARS; each card carries a picture taken from the real model ----
 const charList = () => typeof CHARS !== 'undefined' && CHARS.length ? CHARS : [{ id: 'us', ar: 'الجندي', d: 'مشاة أمريكي بخوذة M1 وبدلة الميدان' }];
+// the chosen character's files: wait for them, but not for ever (until they are here the soldier stands in)
+function charHold(ms) { const c = charList().find(q => q.id === campChar()); return !c || !c.load || !c.ready || c.ready() ? Promise.resolve() : Promise.race([Promise.resolve(c.load()).catch(() => { }), new Promise(r => setTimeout(r, ms))]); }
 function charCards() {
   const box = $('cList'), cur = campChar(); box.textContent = '';
   for (const c of charList()) {
@@ -22935,13 +22893,13 @@ async function boot() {
   await step(() => { prog(0.6, 'بناء قرية سان-لوران…'); buildMap(); buildGrid(); });
   if (!await rwTake('village', x => prog(0.6 + 0.2 * x, 'تحميل القرية: المباني والخامات والضوء…'))) await step(() => { prog(0.72, 'حساب الظلال المحيطة…'); bakeMapAO(); });
   await step(() => { prog(0.82, 'رسم شبكة الملاحة للذكاء الاصطناعي…'); buildNav(); });
-  prog(0.88, 'تحميل بندقية Kar98k…'); await karInit(); await puInit(); prog(0.89, 'تحميل رشاشي تومسون وMP40…'); prog(0.893, 'تحميل الأسلحة الجديدة…'); await armInit(); await thmInit(); prog(0.895, 'تحميل منظار نيدار M47…'); await nydarInit(); await hcogInit(); prog(0.897, 'تحميل مسدس ويبلي Mk VI…'); await wbmInit(); prog(0.8975, 'تحميل الصقر ‎.50…'); await hawkInit(); prog(0.898, 'تحميل القوس الخشبي…'); await tkInit();
+  prog(0.88, 'تحميل بندقية Kar98k…'); await karInit(); await puInit(); prog(0.89, 'تحميل رشاشي تومسون وMP40…'); prog(0.893, 'تحميل الأسلحة الجديدة…'); await armInit(); await thmInit(); prog(0.895, 'تحميل منظار نيدار M47…'); await nydarInit(); await hcogInit(); prog(0.8975, 'تحميل الصقر ‎.50…'); await hawkInit(); prog(0.898, 'تحميل القوس الخشبي…'); await tkInit();
   await step(() => { prog(0.9, 'تجهيز الأسلحة والجنود…'); buildWeaponModels(); buildOpticMeshes(); animInit(); buildSoldierMeshes(); renderInit(); applyQuality(); });
   prog(0.92, 'تحميل الجندي الأمريكي…'); { const tc = performance.now(); await charInit(); await fpInit(); hawkHands(); window.__chMs = performance.now() - tc; }
   await step(() => { prog(0.93, 'تشكيل الأيدي والأصابع…'); const th0 = performance.now(); for (const ps in HAND_POSES) for (const sd of ['R', 'L']) for (const k of ['vm', 'us']) handMesh(ps, sd, k); window.__handMs = performance.now() - th0; const tg0 = performance.now(); for (const w in WEAPONS) for (const sd of ['R', 'L']) gripHand(w, sd); if (MODELS.kar98.kar) gripHand('kar98', 'B'); for (const w in WEAPONS) if (MODELS[w].hands && MODELS[w].hands.LH) gripHand(w, 'LH'); for (const k in UGS) if (MODELS[k].ugs) gripHand(k, 'M'); window.__gripMs = performance.now() - tg0; });
   await step(() => { prog(0.96, 'تسجيل أصوات الأسلحة…'); });
   await step(() => { const ta = performance.now(); audioInit(); window.__audMs = performance.now() - ta; });
-  prog(0.98, 'إشعال النار في المعسكر…'); await Promise.race([campInit(), new Promise(r => setTimeout(r, 30000))]);
+  prog(0.98, 'إشعال النار في المعسكر…'); await Promise.all([Promise.race([campInit(), new Promise(r => setTimeout(r, 30000))]), charHold(20000)]);
   await step(() => { prog(1, 'جاهز'); });
   await cloudWait(); gyroApply(); await fsGate(); IN.sens = GAME.opts.sens; AU.vol = GAME.opts.vol; audioVol(); applyQuality();
   buildMenu(); initInput();
