@@ -22035,7 +22035,7 @@ async function loadEnter() {
   audioInit(); IN.sens = GAME.opts.sens; if (IS_TOUCH) reqFS(); else lockPointer();   // while the tap still counts for the browser
   loadShow(wantMap()); await new Promise(r => requestAnimationFrame(() => setTimeout(r, 40))); const arms = armHold();
   if (wantMap() !== MAPS.cur) await new Promise(r => switchMapThen(wantMap(), r)); else await loadHold();
-  LDS.on = true; await arms; LDS.on = false;
+  LDS.on = true; await Promise.all([arms, charHold(12000)]); LDS.on = false;
   if (GAME.mode === 'online' && !NET.active) { if (document.pointerLockElement) document.exitPointerLock(); showScr('menu'); return; }   // the room went away meanwhile
   if (IS_TOUCH) campFree(); LDS.go = true; try { beginPlay(true); } finally { LDS.go = false; }
 }
@@ -22434,7 +22434,7 @@ window.addEventListener('pagehide', () => { if (CLOUD.timer) cloudSave(0); });
 // ground and the trees) and the eye can drift a little. The character and the weapon are the game's own models, drawn by the
 // game's own shaders under the fire's light, so new models and new shaders show up here by themselves.
 // the menu's files carry a piece of their own content in the name, so a changed one is never taken from a cache
-const MFILES = {"camp.json":"camp.da11c142.json","depth.json":"depth.12914a79.json","ember.webp":"ember.1ce5cb8a.webp","fire.mp3":"fire.f36a71eb.mp3","fire.webp":"fire.caaf34ce.webp","flame.webp":"flame.e24715bb.webp","load_camp.webp":"load_camp.65789ec5.webp","load_hurtgen.webp":"load_hurtgen.bfb05664.webp","load_hurtgen_s.webp":"load_hurtgen_s.d1289610.webp","load_market.webp":"load_market.ebcac497.webp","load_market_s.webp":"load_market_s.eea2bf66.webp","load_range.webp":"load_range.e863235e.webp","load_range_s.webp":"load_range_s.c94abf5e.webp","load_village.webp":"load_village.ffc6670d.webp","load_village_s.webp":"load_village_s.e4d90e49.webp","mix.webp":"mix.04912b54.webp","moon.webp":"moon.e14455a3.webp"}, mfile = (n) => 'menu/' + (MFILES[n] || n);
+const MFILES = {"camp.json":"camp.da11c142.json","depth.json":"depth.12914a79.json","ember.webp":"ember.1ce5cb8a.webp","fire.mp3":"fire.f36a71eb.mp3","fire.webp":"fire.caaf34ce.webp","flame.webp":"flame.e24715bb.webp","load_camp.webp":"load_camp.65789ec5.webp","load_hurtgen.webp":"load_hurtgen.bfb05664.webp","load_hurtgen_s.webp":"load_hurtgen_s.d1289610.webp","load_market.webp":"load_market.ebcac497.webp","load_market_s.webp":"load_market_s.eea2bf66.webp","load_range.webp":"load_range.be8b1bce.webp","load_range_s.webp":"load_range_s.1192535c.webp","load_village.webp":"load_village.c61464c6.webp","load_village_s.webp":"load_village_s.9dd8ef38.webp","mix.webp":"mix.04912b54.webp","moon.webp":"moon.e14455a3.webp"}, mfile = (n) => 'menu/' + (MFILES[n] || n);
 const CAMPK = {
   asp: 2.8, fov: 31 * PI / 180, eye: [0.10, 1.18, 4.55], pitch: Math.atan2(-0.16, 4.55),
   hero: [0, 0, 0], yaw: PI - 0.42, mid: 0.43,           // mid: the part of the picture that is kept in the middle of the free space
@@ -22866,6 +22866,8 @@ function armsShow(k, ok) {
 }
 // ---- characters: whoever is in CHARS; each card carries a picture taken from the real model ----
 const charList = () => typeof CHARS !== 'undefined' && CHARS.length ? CHARS : [{ id: 'us', ar: 'الجندي', d: 'مشاة أمريكي بخوذة M1 وبدلة الميدان' }];
+// the chosen character's files: wait for them, but not for ever (until they are here the soldier stands in)
+function charHold(ms) { const c = charList().find(q => q.id === campChar()); return !c || !c.load || !c.ready || c.ready() ? Promise.resolve() : Promise.race([Promise.resolve(c.load()).catch(() => { }), new Promise(r => setTimeout(r, ms))]); }
 function charCards() {
   const box = $('cList'), cur = campChar(); box.textContent = '';
   for (const c of charList()) {
@@ -22941,7 +22943,7 @@ async function boot() {
   await step(() => { prog(0.93, 'تشكيل الأيدي والأصابع…'); const th0 = performance.now(); for (const ps in HAND_POSES) for (const sd of ['R', 'L']) for (const k of ['vm', 'us']) handMesh(ps, sd, k); window.__handMs = performance.now() - th0; const tg0 = performance.now(); for (const w in WEAPONS) for (const sd of ['R', 'L']) gripHand(w, sd); if (MODELS.kar98.kar) gripHand('kar98', 'B'); for (const w in WEAPONS) if (MODELS[w].hands && MODELS[w].hands.LH) gripHand(w, 'LH'); for (const k in UGS) if (MODELS[k].ugs) gripHand(k, 'M'); window.__gripMs = performance.now() - tg0; });
   await step(() => { prog(0.96, 'تسجيل أصوات الأسلحة…'); });
   await step(() => { const ta = performance.now(); audioInit(); window.__audMs = performance.now() - ta; });
-  prog(0.98, 'إشعال النار في المعسكر…'); await Promise.race([campInit(), new Promise(r => setTimeout(r, 30000))]);
+  prog(0.98, 'إشعال النار في المعسكر…'); await Promise.all([Promise.race([campInit(), new Promise(r => setTimeout(r, 30000))]), charHold(20000)]);
   await step(() => { prog(1, 'جاهز'); });
   await cloudWait(); gyroApply(); await fsGate(); IN.sens = GAME.opts.sens; AU.vol = GAME.opts.vol; audioVol(); applyQuality();
   buildMenu(); initInput();
