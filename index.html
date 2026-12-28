@@ -14320,7 +14320,7 @@ void main(){
   col = toneOut(col, uHurt);
   o = vec4(col, alpha);
 }`;
-const GIRL_DATA = 'data/girl.71d7f390e8.json', GIRL_DIR = 'girl1/';
+const GIRL_DATA = 'data/girl.9a0c7a5ae1.json', GIRL_DIR = 'girl1/', GIRL_V = ['', '', 'b'];   // GIRL_V: a repainted sheet gets a new ending, so players fetch it anew
 const GIRL = { ready: false, p: null, ring: [], ri: 0, res: 0 };
 // her files are fetched only when somebody plays her
 function girlLoad() {
@@ -14357,7 +14357,7 @@ async function girlTex(q) {
   if (GIRL.res === want || GIRL.busy === want) return;
   GIRL.busy = want;
   try {
-    const get = (f, half) => async () => { const r = await fetch(GIRL_DIR + f); if (!r.ok) throw new Error('HTTP ' + r.status); const b = await r.blob(); return half ? createImageBitmap(b, Object.assign({ resizeWidth: half, resizeHeight: half, resizeQuality: 'high' }, CH_BMP)) : createImageBitmap(b, CH_BMP); };
+    const get = (f, half) => async () => { const r = await fetch(GIRL_DIR + f.replace(/_(\d)\.jpg$/, (m, i) => `_${i}${GIRL_V[i]}.jpg`)); if (!r.ok) throw new Error('HTTP ' + r.status); const b = await r.blob(); return half ? createImageBitmap(b, Object.assign({ resizeWidth: half, resizeHeight: half, resizeQuality: 'high' }, CH_BMP)) : createImageBitmap(b, CH_BMP); };
     const set = async (k, n, fmt, half) => chTexArray([0, 1, 2].map(i => get(`${k}_${n}_${i}.jpg`, half)), fmt), keep = GIRL.nrm && lite === GIRL.half;
     const dif = await set('dif', want === 4096 ? 4096 : 2048, gl.SRGB8_ALPHA8, lite ? 1024 : 0), nrm = keep ? GIRL.nrm : await set('nrm', 2048, gl.RGBA8, lite ? 1024 : 0), mat = GIRL.mat || await set('mat', 1024, gl.RGBA8, SSL.lite ? 512 : 0);
     if (GIRL.busy !== want) { gl.deleteTexture(dif); if (nrm !== GIRL.nrm) gl.deleteTexture(nrm); return; }   // another quality was picked meanwhile
