@@ -331,16 +331,16 @@ body.touch #fpsC{top:94px;left:9px}
 #scope svg{position:absolute;left:calc(50% + var(--sx));top:calc(50% + var(--sy));width:92vmin;height:92vmin;transform:translate(-50%,-50%)}
 /* reflex: glowing ring-and-dot projected in the window */
 #rfx{position:absolute;display:none;overflow:hidden;pointer-events:none;background:linear-gradient(135deg,rgba(150,180,255,.07),rgba(255,190,140,.05) 60%,rgba(150,180,255,.06))}
-#rfx svg{position:absolute;width:9vmin;height:9vmin;transform:translate(-50%,-50%);filter:drop-shadow(0 0 .5vmin rgba(255,70,40,.9))}
+#rfx svg{position:absolute;width:6.6vmin;height:6.6vmin;transform:translate(-50%,-50%);filter:drop-shadow(0 0 .5vmin rgba(255,70,40,.9))}
 /* Nydar M47: the round window clips a collimated ring-and-dot that stays on the aim point */
 #hco{position:absolute;display:none;overflow:hidden;pointer-events:none}
 #hco i{position:absolute;border-radius:50%;transform:translate(-50%,-50%);background:radial-gradient(circle,#ff3b3f 0 45%,#c4141f 100%);box-shadow:0 0 .35vmin rgba(255,30,40,.75)}
 #nyd{position:absolute;display:none;border-radius:50%;overflow:hidden;pointer-events:none}
 #nyd .gl{position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle at 34% 26%,rgba(215,232,255,.07),transparent 38%),radial-gradient(circle,rgba(0,0,0,0) 74%,rgba(6,12,16,.2) 100%)}
-#nyd .gw{position:absolute;transform:translate(-50%,-50%);overflow:visible;filter:drop-shadow(0 0 .16vmin rgba(255,110,40,.95)) drop-shadow(0 0 .7vmin rgba(255,64,20,.55))}
+#nyd .gw{position:absolute;transform:translate(-50%,-50%);overflow:visible;}
 /* lens sight: dark eyepiece ring around a magnified circle with a post reticle */
 #lns{position:absolute;display:none;border-radius:50%;pointer-events:none;transform:translate(-50%,-50%);
-  box-shadow:inset 0 0 2.6vmin 1.1vmin rgba(0,0,0,.82),0 0 .5vmin .25vmin rgba(4,4,5,.9);
+  box-shadow:inset 0 0 .05em .02em rgba(0,0,0,.82),0 0 .01em .005em rgba(4,4,5,.9);   /* 1em = the glass's width */
   background:radial-gradient(circle at 40% 32%,rgba(200,220,255,.08),transparent 45%)}
 #lns svg{position:absolute;left:50%;top:50%;width:100%;height:100%;transform:translate(-50%,-50%)}
 #scope.on{display:block}
@@ -578,8 +578,8 @@ body.touch #ammo .m{font-size:20px}body.touch #ammo .r{font-size:11px}
   <div id="scope"><div class="gl"></div><svg id="scR" viewBox="-100 -100 200 200"></svg><div class="sh"></div></div>
   <div id="rfx"><svg viewBox="-20 -20 40 40"><circle r="11" fill="none" stroke="#ff5a36" stroke-width="1.6"/><circle r="1.7" fill="#ff7a52"/><path d="M0 -11v-4M0 11v4M-11 0h-4M11 0h4" stroke="#ff5a36" stroke-width="1.4"/></svg></div>
   <div id="hco"><i></i></div>
-  <div id="nyd"><div class="gl"></div><svg class="gw" viewBox="-50 -50 100 100"><circle r="18" fill="none" stroke="#ffa06a" stroke-width="2.1"/><circle r="2.9" fill="#ffb58a"/></svg></div>
-  <div id="lns"><svg viewBox="-100 -100 200 200"><path d="M-3 100L3 100L3 6L0 0L-3 6Z" fill="#0b0b0b"/><path d="M-100 0H-14M14 0H100" stroke="#0b0b0b" stroke-width="1.6"/><circle r="1.6" fill="#ffae4a"/></svg></div>
+  <div id="nyd"><div class="gl"></div><svg class="gw" viewBox="-60 -60 120 120"><defs><radialGradient id="nyg"><stop offset="0" stop-color="#fffcd4"/><stop offset=".12" stop-color="#f7f0a4"/><stop offset=".3" stop-color="#ddd46e" stop-opacity=".62"/><stop offset=".6" stop-color="#c4ba50" stop-opacity=".22"/><stop offset="1" stop-color="#b8ac3c" stop-opacity="0"/></radialGradient></defs><circle r="46" fill="none" stroke="#cec78c" stroke-opacity=".84" stroke-width="6.6"/><circle r="30" fill="url(#nyg)"/></svg></div>
+  <div id="lns"><svg viewBox="-100 -100 200 200"><path d="M-4 100L4 100L4 8L0 0L-4 8Z" fill="#0b0b0b"/><path d="M-100 0H-16M16 0H100" stroke="#0b0b0b" stroke-width="2.4"/><circle r="2.8" fill="#ffae4a"/></svg></div>
   <div id="xh"><i class="a"></i><i class="b"></i><i class="c"></i><i class="d"></i><i class="dot"></i></div><div id="xd"></div>
   <div id="hm"><i style="transform:rotate(45deg)"></i><i style="transform:rotate(135deg)"></i><i style="transform:rotate(225deg)"></i><i style="transform:rotate(315deg)"></i></div>
   <div id="dmg"></div>
@@ -9307,8 +9307,25 @@ function opticMesh(wk, ok) {
   return OPTIC_MESH[key] || (OPTIC_MESH[key] = buildOptic(ok, ax));
 }
 function buildOpticMeshes() { for (const w in WEAPON_OPTICS) for (const o of WEAPON_OPTICS[w]) opticMesh(w, o); }
-// aiming parameters for a weapon + optic: where the sight line is, how far the eye sits, zoom and handling
+// ---- the aimed view, as in Call of Duty: Vanguard (the person's pictures, 2026-12-29) ----
+// The eye no longer sits just behind the glass but behind the whole gun: the view starts at the back edge of the weapon, the
+// receiver runs away up the middle, and the sight stands small and complete over it. One eye point per weapon for the irons and
+// every sight (the sniper scopes, PU and x4, and the guns fired at arm's length keep their own).
+//   eye: how far behind the weapon's origin the eye is [m] (larger = further back) · lens: the view-model lens [rad]
+//   (smaller = the gun and its sight larger, without moving the eye) · by: a sight that wants its own
+const AIMV = {
+  thompson: { eye: 0.38, lens: 0.55 },
+  mp40: { eye: 0.36, lens: 0.5 },
+  garand: { eye: 0.36, lens: 0.42, by: { iron: { eye: 0.24, lens: 0.5 }, lens: { lens: 0.36 } } },   // the irons nearer: further back the thumb over the stock fills the foot of the view
+  kar98: { eye: 0.37, lens: 0.42, by: { iron: null, lens: { lens: 0.36 } } },                         // its irons were already seen from behind the bolt
+};
 function adsParams(wk, ok) {
+  const p = adsParams0(wk, ok), V = AIMV[wk]; if (!V || p.scope || V.by && V.by[p.ok] === null) return p;
+  const v = V.by && V.by[p.ok] ? Object.assign({}, V, V.by[p.ok]) : V;
+  p.adsZ = -v.eye; p.lens = v.lens; return p;
+}
+// aiming parameters for a weapon + optic: where the sight line is, how far the eye sits, zoom and handling
+function adsParams0(wk, ok) {
   const w = WEAPONS[wk], mdl = MODELS[wk], o = OPTICS[ok];
   if (ok === 'nydar' && NYM.S && NY_MOUNT[wk] && mdl) {
     const N = NY_MOUNT[wk];
@@ -11785,7 +11802,7 @@ function grenDraw(m, held, o = {}) {
 // on show in the weapon browser: the grenade with its lever, and a sight on its weapon, in full
 function armShow(k, ok, m, far, add) {
   if (k === 'grenade') { const S = GREN.S; if (!S || far || !armReady(S)) return add(MODELS.grenade, m); for (const a of S.H.pages) add(S.parts[a], m); return add(S.parts.lever, S.piv.lever ? m4mul(m, m4trs(S.piv.lever, 0, 0, 0)) : m); }
-  const om = MODELS[k].rail && opticMesh(k, ok); if (!om) return; const M = m4mul(m, m4trs(opticAt(k, ok), 0, 0, 0));
+  const om = MODELS[k].rail && opticMesh(k, ok); if (!om) return; const M = m4mul(m, m4trs(opticAt(k, ok), 0, 0, 0)); opticBlock(k, ok, m, add);
   if (!om.arm || far || !armReady(om.arm)) return add(om.body, M);
   const P = om.arm.parts, [b, , g] = ARMO[om.k]; add(P[b], M); if (om.k === 'lens') add(P.lnB, M); add(P[g], M, 'glass');
 }
@@ -11802,8 +11819,20 @@ function armModels() {
 // Same sight lines, same windows, same distance to the eye as before, so aiming with them is unchanged. at: how far the mount
 // stands from the rail's middle (on the Thompson the short tube ahead of the rear sight, which would otherwise fill the view; on the
 // Garand the x4 to the left, as on the real one, so that the clip goes in past it).
-const ARMO = { reflex: ['rx', 'farRx', 'rxG'], lens: ['lnA', 'farLn', 'lnG'], scope4: ['sc', 'farSc', 'scG'], at: { thompson: { lens: [0, 0, -0.055] }, garand: { scope4: [-0.018, -0.004, -0.05] } } };
+const ARMO_RISE = 0.011;   // the Thompson's short tube stands this much higher, on a block (opticBlock), so that the rear sight stays under its glass
+const ARMO = { reflex: ['rx', 'farRx', 'rxG'], lens: ['lnA', 'farLn', 'lnG'], scope4: ['sc', 'farSc', 'scG'], at: { thompson: { lens: [0, ARMO_RISE, -0.055] }, garand: { scope4: [-0.018, -0.004, -0.05] } } };
 function opticAt(wk, ok) { const r = MODELS[wk].rail, d = ARMS.S.optics && ARMO.at[wk] && ARMO.at[wk][ok]; return d ? vadd(r, d) : r; }
+// the block under a raised sight: push(mesh, matrix), M the weapon's
+const OPTIC_BLOCK = {};
+function opticBlock(wk, ok, M, push) {
+  if (wk !== 'thompson' || ok !== 'lens' || !ARMS.S.optics) return;
+  if (!OPTIC_BLOCK.m) {
+    const g = new Geo(), B = { l: L.GUNMETAL, c: hexLin(0x2e3033) }, h = ARMO_RISE;
+    g.rbox(-0.0098, -h - 0.001, -0.033, 0.0098, 0.001, 0.029, 4, B); g.rbox(-0.0125, -h - 0.001, -0.036, 0.0125, -h + 0.003, 0.032, 4, B);
+    OPTIC_BLOCK.m = g.build();
+  }
+  push(OPTIC_BLOCK.m, m4mul(M, m4trs(opticAt(wk, ok), 0, 0, 0)));
+}
 function armOptics(S) {
   S.glass = {};
   for (const [k, o, c] of [['rxG', 0.10, [0.5, 0.62, 0.6]], ['lnG', 0.86, [0.22, 0.25, 0.42]], ['scG', 0.93, [0.2, 0.22, 0.36]]]) {
@@ -11811,10 +11840,10 @@ function armOptics(S) {
   }
   for (const k of ['reflex', 'lens', 'scope4']) OPTIC_MESH['arm_' + k] = { arm: S, k, body: S.parts[ARMO[k][1]], glass: null };
 }
-// the eye right behind the short tube sees its eyepiece only: the tube ahead of it would close the view the lens opens
+// aimed, the short tube is its eyepiece only: the tube ahead of it would close the view the lens opens
 function armOpticDraw(om, m) {
   const P = om.arm.parts, [b, f, g] = ARMO[om.k], a = PLY.ads;
-  if (!armReady(om.arm)) { if (om.k !== 'lens' || a < 0.85) DYN.push({ mesh: P[f], m, vm: true }); return; }
+  if (!armReady(om.arm)) { DYN.push({ mesh: P[f], m, vm: true }); return; }
   DYN.push({ mesh: P[b], m, vm: true }); if (om.k === 'lens' && a < 0.85) DYN.push({ mesh: P.lnB, m, vm: true });
   if (om.k !== 'lens' || a < 0.6) DYN.push({ mesh: P[g], m, vm: true, blend: true, noShadow: true, alphaK: om.k === 'reflex' ? 1 - 0.55 * smooth(clamp((a - 0.5) / 0.4, 0, 1)) : 1 });
 }
@@ -12474,8 +12503,8 @@ function drawSoldier(e, opt = {}) {
   if (opt.legsOnly) return;
   if (!e.rag && e.gunM && !opt.noGun && MODELS[e.weapon].ug) karPushTP(e, e.gunM, tint, so);
   else if (e.rag && e.rag.gun && MODELS[e.weapon].ug) karPushTP(e, e.rag.gun.m, tint, false);
-  else if (!e.rag && e.gunM && !opt.noGun) { const mdl = MODELS[e.weapon]; DYN.push({ mesh: mdl.bodyTP || mdl.body, m: e.gunM, tint, shadowOnly: so }); const ok_ = e.isPlayer ? curOptic() : e.optic, om = mdl.rail && opticMesh(e.weapon, ok_); if (om) DYN.push({ mesh: om.body, m: m4mul(e.gunM, m4trs(opticAt(e.weapon, ok_), 0, 0, 0)), tint, shadowOnly: so }); if (ok_ === 'nydar') nydarTP(e.weapon, e.gunM, tint, so); if (!(e.reloadT > 0.2 && e.reloadT < 0.8) && !mdl.clipOnlyReload) DYN.push({ mesh: mdl.mag, m: e.gunM, tint, shadowOnly: so }); if (mdl.bolt) DYN.push({ mesh: mdl.bolt, m: m4mul(e.gunM, m4trs(mdl.boltAt, 0, 0, 0)), tint, shadowOnly: so }); }
-  else if (e.rag && e.rag.gun) { const mdl = MODELS[e.weapon]; DYN.push({ mesh: mdl.bodyTP || mdl.body, m: e.rag.gun.m, tint }); { const ok_ = e.isPlayer ? curOptic() : e.optic, om = mdl.rail && opticMesh(e.weapon, ok_); if (om) DYN.push({ mesh: om.body, m: m4mul(e.rag.gun.m, m4trs(opticAt(e.weapon, ok_), 0, 0, 0)), tint }); if (ok_ === 'nydar') nydarTP(e.weapon, e.rag.gun.m, tint, false); } DYN.push({ mesh: mdl.mag, m: e.rag.gun.m, tint }); if (mdl.bolt) DYN.push({ mesh: mdl.bolt, m: m4mul(e.rag.gun.m, m4trs(mdl.boltAt, 0, 0, 0)), tint }); }
+  else if (!e.rag && e.gunM && !opt.noGun) { const mdl = MODELS[e.weapon]; DYN.push({ mesh: mdl.bodyTP || mdl.body, m: e.gunM, tint, shadowOnly: so }); const ok_ = e.isPlayer ? curOptic() : e.optic, om = mdl.rail && opticMesh(e.weapon, ok_); if (om) DYN.push({ mesh: om.body, m: m4mul(e.gunM, m4trs(opticAt(e.weapon, ok_), 0, 0, 0)), tint, shadowOnly: so }); if (om) opticBlock(e.weapon, ok_, e.gunM, (mesh, m) => DYN.push({ mesh, m, tint, shadowOnly: so })); if (ok_ === 'nydar') nydarTP(e.weapon, e.gunM, tint, so); if (!(e.reloadT > 0.2 && e.reloadT < 0.8) && !mdl.clipOnlyReload) DYN.push({ mesh: mdl.mag, m: e.gunM, tint, shadowOnly: so }); if (mdl.bolt) DYN.push({ mesh: mdl.bolt, m: m4mul(e.gunM, m4trs(mdl.boltAt, 0, 0, 0)), tint, shadowOnly: so }); }
+  else if (e.rag && e.rag.gun) { const mdl = MODELS[e.weapon]; DYN.push({ mesh: mdl.bodyTP || mdl.body, m: e.rag.gun.m, tint }); { const ok_ = e.isPlayer ? curOptic() : e.optic, om = mdl.rail && opticMesh(e.weapon, ok_); if (om) DYN.push({ mesh: om.body, m: m4mul(e.rag.gun.m, m4trs(opticAt(e.weapon, ok_), 0, 0, 0)), tint }); if (om) opticBlock(e.weapon, ok_, e.rag.gun.m, (mesh, m) => DYN.push({ mesh, m, tint })); if (ok_ === 'nydar') nydarTP(e.weapon, e.rag.gun.m, tint, false); } DYN.push({ mesh: mdl.mag, m: e.rag.gun.m, tint }); if (mdl.bolt) DYN.push({ mesh: mdl.bolt, m: m4mul(e.rag.gun.m, m4trs(mdl.boltAt, 0, 0, 0)), tint }); }
 }
 // the Kar98k in a soldier's hands (or dropped): its parts, the scope or a rail optic
 function karPushTP(e, M, tint, so) {
@@ -19142,6 +19171,7 @@ function tkBuild() {
 //   k how much of the springs' jump is seen · cap its limit in screen heights: [fastest guns, slow ones] · back the limit of
 //   the push towards the eye (how much larger the sight may get) · up / down when in the cycle it is up (snap [s] at the
 //   latest), and falls · T the cycles [s] the caps belong to
+const NYDOT = 0.0283;   // the Nydar's mark over the screen height; its ring is 0.0217 of it across
 const SIGHTK = { k: 0.6, cap: [0.013, 0.04], back: 0.4, up: 0.3, snap: 0.035, down: [0.4, 0.92], T: [0.07, 0.36] };
 // P: the pose [x, y, z, yaw, pitch, roll] with the recoil K in it; gives the pose back, VM.sightD = the jump (screen heights)
 function sightLock(P, K, ap, ws) {
@@ -19165,7 +19195,7 @@ function updateViewmodel(dt, now) {
   const w = wCur(), mdl = MODELS[PLY.cur], ws = PLY.ws, a = smooth(PLY.ads);
   // the hip lens: 0.72 rad, or the weapon's own, eased across a weapon change (made while the weapon is down out of view)
   VM.fovH = damp(VM.fovH ?? (mdl.vmFov || 0.72), mdl.vmFov || 0.72, 8, dt);
-  VM.fov = lerp(VM.fovH, puOn() ? PUC.vmFov : mdl.vmFovA || 0.7, a);   // narrow view-model lens (≈65° horizontal, as in CoD WWII): the weapon reads big and undistorted
+  VM.fov = lerp(VM.fovH, puOn() ? PUC.vmFov : curAds().lens || mdl.vmFovA || 0.7, a);   // narrow view-model lens (≈65° horizontal, as in CoD WWII): the weapon reads big and undistorted
   // sway from look
   VM.sway[0] = damp(VM.sway[0], clamp(VM.lastLook[0] * 1.6, -0.05, 0.05), 9, dt); VM.sway[1] = damp(VM.sway[1], clamp(VM.lastLook[1] * 1.6, -0.05, 0.05), 9, dt);
   const lo = puLoose(a), swk = (1 - a * 0.95) * lo * (mdl.vmSwayK ? mdl.vmSwayK() : 1);
@@ -19183,7 +19213,7 @@ function updateViewmodel(dt, now) {
   VM.spr = clamp((VM.spr || 0) + VM.sprV * dt, -0.1, 1.12);
   const s = Math.max(0, VM.spr) * (1 - a), sIn = clamp(VM.spr, 0, 1);
   VM.hipK = damp(VM.hipK || 0, !mdl.bow && now - PLY.lastFire < 0.4 ? 1 - a : 0, now - PLY.lastFire < 0.4 ? 14 : 5, dt);   // fired from the hip on the move: the hands steady the gun's swing, then let it go again
-  const pu = puOn(), vbk = (mdl.vmBobK ? mdl.vmBobK() : 1) * lo * lerp(1, HIP_STEADY.bob, VM.hipK), ba = PLY.bobAmp * (1 - a * 0.88) * (1 - 0.85 * sIn) * vbk, ph = PLY.gait - 0.28, sc = Math.pow(Math.abs(Math.cos(ph)), 0.7);
+  const pu = puOn(), vbk = (mdl.vmBobK ? mdl.vmBobK() : 1) * lo * lerp(1, HIP_STEADY.bob, VM.hipK) * (ap.lens ? lerp(1, Math.tan(ap.lens / 2) / Math.tan(0.35), a) : 1), ba = PLY.bobAmp * (1 - a * 0.88) * (1 - 0.85 * sIn) * vbk, ph = PLY.gait - 0.28, sc = Math.pow(Math.abs(Math.cos(ph)), 0.7);
   pos = vadd(pos, [Math.sin(ph) * 0.012 * ba, (sc - 0.6) * 0.016 * ba, 0]);
   yaw += Math.sin(ph) * 0.022 * ba; roll += Math.sin(ph) * 0.028 * ba; pitch += (sc - 0.6) * 0.03 * ba;
   // inertia: weapon lags behind body acceleration
@@ -19292,9 +19322,9 @@ function updateViewmodel(dt, now) {
     if (ap.ok === 'hcog') { const hm = hcogDraw(PLY.cur, wm, (mesh, m, glow) => DYN.push({ mesh, m, vm: true, emis: glow })); if (hm) VM.optScr = opticScreen(hm, ap); }
     const om = opticMesh(PLY.cur, ap.ok);
     if (om) {
-      const mm = m4mul(wm, m4trs(opticAt(PLY.cur, ap.ok), 0, 0, 0));
+      const mm = m4mul(wm, m4trs(opticAt(PLY.cur, ap.ok), 0, 0, 0)); opticBlock(PLY.cur, ap.ok, wm, (mesh, m) => DYN.push({ mesh, m, vm: true }));
       if (om.arm) armOpticDraw(om, mm);
-      else if (ap.ok !== 'lens' || PLY.ads < 0.85) DYN.push({ mesh: om.body, m: mm, vm: true });   // fully aimed, the eyepiece overlay replaces the tube
+      else DYN.push({ mesh: om.body, m: mm, vm: true });
       if (om.glass && (ap.ok !== 'lens' || PLY.ads < 0.6)) DYN.push({ mesh: om.glass, m: mm, vm: true, emis: 0.25 });
       VM.optScr = opticScreen(mm, ap);
     }
@@ -21725,7 +21755,7 @@ function gunIcon(k, ok) {
     }
     const L = [], add = (mesh, m) => { if (mesh) L.push({ mesh, m }); };
     if (mdl.ug) mdl.ugDraw(add, IDM, { optic: ok, tp: true, reloadT: 0, icon: true }); else add(mdl.bodyTP || mdl.body, IDM);
-    const om = mdl.rail && opticMesh(k, ok); if (om) add(om.body, m4trs(opticAt(k, ok), 0, 0, 0));
+    const om = mdl.rail && opticMesh(k, ok); if (om) { add(om.body, m4trs(opticAt(k, ok), 0, 0, 0)); opticBlock(k, ok, IDM, add); }
     if (ok === 'nydar') nydarDraw(k, IDM, (mesh, m) => add(mesh, m));
     if (ok === 'hcog') hcogDraw(k, IDM, (mesh, m) => add(mesh, m), true);
     // side view from +x: screen right = -z (the muzzle), up = +y
@@ -21817,15 +21847,15 @@ function hudUpdate(dt) {
   const ny = $('nyd'), nyA = clamp((PLY.ads - 0.35) / 0.4, 0, 1);
   if (os && os.kind === 'nydar' && nyA > 0) {
     // the window is drawn where the glass projects; the reticle rides in its middle (sightLock keeps that on the aim point
-    // whenever a round can leave), at a fixed angular size (the model's ring-and-dot reticle plate, enlarged a little to read clearly at speed)
+    // whenever a round can leave). Size and colour measured on the person's Vanguard pictures: see NYDOT
     const W_ = innerWidth, H_ = innerHeight, rx = os.rx * W_, ry = os.ry * H_, x0 = os.cx * W_ - rx, y0 = os.cy * H_ - ry;
     ny.style.display = 'block'; ny.style.left = x0 + 'px'; ny.style.top = y0 + 'px'; ny.style.width = 2 * rx + 'px'; ny.style.height = 2 * ry + 'px';
-    const gw = ny.lastChild, sz = H_ * 0.125 / (2 * Math.tan((CAM.fovY || 1) / 2));
+    const gw = ny.lastChild, sz = H_ * NYDOT;
     gw.style.left = rx + 'px'; gw.style.top = ry + 'px'; gw.style.width = gw.style.height = sz + 'px'; ny.style.opacity = nyA;
   } else ny.style.display = 'none';
   if (os && os.kind === 'lens' && adsA > 0) {
     const r = os.r * innerWidth; ln.style.display = 'block'; ln.style.left = os.cx * innerWidth + 'px'; ln.style.top = os.cy * innerHeight + 'px';
-    ln.style.width = ln.style.height = 2 * r + 'px'; ln.style.opacity = adsA;
+    ln.style.width = ln.style.height = ln.style.fontSize = 2 * r + 'px'; ln.style.opacity = adsA;
   } else ln.style.display = 'none';
   // vignette / hurt
   const hurt = e.alive ? clamp(1 - e.hp / (e.hpMax || 100), 0, 1) : 0.6;
