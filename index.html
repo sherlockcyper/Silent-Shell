@@ -16970,21 +16970,37 @@ const curAds = () => { const k = PLY.cur + ':' + curOptic(); if (PLY.apK !== k) 
 
 // ===== aim assist (light, as console shooters do it): never aims for the player, only helps him stay on a target =====
 // slow: look sensitivity eases off while the crosshair is over an enemy (strongest at his centre);
-// stick: while the player is looking or moving, the view follows part of the enemy's motion across the screen;
-// pull: a gentle drift toward the enemy's chest, only while aiming down sights and actively looking or moving;
-// snap: pressing aim with an enemy just off the crosshair turns part of the way onto him (0.16 s).
+// stick: while the player is looking or moving, the view follows part of the enemy's motion across the screen. It follows
+// the spot the crosshair is on (aaOff), not his chest: walking up to a man aimed at in the head must not lower the sights;
+// snap: pressing aim with the crosshair just beside an enemy turns part of the way to the nearest edge of his body (0.16 s);
+// a crosshair already on him, wherever it is, is left alone.
+// NEVER draw the view toward the chest or any other chosen point: the player picks the spot (the person's report,
+// 2026-12-29: aimed at the head, every sight slid by itself to the middle of the body; the old "pull" did it, removed).
 // Only enemies in plain sight and range; levels: off / light (default) / medium (GAME.opts.aimAssist).
 // Only while aiming: firing from the hip gets no help at all (the person's decision, 2026-12-26). Slow and stick come in
 // with the sights (PLY.ads) and reach their full value once aimed.
 const AIM_ASSIST = {
-  light: { slow: 0.2, stick: 0.4, pull: 0.9, snap: 0.4, snapDeg: 5 },
-  med: { slow: 0.32, stick: 0.6, pull: 1.6, snap: 0.6, snapDeg: 7 },
+  light: { slow: 0.2, stick: 0.4, snap: 0.4, snapDeg: 5 },
+  med: { slow: 0.32, stick: 0.6, snap: 0.6, snapDeg: 7 },
 };
 const aaEnemy = (o) => o !== PLY.ent && o.alive && ((GAME.mode !== 'pvp' && !netTdm()) || o.team !== PLY.ent.team);
 function aaPoint(o, dt) {
   const t = chestOf(o);
   if (!o.aaP || vdist2(o.aaP, t) > 4) o.aaP = t.slice(); else { const k = 1 - Math.exp(-18 * dt); for (let i = 0; i < 3; i++) o.aaP[i] += (t[i] - o.aaP[i]) * k; }
   return o.aaP;
+}
+// where the crosshair is on him, from his steady chest point c: sideways and up, metres, on the upright plane through him that
+// faces the player, held to his outline (a head's width at the top, his shoulders' below). on: it was inside the outline
+function aaOff(o, c) {
+  const e = CAM.p, dx = c[0] - e[0], dz = c[2] - e[2], dh = Math.max(0.3, Math.hypot(dx, dz)), a = angWrap(PLY.yaw - Math.atan2(-dx, -dz)), h = o.body.h;
+  const s = -Math.tan(clamp(a, -1.2, 1.2)) * dh, u = e[1] + Math.tan(PLY.pitch) * dh / Math.max(0.3, Math.cos(a)) - c[1], lo = 0.1 - h * 0.72, hi = h * 0.28;
+  const up = clamp(u, lo, hi), wd = up > hi - 0.3 ? 0.13 : 0.24, side = clamp(s, -wd, wd);
+  return { side, up, on: up === u && side === s };
+}
+// the yaw and pitch that put the crosshair on that spot of him
+function aaDir(f, c) {
+  const e = CAM.p, dx = c[0] - e[0], dz = c[2] - e[2], dh = Math.max(0.3, Math.hypot(dx, dz));
+  return { yaw: Math.atan2(-dx, -dz) - Math.atan(f.side / dh), pitch: Math.atan2(c[1] + f.up - e[1], Math.hypot(dh, f.side)) };
 }
 function aimAssistPre(dt) {
   const L = AIM_ASSIST[GAME.opts.aimAssist ?? 'light'], A = PLY.aa || (PLY.aa = { prev: null, snap: null, ads0: false });
@@ -17004,7 +17020,7 @@ function aimAssistPre(dt) {
     const cone = Math.min(0.175, Math.atan(0.75 / dist) + 0.012);
     if (err > cone * 1.6 || (best && err / cone > best.err / best.cone)) continue;
     if (!losClear(eye, c) && !(o.J && o.J.head && losClear(eye, o.J.head))) continue;
-    best = { o, yaw, pitch, dy, dp, err, cone, dist };
+    best = { o, c, err, cone };
   }
   out.tgt = best;
   // the slow-down is for thumbs only: a mouse is precise enough on its own, and a mouse that drags over an enemy feels heavy
@@ -17023,27 +17039,19 @@ function aimAssistPost(dt, aa, looked) {
   const ads = smooth(PLY.ads), b = PLY.ent.body, moving = Math.hypot(b.v[0], b.v[2]) > 0.5, active = moving || GAME.now - (A.lookAt ?? -9) < 0.2;
   // snap on pressing aim
   const adsNow = !!IN.adsHeld;
-  if (adsNow && !A.ads0 && T && T.err < L.snapDeg * PI / 180) A.snap = { o: T.o, t: 0 };
+  if (adsNow && !A.ads0 && T && T.err < L.snapDeg * PI / 180) { const f = aaOff(T.o, T.c); if (!f.on) A.snap = { o: T.o, t: 0, f }; }
   A.ads0 = adsNow;
   if (A.snap) {
     A.snap.t += dt;
     if (!T || T.o !== A.snap.o || A.snap.t > 0.16 || !adsNow) A.snap = null;
-    else { const f = 1 - Math.pow(1 - L.snap, dt / 0.16); PLY.yaw += angWrap(T.yaw - PLY.yaw) * f; PLY.pitch += (T.pitch - PLY.pitch) * f; }
+    else { const f = 1 - Math.pow(1 - L.snap, dt / 0.16), d = aaDir(A.snap.f, T.c); PLY.yaw += angWrap(d.yaw - PLY.yaw) * f; PLY.pitch += (d.pitch - PLY.pitch) * f; }
   }
-  if (T && T.err < T.cone) {
-    const w = 1 - T.err / T.cone;
-    // stick: follow part of his motion across the view since last frame (his strafing, or the player's own)
-    if (A.prev && A.prev.o === T.o && active) {
-      const k = L.stick * ads * smooth(Math.min(1, w * 1.5));
-      PLY.yaw += clamp(angWrap(T.yaw - A.prev.yaw), -0.02, 0.02) * k; PLY.pitch += clamp(T.pitch - A.prev.pitch, -0.02, 0.02) * k;
-    }
-    // pull: gentle, aimed only, and only while the player is doing something
-    if (active && ads > 0.5) {
-      const r = Math.min(1, L.pull * ads * w * dt);
-      PLY.yaw += angWrap(T.yaw - PLY.yaw) * r; PLY.pitch += (T.pitch - PLY.pitch) * r;
-    }
+  // stick: follow part of the motion across the view, since last frame, of the spot aimed at (his strafing, or the player's own)
+  if (T && T.err < T.cone && A.prev && A.prev.o === T.o && active) {
+    const k = L.stick * ads * smooth(Math.min(1, (1 - T.err / T.cone) * 1.5)), d = aaDir(A.prev.f, T.c);
+    PLY.yaw += clamp(angWrap(d.yaw - A.prev.yaw), -0.02, 0.02) * k; PLY.pitch += clamp(d.pitch - A.prev.pitch, -0.02, 0.02) * k;
   }
-  A.prev = T ? { o: T.o, yaw: T.yaw, pitch: T.pitch } : null;
+  if (T) { const f = aaOff(T.o, T.c), d = aaDir(f, T.c); A.prev = { o: T.o, f, yaw: d.yaw, pitch: d.pitch }; } else A.prev = null;
 }
 
 // ---- slide: drop into it from a run, glide, steer it a little, get up out of it ----
