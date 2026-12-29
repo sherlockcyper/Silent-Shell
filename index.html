@@ -2317,7 +2317,7 @@ void main(){
     if (k > 1.5) p.z *= mix(1.0, 0.8, q.y*step(aV.z, 1.5)); p *= iB.xyz; vW = iA.xyz + lx*p.x + vec3(0.0, p.y, 0.0) + lz*p.z; vN = lx*n.x + vec3(0.0, n.y, 0.0) + lz*n.z; vH = p.y; vM.y = 0.55;
   }
 #else
-  vec3 q = aPos*iB.xyz, m = aNrm/iB.xyz; if (iE.w != 0.0 || iF.w != 0.0) { float cb = cos(iE.w), sb = sin(iE.w), cc = cos(iF.w), sc = sin(iF.w); q.xy = vec2(cc*q.x - sc*q.y, sc*q.x + cc*q.y); q.yz = vec2(cb*q.y - sb*q.z, sb*q.y + cb*q.z); m.xy = vec2(cc*m.x - sc*m.y, sc*m.x + cc*m.y); m.yz = vec2(cb*m.y - sb*m.z, sb*m.y + cb*m.z); }
+  vec3 q = aPos*iB.xyz, m = aNrm/iB.xyz;
   vW = iA.xyz + lx*q.x + vec3(0.0, q.y, 0.0) + lz*q.z; vN = normalize(lx*m.x + vec3(0.0, m.y, 0.0) + lz*m.z); vH = q.y; vUV = aUV; bool gls = k > 2.5;
   if (aLayer > 0.0) { vM = vec4(uLid, 0.3, 0.75, k); vCol = aCol; }
   else if (aLayer > -1.5) { vM = vec4(-1.0, 0.34, 0.85, k); vCol = aCol; }
@@ -2516,20 +2516,25 @@ function rwGoodsPrep(geo) {
     for (let i = r.i0; i < r.i1; i++) { const it = prod[i], d = cat[it.d], tx = mktGoodsUV(d), dc = mc(d.c); D.set([it.p[0], it.p[1], it.p[2], it.yaw, it.s[0], it.s[1], it.s[2], d.plain ? -1 : g.lay[lay[tx.L]], e[0], e[1], e[2], MKGD.kinds.indexOf(d.k), tx.u0, tx.v0, tx.us, tx.vs, dc[0], dc[1], dc[2], 0, e[3], e[4], e[5], 0], i * F); }
   });
   MKGD.data = D; MKGD.runs = runs; MKGD.prod = prod; MKGD.rw = true; mktGoodsGrid(runs);
+  // the long shelves stand back to back with a board between them: a run knows which way it faces (1: +x, -1: -x) and where its board is
+  { const L = new Map(); for (const r of runs) { const q = Math.round(D[r.i0 * F + 3] / (Math.PI / 2)), s = ((q % 4) + 4) % 4; r.f = s === 1 ? 1 : s === 3 ? -1 : 0; r.b = r.f > 0 ? r.mn[0] : r.mx[0]; if (!r.f) continue; const k = r.f + '|' + Math.round(r.b * 4); let o = L.get(k); if (!o) L.set(k, o = { a: 1e9, z: -1e9, r: [] }); o.a = Math.min(o.a, r.mn[2]); o.z = Math.max(o.z, r.mx[2]); o.r.push(r); }
+    for (const o of L.values()) { const f = o.r[0].f, b = f > 0 ? Math.min(...o.r.map(r => r.b)) : Math.max(...o.r.map(r => r.b)), on = o.z - o.a > 8; for (const r of o.r) { r.f = on ? f : 0; r.b = on ? b : 0; } } }
   // the stand-ins: sorted by cell, round things and boxes apart
-  const cells = new Map(); runs.forEach((r) => { const rd = D[r.i0 * F + 11], round = rd < .5 ? 2 : rd > 2.5 ? 1 : 0, x = Math.floor(r.mn[0] / 8), z = Math.floor((r.mn[2] + 6.22) / 8), k = round + '|' + x + ',' + z; if (!cells.has(k)) cells.set(k, { round, runs: [], mn: [1e9, 1e9, 1e9], mx: [-1e9, -1e9, -1e9] }); const c = cells.get(k); c.runs.push(r); for (let a = 0; a < 3; a++) { c.mn[a] = Math.min(c.mn[a], r.mn[a]); c.mx[a] = Math.max(c.mx[a], r.mx[a]); } });
-  const A = new Float32Array(D.length), map = new Int32Array(prod.length); let n = 0; const list = [...cells.values()].sort((a, b) => a.round - b.round); for (const c of list) { c.first = n; for (const r of c.runs) { A.set(D.subarray(r.i0 * F, r.i1 * F), n * F); for (let i = r.i0; i < r.i1; i++) map[i] = n + i - r.i0; n += r.i1 - r.i0; } c.n = n - c.first; c.runs = null; c.d = 0; }
+  const cells = new Map(); runs.forEach((r) => { const rd = D[r.i0 * F + 11], round = rd < .5 ? 2 : rd > 2.5 ? 1 : 0, x = r.f ? 'b' + r.f + r.b.toFixed(2) : Math.floor(r.mn[0] / 8), z = Math.floor((r.mn[2] + 6.22) / 8), k = round + '|' + x + ',' + z; if (!cells.has(k)) cells.set(k, { round, f: r.f, b: r.b, runs: [], mn: [1e9, 1e9, 1e9], mx: [-1e9, -1e9, -1e9] }); const c = cells.get(k); c.runs.push(r); for (let a = 0; a < 3; a++) { c.mn[a] = Math.min(c.mn[a], r.mn[a]); c.mx[a] = Math.max(c.mx[a], r.mx[a]); } });
+  const A = new Float32Array(D.length); let n = 0; const list = [...cells.values()].sort((a, b) => a.round - b.round); for (const c of list) { c.first = n; for (const r of c.runs) { A.set(D.subarray(r.i0 * F, r.i1 * F), n * F); n += r.i1 - r.i0; } c.n = n - c.first; c.runs = null; c.d = 0; }
   // can: one flat piece; jar and bottle: a strip of four widths; box: front, side, top
   const v = [], x = []; for (let j = 0; j < 4; j++) for (const s of [-1, 1]) v.push(s, j, 0, 0); for (const [a, b] of [[0, 6], [0, 2], [2, 4], [4, 6]]) x.push(a, a + 1, b + 1, a, b + 1, b);
   const nr = x.length, b0 = v.length / 4; for (let f = 0; f < 3; f++) { const o = b0 + f * 4; for (const [p, q] of [[0, 0], [1, 0], [1, 1], [0, 1]]) v.push(p, q, f, 0); x.push(o, o + 1, o + 2, o, o + 2, o + 3); }
   const vao = gl.createVertexArray(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0);
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(x), gl.STATIC_DRAW); const ib = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, ib); gl.bufferData(gl.ARRAY_BUFFER, A, gl.STATIC_DRAW); rwInst(0); gl.bindVertexArray(null);
-  S.far = { vao, ib, list, at: [[nr * 2, x.length - nr], [12, nr - 6], [0, 6]], map }; RWT.list.length = RWT.gone.length = 0;
+  S.far = { vao, ib, list, at: [[nr * 2, x.length - nr], [12, nr - 6], [0, 6]] };
 }
 function rwInst(first) { const s = RWG.F * 4; for (let a = 0; a < 6; a++) { gl.enableVertexAttribArray(5 + a); gl.vertexAttribPointer(5 + a, 4, gl.FLOAT, false, s, first * s + a * 16); gl.vertexAttribDivisor(5 + a, 1); } }
+// goods whose shelf turns its back on the eye are hidden by the board behind them (not from up in the air, over its top)
+const rwBack = (c) => c.f && CAM.p[1] < 1.95 && (CAM.p[0] - c.b) * c.f < 0;
 function rwGoodsFar(S, p, M, eye, far) {
   const G = S.far; if (!G) return; rwInUniforms(p, M, eye); gl.bindVertexArray(G.vao); gl.bindBuffer(gl.ARRAY_BUFFER, G.ib); const st = RW.stat;
-  for (const c of rwOrder(G.list, M, RWL[2], far)) { if (!rwSeen(M, c.mn, c.mx)) continue; rwInst(c.first); const q = G.at[c.round]; gl.drawElementsInstanced(gl.TRIANGLES, q[1], gl.UNSIGNED_SHORT, q[0], c.n); if (st) { st.tris += c.n * q[1] / 3; st.calls++; } }
+  for (const c of rwOrder(G.list, M, RWL[2], far)) { if (rwBack(c) || !rwSeen(M, c.mn, c.mx)) continue; rwInst(c.first); const q = G.at[c.round]; gl.drawElementsInstanced(gl.TRIANGLES, q[1], gl.UNSIGNED_SHORT, q[0], c.n); if (st) { st.tris += c.n * q[1] / 3; st.calls++; } }
 }
 function rwGoodsNear(S, M) {
   if (!RWG.near) {
@@ -2538,7 +2543,6 @@ function rwGoodsNear(S, M) {
   }
   mktGoodsGather(RWG.near, RWG.F); rwInUniforms(P.rwig, M); const st = RW.stat;
   for (const k of MKGD.kinds) { const p = RWG.near[k], n = p.n; if (!n) continue; gl.bindVertexArray(p.mesh.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, p.mesh.count, n); if (st) { st.tris += n * p.mesh.count / 3; st.calls++; } }
-  rwpDraw(M);
 }
 // -- one picture of the hall --
 function rwInDraw() {
@@ -2573,108 +2577,17 @@ function rwEnvMake() {
   gl.activeTexture(gl.TEXTURE8); gl.bindTexture(T, t); gl.generateMipmap(T); gl.texParameteri(T, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(T, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(T, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(T, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); gl.activeTexture(gl.TEXTURE0);
   if (old) gl.deleteTexture(old); S.cube = t; const e = { up: [0, 0, 0], dn: [0, 0, 0] }; if (rwLight(I.at, e)) S.cubeE = Math.max(0.08, (e.up[1] + e.dn[1]) * 0.5);
 }
-// -- the goods react: a bullet or a blast throws them off the shelf --
-// Only for the eye: nothing here stops a bullet, a soldier or a look, and each player's game does it for itself.
-const RWT = { list: [], gone: [], max: 36, maxPhone: 18, mesh: null };
-function rwpReset() {   // every shelf full again
-  RWT.list.length = 0; const S = RW.sets.market, D = MKGD.data; if (S && S.far && D && MKGD.rw) for (const [i, w, h, d] of RWT.gone) rwpSize(S, i, w, h, d); RWT.gone.length = 0; MKGD.key = '';
-}
-function rwpSize(S, i, w, h, d) {
-  const F = RWG.F, o = i * F + 4, D = MKGD.data; D[o] = w; D[o + 1] = h; D[o + 2] = d; MKGD.key = '';
-  gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, S.far.ib); gl.bufferSubData(gl.ARRAY_BUFFER, (S.far.map[i] * F + 4) * 4, D, o, 3);
-}
-const rwpOn = () => MKT.on && MKGD.rw && RW.cur && RW.cur.goods && RW.cur.far;
 // how bright a painted mark or a puff of dust should be where it is (1 = open daylight)
 function rwLit(p, n) {
   if (!RW.cur) return 1; const q = vmad(p, n, 0.25); if (!rwLight(q)) return 1; const l = (c) => c[0] * 0.2126 + c[1] * 0.7152 + c[2] * 0.0722, k = n[1] * 0.5 + 0.5; let e = l(RWA.dn) * (1 - k) + l(RWA.up) * k;
   if (!RW.cur.env.indoor) { const nl = vdot(n, ENV.sunDir); if (nl > 0.02 && !raycast(q, ENV.sunDir, 60, {})) e += l(ENV.sunCol) * nl; } return clamp(Math.pow(e * 1.15 * RW.expo, 0.45), 0.3, 1.12);
 }
-// p where the bullet struck, n the way out, d the way it flew. True = the place is a shelf of goods, not a flat face
-function rwpHit(p, n, d, k = 1) {
-  if (!rwpOn() || vdist(p, CAM.p) > 45) return false;
-  const D = MKGD.data, F = RWG.F, L = MKGD.grid.get(MKGD.gkey(Math.floor(p[0] / 4), Math.floor(p[2] / 4))); if (!L) return false; let shelf = false; const out = vdot(n, d) > 0, a = out ? -0.7 : -0.1, b = out ? 0.1 : 0.7, hit = [];
-  for (const r of L) {
-    const q = MKGD.runs[r]; if (p[0] < q.mn[0] - 0.7 || p[0] > q.mx[0] + 0.7 || p[2] < q.mn[2] - 0.7 || p[2] > q.mx[2] + 0.7 || p[1] < q.mn[1] - 0.4 || p[1] > q.mx[1] + 0.4) continue; shelf = true;
-    for (let i = q.i0; i < q.i1; i++) {
-      const o = i * F, h = D[o + 5]; if (!h) continue; const w = Math.max(D[o + 4], D[o + 6]) * 0.5, x = D[o] - p[0], y = D[o + 1] + h * 0.5 - p[1], z = D[o + 2] - p[2], t = x * d[0] + y * d[1] + z * d[2]; if (t < a || t > b) continue;
-      const ex = x - d[0] * t, ey = y - d[1] * t, ez = z - d[2] * t; if (ex * ex + ez * ez > (w + 0.015) ** 2 || Math.abs(ey) > h * 0.5 + 0.015) continue; hit.push([out ? -t : t, i]);
-    }
-  }
-  hit.sort((x, y) => x[0] - y[0]); hit.slice(0, k > 1 ? 3 : 2).forEach(([, i], j) => rwpThrow(i, p, n, d, j ? 0.6 : 1)); return shelf;
+// true = the bullet struck a shelf of goods, not a flat face: no hole is drawn there, it would hang in the air between them.
+// The goods themselves are only a picture: nothing moves them (the person's wish, 2026-12-29)
+function rwShelf(p) {
+  if (!MKT.on || !MKGD.rw || !RW.cur) return false; const L = MKGD.grid.get(MKGD.gkey(Math.floor(p[0] / 4), Math.floor(p[2] / 4))); if (!L) return false;
+  for (const r of L) { const q = MKGD.runs[r]; if (p[0] > q.mn[0] - 0.7 && p[0] < q.mx[0] + 0.7 && p[2] > q.mn[2] - 0.7 && p[2] < q.mx[2] + 0.7 && p[1] > q.mn[1] - 0.4 && p[1] < q.mx[1] + 0.4) return true; } return false;
 }
-function rwpBlast(c) {
-  if (!rwpOn()) return; const D = MKGD.data, F = RWG.F, got = [];
-  for (let gx = Math.floor((c[0] - 3.4) / 4); gx <= Math.floor((c[0] + 3.4) / 4); gx++) for (let gz = Math.floor((c[2] - 3.4) / 4); gz <= Math.floor((c[2] + 3.4) / 4); gz++) for (const r of MKGD.grid.get(MKGD.gkey(gx, gz)) || []) {
-    const q = MKGD.runs[r]; for (let i = q.i0; i < q.i1; i++) { const o = i * F; if (!D[o + 5]) continue; const e = [D[o] - c[0], D[o + 1] - c[1] + 0.1, D[o + 2] - c[2]], l = Math.hypot(...e); if (l < 3.4) got.push([l * rand(0.7, 1.3), i, e, l]); }
-  }
-  const seen = new Set(); got.sort((a, b) => a[0] - b[0]); for (const [, i, e, l] of got) { if (seen.size >= (R_isPhone() ? 14 : 28)) break; if (seen.has(i)) continue; seen.add(i); const d = vscale(e, 1 / Math.max(l, 0.1)), n = vscale([d[0], 0, d[2]], -1); rwpThrow(i, c, n, d, clamp(2.6 / (0.6 + l), 0.7, 2.2)); }
-}
-function rwpThrow(i, p, n, d, k) {
-  const S = RW.cur, F = RWG.F, D = MKGD.data, o = i * F, w = D[o + 4], h = D[o + 5], dp = D[o + 6]; if (!h) return; const kind = MKGD.kinds[D[o + 11]], c = [D[o], D[o + 1] + h * 0.5, D[o + 2]], yaw = D[o + 3];
-  RWT.gone.push([i, w, h, dp]); const inst = D.slice(o, o + F); rwpSize(S, i, 0, 0, 0);
-  if (kind === 'jar' || (kind === 'bottle' && Math.random() < 0.8)) return rwpShatter(c, n, h, inst);
-  const cap = R_isPhone() ? RWT.maxPhone : RWT.max; if (RWT.list.length >= cap) { let j = RWT.list.findIndex(b => b.rest && !boxInView(CAM.vp, vadd(b.c, [-0.2, -0.2, -0.2]), vadd(b.c, [0.2, 0.2, 0.2]))); if (j < 0) j = 0; RWT.list.splice(j, 1); }
-  const m = clamp(0.14 / Math.max(w, h, dp), 0.45, 1.15) * k, sd = rand(-0.55, 0.55), round = kind === 'can' || kind === 'bottle', src = W.boxes.find(b => c[0] > b.min[0] - 0.02 && c[0] < b.max[0] + 0.02 && c[1] > b.min[1] - 0.02 && c[1] < b.max[1] + 0.02 && c[2] > b.min[2] - 0.02 && c[2] < b.max[2] + 0.02), R = Math.hypot(w, h, dp) * 0.5, pts = [];
-  if (round) for (const y of [-0.5, 0.5]) for (let a = 0; a < 7; a++) pts.push([Math.cos(a / 7 * TAU) * w * 0.5, y * h, Math.sin(a / 7 * TAU) * w * 0.5]); else for (const x of [-0.5, 0.5]) for (const y of [-0.5, 0.5]) for (const z of [-0.5, 0.5]) pts.push([x * w, y * h, z * dp]);
-  RWT.list.push({ kind, inst, c, h, R, pts, src, q: [0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)], I: (w * w + h * h + dp * dp) / 16, near: W.boxes.filter(b => b !== src && c[0] > b.min[0] - 3 && c[0] < b.max[0] + 3 && c[2] > b.min[2] - 3 && c[2] < b.max[2] + 3 && b.max[1] < 90),
-    v: [(n[0] * rand(1.0, 1.7) + n[2] * sd) * m + d[0] * 0.15, (rand(0.5, 1.5) + Math.max(0, d[1])) * m, (n[2] * rand(1.0, 1.7) - n[0] * sd) * m + d[2] * 0.15], w: [rand(-9, 9) * m, rand(-5, 5) * m, rand(-9, 9) * m], t: 0, still: 0, rest: false, hits: 0, out: !src, n });
-}
-function rwpShatter(c, n, h, inst) {
-  for (let i = 0; i < (R_isPhone() ? 9 : 16); i++) spawnP({ p: vadd(c, [rand(-0.03, 0.03), rand(-h, h) * 0.4, rand(-0.03, 0.03)]), v: vadd(vscale(n, rand(0.4, 2.2)), [rand(-1.2, 1.2), rand(-0.2, 1.8), rand(-1.2, 1.2)]), life: rand(0.5, 1), s0: rand(0.008, 0.022), s1: 0.008, spr: SPR.CHUNK, c: i % 3 ? [0.75, 0.82, 0.8, 0.9] : [inst[16], inst[17], inst[18], 1], g: 9.8, vr: rand(-12, 12) });
-  sfx('impHard', { pos: c, vol: 0.16, rate: rand(2.1, 2.7), ref: 2, roll: 1.5, norand: true });
-}
-const rwpRot = (q, p) => { const [x, y, z, w] = q, tx = 2 * (y * p[2] - z * p[1]), ty = 2 * (z * p[0] - x * p[2]), tz = 2 * (x * p[1] - y * p[0]); return [p[0] + w * tx + y * tz - z * ty, p[1] + w * ty + z * tx - x * tz, p[2] + w * tz + x * ty - y * tx]; };
-function rwpTick(dt) {
-  const L = RWT.list; if (!L.length) return; if (!rwpOn()) { L.length = 0; return; } const n = dt > 0.02 ? 3 : 2, h = Math.min(dt, 0.05) / n;
-  for (const b of L) {
-    // a boot sends it rolling
-    for (const e of ENTS) { if (!e.alive || !e.body || !e.body.v) continue; const p = e.body.p, dx = b.c[0] - p[0], dz = b.c[2] - p[2], r = dx * dx + dz * dz, sp = Math.hypot(e.body.v[0], e.body.v[2]); if (r < 0.12 && sp > 0.8 && b.c[1] - p[1] < 0.5 && b.c[1] - p[1] > -0.2) { const k = Math.min(sp * 0.55, 2.6), l = Math.sqrt(r) || 1; b.v[0] = (dx / l * 0.5 + e.body.v[0] / sp) * k; b.v[2] = (dz / l * 0.5 + e.body.v[2] / sp) * k; b.v[1] = Math.max(b.v[1], 0.35 * k * 0.5); b.w[1] += rand(-3, 3); b.rest = false; b.still = 0; b.hits = Math.min(b.hits, 2); } }
-    if (b.rest) continue; b.t += dt; const fl = b.fl = floorAt(b.c[0], b.c[2], b.out ? b.c[1] + 0.12 : MK.FY + 0.3);
-    for (let s = 0; s < n; s++) {
-      if (!b.out) { const q = b.src; if (b.c[0] < q.min[0] - b.R || b.c[0] > q.max[0] + b.R || b.c[2] < q.min[2] - b.R || b.c[2] > q.max[2] + b.R) b.out = true; }
-      b.v[1] -= (b.out ? 9.8 : b.v[1] > 0 ? 9.8 : 2) * h; for (let a = 0; a < 3; a++) b.c[a] += b.v[a] * h;
-      { const [x, y, z, w] = b.q, W_ = b.w, k = h * 0.5; b.q = [x + k * (W_[0] * w + W_[1] * z - W_[2] * y), y + k * (W_[1] * w + W_[2] * x - W_[0] * z), z + k * (W_[2] * w + W_[0] * y - W_[1] * x), w - k * (W_[0] * x + W_[1] * y + W_[2] * z)]; const l = 1 / Math.hypot(...b.q); for (let a = 0; a < 4; a++) b.q[a] *= l; }
-      let deep = 0;
-      if (b.c[1] - b.R < fl) for (const p of b.pts) {
-        const r = rwpRot(b.q, p), pen = fl - b.c[1] - r[1]; if (pen <= 0) continue; if (pen > deep) deep = pen;
-        const vx = b.v[0] + b.w[1] * r[2] - b.w[2] * r[1], vy = b.v[1] + b.w[2] * r[0] - b.w[0] * r[2], vz = b.v[2] + b.w[0] * r[1] - b.w[1] * r[0]; if (vy >= 0) continue;
-        const j = -(1 + (vy < -0.7 ? 0.3 : 0)) * vy / (1 + (r[0] * r[0] + r[2] * r[2]) / b.I), tl = Math.hypot(vx, vz), f = Math.min(0.42 * j, tl / (1 + (r[1] * r[1] + r[0] * r[0] * 0.5) / b.I)), fx = tl > 1e-5 ? -vx / tl * f : 0, fz = tl > 1e-5 ? -vz / tl * f : 0;
-        b.v[0] += fx; b.v[1] += j; b.v[2] += fz; b.w[0] += (r[1] * fz - r[2] * j) / b.I; b.w[1] += (r[2] * fx - r[0] * fz) / b.I; b.w[2] += (r[0] * j - r[1] * fx) / b.I;
-        if (j > 0.55 && b.hits < 3 && s === 0) { b.hits++; if (b.kind === 'bottle' && j > 0.9) { b.dead = true; rwpShatter(b.c, [0, 1, 0], b.h, b.inst); break; } sfx(b.kind === 'can' ? 'impMetal' : b.kind === 'bottle' ? 'impHard' : 'impSoft', { pos: b.c.slice(), vol: clamp(j * 0.06, 0.03, 0.13), rate: b.kind === 'can' ? rand(1.6, 2) : rand(0.9, 1.2), ref: 1.6, roll: 1.6, norand: true }); }
-      }
-      if (b.dead) break;
-      if (deep) { b.c[1] += deep * 0.7; const k = 1 - (Math.hypot(...b.v) < 0.3 ? 9 : 2.2) * h; b.w[0] *= k; b.w[1] *= 1 - 5 * h; b.w[2] *= k; b.v[0] *= 1 - 0.9 * h; b.v[2] *= 1 - 0.9 * h; }
-      if (b.out) for (let g = -1; g < b.near.length; g++) { const q = g < 0 ? b.src : b.near[g]; if (!q) continue; const r = b.R * 0.6; if (b.c[1] > q.max[1] || b.c[1] < q.min[1] || b.c[0] < q.min[0] - r || b.c[0] > q.max[0] + r || b.c[2] < q.min[2] - r || b.c[2] > q.max[2] + r) continue;
-        const e = [b.c[0] - q.min[0] + r, q.max[0] + r - b.c[0], b.c[2] - q.min[2] + r, q.max[2] + r - b.c[2]], m = e.indexOf(Math.min(...e)), a = m < 2 ? 0 : 2, sg = m & 1 ? 1 : -1; if (e[m] > 0.3) continue; b.c[a] += sg * e[m]; if (b.v[a] * sg < 0) b.v[a] *= -0.3; }
-    }
-    const sp = Math.hypot(...b.v), ws = Math.hypot(...b.w); b.still = sp < 0.2 && ws < 3 ? b.still + dt : 0; if (b.still > 0.3 || b.t > 9) { b.rest = true; b.t = 0; } if (b.c[1] < -3) b.dead = true;
-  }
-  for (let i = L.length - 1; i >= 0; i--) if (L[i].dead) L.splice(i, 1);
-}
-// the thrown ones: closed all round, each with its place, its turn about three axes and the light of where it is now
-function rwpDraw(M) {
-  if (!RWT.list.length) return; const F = RWG.F, by = {};
-  for (const b of RWT.list) { if (vdist(b.c, CAM.p) > (R_isPhone() ? 16 : 26) || !boxInView(CAM.vp, vadd(b.c, [-b.R, -b.R, -b.R]), vadd(b.c, [b.R, b.R, b.R]))) continue; (by[b.kind] || (by[b.kind] = [])).push(b); }
-  if (!RWT.mesh) {
-    const Q = mktGoodsProtos(IS_TOUCH ? 12 : 18), U = [[0, 1], [1, 1], [1, 0], [0, 0]], g = Q.box, k = Q.sack, c = Q.can, lid = [0.8, 0.79, 0.76]; RWT.mesh = {};
-    g.quad([0.5, 0, -0.5], [-0.5, 0, -0.5], [-0.5, 1, -0.5], [0.5, 1, -0.5], [0, 0, -1], U, [1, 1, 1], -3); g.quad([-0.5, 0, -0.5], [0.5, 0, -0.5], [0.5, 0, 0.5], [-0.5, 0, 0.5], [0, -1, 0], U, [0.6, 0.6, 0.6], -4);
-    k.quad([0.5, 0, -0.5], [-0.5, 0, -0.5], [-0.485, 0.94, -0.45], [0.485, 0.94, -0.45], [0, 0, -1], U, [0.8, 0.8, 0.8], -4); k.quad([-0.5, 0, -0.5], [0.5, 0, -0.5], [0.5, 0, 0.5], [-0.5, 0, 0.5], [0, -1, 0], U, [0.6, 0.6, 0.6], -4);
-    for (let i = 0; i < 14; i++) { const a = i / 14 * TAU, b = (i + 1) / 14 * TAU; c.tri([0, 0.01, 0], [Math.sin(b) * 0.49, 0.002, Math.cos(b) * 0.49], [Math.sin(a) * 0.49, 0.002, Math.cos(a) * 0.49], [0, -1, 0], [0, 0], [0, 0], [0, 0], lid, -1); }
-    for (const q of MKGD.kinds) { const mesh = makeMesh(new Float32Array(Q[q].v)), ib = gl.createBuffer(); gl.bindVertexArray(mesh.vao); gl.bindBuffer(gl.ARRAY_BUFFER, ib); gl.bufferData(gl.ARRAY_BUFFER, 64 * F * 4, gl.DYNAMIC_DRAW); rwInst(0); gl.bindVertexArray(null); RWT.mesh[q] = { mesh, ib, a: new Float32Array(64 * F) }; }
-  }
-  for (const k in by) {
-    const p = RWT.mesh[k], l = by[k].slice(0, 64), a = p.a;
-    l.forEach((b, i) => {
-      a.set(b.inst, i * F); const X = rwpRot(b.q, [1, 0, 0]), Y = rwpRot(b.q, [0, 1, 0]), Z = rwpRot(b.q, [0, 0, 1]), o = i * F, cb = Math.hypot(Z[0], Z[2]);
-      a[o] = b.c[0] - Y[0] * b.h * 0.5; a[o + 1] = b.c[1] - Y[1] * b.h * 0.5; a[o + 2] = b.c[2] - Y[2] * b.h * 0.5; a[o + 19] = Math.atan2(-Z[1], cb) || 1e-6;
-      if (cb > 1e-3) { a[o + 3] = Math.atan2(Z[0], Z[2]); a[o + 23] = Math.atan2(X[1], Y[1]); } else { a[o + 3] = Math.atan2(-X[2], X[0]); a[o + 23] = 0; }
-      if (rwLight(b.c)) for (let c = 0; c < 3; c++) { a[o + 20 + c] = RWA.up[c]; a[o + 8 + c] = (RWA.up[c] + RWA.dn[c]) * 0.55; }
-    });
-    gl.bindBuffer(gl.ARRAY_BUFFER, p.ib); gl.bufferSubData(gl.ARRAY_BUFFER, 0, a, 0, l.length * F); gl.bindVertexArray(p.mesh.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, p.mesh.count, l.length);
-  }
-}
-// the soft dark spot under each of them
-const rwpShade = () => !RWT.list.length || !rwpOn() ? [] : RWT.list.filter(b => b.out && b.fl !== undefined && b.c[1] - b.fl < 0.5 && vdist(b.c, CAM.p) < 14).map(b => ({ p: [b.c[0], b.fl + 0.002, b.c[2]], n: [0, 1, 0], s: b.R * 1.25 + (b.c[1] - b.fl) * 0.3, spr: SPR.SMOKE, c: [0, 0, 0, 0.62 * clamp(1 - (b.c[1] - b.fl) / 0.5, 0, 1)], rot: 0 }));
 
 // ---- 03_textures.js ----
 // ===== Procedural textures =====
@@ -6427,7 +6340,7 @@ function mktGoodsGather(pr = MKGD.protos, F = 20) {
       if (mark[k] === st) continue; mark[k] = st;
       const r = runs[k], dx = Math.max(r.mn[0] - c[0], 0, c[0] - r.mx[0]), dy = Math.max(r.mn[1] - c[1], 0, c[1] - r.mx[1]), dz = Math.max(r.mn[2] - c[2], 0, c[2] - r.mx[2]);
       if (dx * dx + dy * dy + dz * dz > R2) continue;
-      if (!boxInView(M, r.mn, r.mx)) continue;
+      if (rwBack(r) || !boxInView(M, r.mn, r.mx)) continue;
       const kind = MKGD.kinds[D[r.i0 * F + 11]], p = pr[kind], n = r.i1 - r.i0;
       if (p.n + n > p.cap) { let cap = p.cap; while (cap < p.n + n) cap *= 2; const nb = new Float32Array(cap * F); nb.set(p.buf.subarray(0, p.n * F)); p.buf = nb; p.cap = cap; p.grow = true; }
       p.buf.set(D.subarray(r.i0 * F, r.i1 * F), p.n * F); p.n += n; tot += n;
@@ -7379,7 +7292,7 @@ const coneDir = (d, spread) => { const r = vnorm(vadd(d, [gauss() * spread, gaus
 const DUST = { stone: [0.62, 0.58, 0.52], brick: [0.6, 0.45, 0.38], cobble: [0.55, 0.53, 0.5], wood: [0.55, 0.45, 0.32], dirt: [0.42, 0.35, 0.26], sand: [0.6, 0.55, 0.42], hay: [0.7, 0.62, 0.38], hedge: [0.25, 0.32, 0.14], metal: [0.4, 0.4, 0.4] };
 
 function impactFX(p, n, mat, dir, big = 1) {
-  const shelf = rwpHit(p, n, dir, big), dc = DUST[mat] || DUST.stone, lt = 0.85 * rwLit(p, n);
+  const shelf = rwShelf(p), dc = DUST[mat] || DUST.stone, lt = 0.85 * rwLit(p, n);
   const col = (a) => [dc[0] * lt, dc[1] * lt, dc[2] * lt, a];
   const refl = vnorm(vsub(dir, vscale(n, 2 * vdot(dir, n))));
   if (mat === 'metal') {
@@ -7425,7 +7338,6 @@ function ejectCasing(p, v, big, w) {
   FX.casings.push({ p: p.slice(), v: v.slice(), r: [rand(0, TAU), rand(0, TAU)], w: [rand(-30, 30), rand(-30, 30)], t: 0, big, b: 0, gun: w });
 }
 function updateCasings(dt) {
-  rwpTick(dt);
   for (let i = FX.casings.length - 1; i >= 0; i--) {
     const c = FX.casings[i]; c.t += dt;
     if (c.t > 8) { FX.casings.splice(i, 1); continue; }
@@ -7584,7 +7496,7 @@ function buildFXQuads() {
   const auv = sprUV(SPR.CHUNK);
   for (const a of FX.ash) { const s = 0.012; qbPush(QB.alpha, vsub(vsub(a.p, vscale(R_, s)), vscale(U_, s)), vsub(vadd(a.p, vscale(R_, s)), vscale(U_, s)), vadd(vadd(a.p, vscale(R_, s)), vscale(U_, s)), vadd(vsub(a.p, vscale(R_, s)), vscale(U_, s)), auv, [0.25, 0.24, 0.22, 0.8]); }
   // decals
-  const all = W.decals.concat(FX.decals, rwpShade());
+  const all = W.decals.concat(FX.decals);
   for (const d of all) {
     if (d.on) { d.p = m4xf(d.on.lf.m, d.on.p); d.n = m4xd(d.on.lf.m, d.on.d); }   // on a door's leaf
     const n = d.n, t1 = vnorm(vcross(n, Math.abs(n[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0])), t2 = vcross(n, t1);
@@ -9090,7 +9002,6 @@ function gxMarksDraw() {   // with the other marks on the ground
 }
 function gxClear() { GXV.puffs.length = 0; GXV.marks.length = 0; GXV.dDirty = true; if (GXV.dq) GXV.dq.n = 0; }
 function gxBlast(p) {
-  rwpBlast(p);
   const fl = floorAt(p[0], p[2], p[1] + 0.3), low = p[1] - fl < 0.7, surf = surfaceAt([p[0], fl, p[2]]), grp = gxGroup(surf), soft = grp === 'dirt', wet = grp === 'water', c = [p[0], Math.max(p[1], fl + 0.12), p[2]];
   const dc = GX.dust[surf] || GX.dust.stone, near = vdist(c, CAM.p) < 45, K = GX.puffs * (near ? 1 : 0.6), up = [c[0], c[1] + 0.4, c[2]];
   const roof = raycast(up, [0, 1, 0], 9, {}), inn = !!roof, sunV = !inn && !raycast(up, ENV.sunDir, 40, {}) ? 1 : 0.62, tone = (k) => dc.map(x => x * k * rand(0.88, 1.1)), num = (n) => Math.max(1, Math.round(n * K));
@@ -19647,7 +19558,6 @@ function pickSpawnFar(team, self) {
   return { p, yaw: spawnYaw(p) };
 }
 function startMatch() {
-  rwpReset();
   const o = GAME.opts;
   ENTS.length = 0; CORPSES.length = 0; HELM.list.length = 0; GRENS.length = 0; FXQ.length = 0; hawkClear(); FX.parts.length = 0; gxClear(); FX.decals.length = 0; FX.tracers.length = 0; FX.trails.length = 0; FX.casings.length = 0; NOISES.length = 0; ARROWS.length = 0; LB_BODY.length = 0;
   const online = GAME.mode === 'online', ffa = GAME.mode === 'ffa';
@@ -23418,7 +23328,7 @@ function simulate(sec, renderEvery = 0) {
   return (performance.now() - t0) / frames;
 }
 boot().catch((e) => { if (!gpuWatch.gone) SSL.fail(e); });
-window.__AU = AU; window.__AUX = { mkBuf, mkLoop, gunSynth, GUNSND, hitSynth }; window.__G = { RWT, rwpHit, rwpBlast, rwpTick, rwpReset, rwLit, impactFX, RWT, rwpHit, rwpBlast, rwpTick, rwpReset, impactFX, girlTex, damageEntity, simulate, NAV, stepAnimCorpse, stepRagdoll, makeRagdoll, CORPSES, MOMA, MOMAK, HB, poseAnimSoldier, floorAt, DYN, drawSoldier, GIRL, CHARS, girlLoad, girlPose, CLOTH, charOf, poseSoldier, newSoldier, die, startMatch, WGT, VSM, VOC, vsmInit, ARMS, ARMK, GAR, armFull, armReady, armInit, armGeo, SPACE, STEP, stepGround, stepGroundRead, stepsDecode, stepSurf, stepTake, stepPlay, stepScuff, landStep, PROP, propagate, propField, shotFrom, audioListener, doppler, sfx, roofed, blMove, CAMP, CAMPK, MUI, LDS, menuOpen, armsShow, campFrame, campPortrait, campHero, campInit, loadShow, showScr, toMenu, campGunBox, CFSND, worldShot, ENV, spawnP, SPR, VSH, TONE, HDRF, toneSet, GYRO, gyroApply, gyroTake, gyroLook, srvAsk, SRVF, cityAr, NETPUB, GX, GXV, gxMarkCanvas, gxTexData, gxBoom, gxBlast, updateFX, HITVOL, BLSND, bulletPass, bulletRic, botShoot, fireBullet, netRemoteShot, FG, fgState, m4trs, FPT, FPG, FPH, FPW, fpElbow, fpArm, fpInit, SLIDEMOVE, SLSND, slideSndTick, slideSndStop, FCAP, FPSM, DYNR, dynResTick, MCALL, matchCall, REVG, PUM, PUC, PUK, puFov, MUS, MUSMIX, musTick, SWSND, switchSnd, FIRESYNC, GUNREC, netTick, lobbyRoom, NET, openNet, netRooms, rayCharacters, PLY_: () => PLY, netHostStart, netWaitTick, netFrozen, avDefault, avMake, mktTick, gunshot, REFL, mktReflPass, moveChar, GLIDE, mktGeometry, mktRng, ML, L, MK, MKGD, ROOMAC, MKAU, mktDoorSnd, mktHumTick, mkgCatalog, mktDrawGoods, mktLightAt, glc: () => gl, AMB: () => AMB, walkable, floorAt, aabbHit, buildNav, MKT, MKTL, DOORK, mktDoorToggle, mktReset, mktNetOut, mktNetIn, buildMarket, wantMap, hitMarker, AMBMIX, ambLevel, ambApply, killStreak, killSound, killOnce, KILLSND, surfaceAt, footstep, STEP_CREDITS, VOICES, BWS, audioInit, gunshot, updateAmbience, AMBf: () => AMB, AMBPK, AMB_EV, ambWar, ambSfx, ECHO, GUNMIX, HX, HXP, HXW, HXE, HGRIP: () => HGRIP, hgSave, hxInspect, hxeOpen, hxeClose, hxTick, hxDyn, hxContacts, HELM, helmKnock, helmPrep,  gunIcon, hudUpdate, dynResTick, R, DYNR, raycast, LIGHTS, spawnBolt, QB, handPenDetail, handSelfPen, hcDist, hcSDF, handUpdate, m4unit, KPOSE, HANDS, handsInit, handFK, handSolve, handSolve1, handPenetration, karHandCols, renderScene, stepRender: (dt) => { simulate(dt); DYN.length = 0; renderScene(true, 0); }, renderAt: (p, yaw, pitch) => { DYN.length = 0; CAM.p = p; CAM.yaw = yaw; CAM.pitch = pitch; CAM.roll = 0; renderScene(false, 0, true); }, ANIM, VMS, CHR, KARM, KAR, THM, MP4G, UGS, ugsVMState, ugsReloadPlan, ugsKnobHand, karQ, kFrameAt, karDraw, karBoltM, karReloadPlan, karReloadEvents, karVMState, startReload, chNew, chPose, chJoints, chClipAt, chFingers, chArmTo, chPalette, clipAt, animJoints, hitMarker, playerShoot, VMR, handMesh, HAND_POSES, HANDMESH, m4trs, m4mul, m4xf, VM_SKIN, HITSEQ, LAY, throwGrenade, NET, netJoin, netConnect, netLeave, openNet, buildSoldierMeshes, vmProject, camProject, MODELS, FX_FLASH, addWorldFlash, curAds, equipLoadout, openArmory, OPTICS, PLY_OPT: () => PLY.optics, gripHand, GRIP_THUMB, buildHandMesh, UNIF, botGrenade, endMatch, showEnd, simulate, updateBot, botSpawn, makeBot, fireBullet, die, GAME, ENTS, PLY, CAM, W, NAV, RANGE, rangeHud, chTexLoad, useMap, MAPS, FOR, FL, TERR, groundH, moveChar, IN, FX, VM, startMatch, pickSpawn, ffaSpots, FFASP, beginPlay, damageEntity, poseSoldier, R, WEAPONS, CORPSES, GRENS, explode, ARROWS, LB_BODY, LBM, LBC, LBS, LBVM, LBH, LBT, lbK, lbTipAt, lbDZ, TK, tkLine, tkLen, tkLeave, lbLHand, lbRHook, handFrame, HAND_POSES, lbSlowmo, lbPop, lbWarp, IN, VM };
+window.__AU = AU; window.__AUX = { mkBuf, mkLoop, gunSynth, GUNSND, hitSynth }; window.__G = { rwLit, impactFX, girlTex, damageEntity, simulate, NAV, stepAnimCorpse, stepRagdoll, makeRagdoll, CORPSES, MOMA, MOMAK, HB, poseAnimSoldier, floorAt, DYN, drawSoldier, GIRL, CHARS, girlLoad, girlPose, CLOTH, charOf, poseSoldier, newSoldier, die, startMatch, WGT, VSM, VOC, vsmInit, ARMS, ARMK, GAR, armFull, armReady, armInit, armGeo, SPACE, STEP, stepGround, stepGroundRead, stepsDecode, stepSurf, stepTake, stepPlay, stepScuff, landStep, PROP, propagate, propField, shotFrom, audioListener, doppler, sfx, roofed, blMove, CAMP, CAMPK, MUI, LDS, menuOpen, armsShow, campFrame, campPortrait, campHero, campInit, loadShow, showScr, toMenu, campGunBox, CFSND, worldShot, ENV, spawnP, SPR, VSH, TONE, HDRF, toneSet, GYRO, gyroApply, gyroTake, gyroLook, srvAsk, SRVF, cityAr, NETPUB, GX, GXV, gxMarkCanvas, gxTexData, gxBoom, gxBlast, updateFX, HITVOL, BLSND, bulletPass, bulletRic, botShoot, fireBullet, netRemoteShot, FG, fgState, m4trs, FPT, FPG, FPH, FPW, fpElbow, fpArm, fpInit, SLIDEMOVE, SLSND, slideSndTick, slideSndStop, FCAP, FPSM, DYNR, dynResTick, MCALL, matchCall, REVG, PUM, PUC, PUK, puFov, MUS, MUSMIX, musTick, SWSND, switchSnd, FIRESYNC, GUNREC, netTick, lobbyRoom, NET, openNet, netRooms, rayCharacters, PLY_: () => PLY, netHostStart, netWaitTick, netFrozen, avDefault, avMake, mktTick, gunshot, REFL, mktReflPass, moveChar, GLIDE, mktGeometry, mktRng, ML, L, MK, MKGD, ROOMAC, MKAU, mktDoorSnd, mktHumTick, mkgCatalog, mktDrawGoods, mktLightAt, glc: () => gl, AMB: () => AMB, walkable, floorAt, aabbHit, buildNav, MKT, MKTL, DOORK, mktDoorToggle, mktReset, mktNetOut, mktNetIn, buildMarket, wantMap, hitMarker, AMBMIX, ambLevel, ambApply, killStreak, killSound, killOnce, KILLSND, surfaceAt, footstep, STEP_CREDITS, VOICES, BWS, audioInit, gunshot, updateAmbience, AMBf: () => AMB, AMBPK, AMB_EV, ambWar, ambSfx, ECHO, GUNMIX, HX, HXP, HXW, HXE, HGRIP: () => HGRIP, hgSave, hxInspect, hxeOpen, hxeClose, hxTick, hxDyn, hxContacts, HELM, helmKnock, helmPrep,  gunIcon, hudUpdate, dynResTick, R, DYNR, raycast, LIGHTS, spawnBolt, QB, handPenDetail, handSelfPen, hcDist, hcSDF, handUpdate, m4unit, KPOSE, HANDS, handsInit, handFK, handSolve, handSolve1, handPenetration, karHandCols, renderScene, stepRender: (dt) => { simulate(dt); DYN.length = 0; renderScene(true, 0); }, renderAt: (p, yaw, pitch) => { DYN.length = 0; CAM.p = p; CAM.yaw = yaw; CAM.pitch = pitch; CAM.roll = 0; renderScene(false, 0, true); }, ANIM, VMS, CHR, KARM, KAR, THM, MP4G, UGS, ugsVMState, ugsReloadPlan, ugsKnobHand, karQ, kFrameAt, karDraw, karBoltM, karReloadPlan, karReloadEvents, karVMState, startReload, chNew, chPose, chJoints, chClipAt, chFingers, chArmTo, chPalette, clipAt, animJoints, hitMarker, playerShoot, VMR, handMesh, HAND_POSES, HANDMESH, m4trs, m4mul, m4xf, VM_SKIN, HITSEQ, LAY, throwGrenade, NET, netJoin, netConnect, netLeave, openNet, buildSoldierMeshes, vmProject, camProject, MODELS, FX_FLASH, addWorldFlash, curAds, equipLoadout, openArmory, OPTICS, PLY_OPT: () => PLY.optics, gripHand, GRIP_THUMB, buildHandMesh, UNIF, botGrenade, endMatch, showEnd, simulate, updateBot, botSpawn, makeBot, fireBullet, die, GAME, ENTS, PLY, CAM, W, NAV, RANGE, rangeHud, chTexLoad, useMap, MAPS, FOR, FL, TERR, groundH, moveChar, IN, FX, VM, startMatch, pickSpawn, ffaSpots, FFASP, beginPlay, damageEntity, poseSoldier, R, WEAPONS, CORPSES, GRENS, explode, ARROWS, LB_BODY, LBM, LBC, LBS, LBVM, LBH, LBT, lbK, lbTipAt, lbDZ, TK, tkLine, tkLen, tkLeave, lbLHand, lbRHook, handFrame, HAND_POSES, lbSlowmo, lbPop, lbWarp, IN, VM };
 Object.assign(window.__G, { RW, RWA, rwLight, rwEye, campOnPic, CAMPK, CAMPG, gunButt });   // the realistic world
 
 };</script>
