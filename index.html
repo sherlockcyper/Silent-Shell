@@ -22535,10 +22535,11 @@ const CAMPQ_FS = `#version 300 es
 precision highp float; uniform sampler2D uA; uniform vec2 uG, uTS; uniform float uT; in vec2 vU; flat in vec4 vD; flat in float vK; out vec4 o;
 ` + CAMP_TONE + `
 float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(hsh(i), hsh(i+vec2(1,0)), f.x), mix(hsh(i+vec2(0,1)), hsh(i+vec2(1,1)), f.x), f.y); }
-vec2 tile(float n, vec2 u){ u = clamp(u, 0.75/uTS, 1.0 - 0.75/uTS); vec2 c = vec2(mod(n, uG.x), floor(n/uG.x)); vec2 px = u*uTS - 0.5, f = fract(px); px = floor(px) + f*f*(3.0-2.0*f) + 0.5; return texture(uA, (c + mix(u, px/uTS, 0.6))/uG).rg; }
+// which picture of the sheet: n + 0.5, because a phone's division may give 0.99999 for 12/12 and then the row is missed: no flame for a moment
+vec2 tile(float n, vec2 u){ u = clamp(u, 0.75/uTS, 1.0 - 0.75/uTS); n = n > uG.x*uG.y - 0.5 ? 0.0 : n; float r = floor((n + 0.5)/uG.x); vec2 c = vec2(n - r*uG.x, r); vec2 px = u*uTS - 0.5, f = fract(px); px = floor(px) + f*f*(3.0-2.0*f) + 0.5; return texture(uA, (c + mix(u, px/uTS, 0.6))/uG).rg; }
 void main(){
   if (vK < 0.5) {
-    float n = floor(vD.x), f = vD.x - n; vec2 a = mix(tile(n, vU), tile(mod(n + 1.0, uG.x*uG.y), vU), f);
+    float n = floor(vD.x), f = vD.x - n; vec2 a = mix(tile(n, vU), tile(n + 1.0, vU), f);
     float I = -log(max(1.0 - a.x, 0.003))*vD.y, T = a.y;
     I *= 0.9 + 0.35*vn(vU*vec2(34.0, 30.0) + vec2(0.0, uT*9.0));      // fine detail under the simulation's own grid
     vec3 c = I*vec3(1.0, 0.105 + 0.36*T, 0.004 + 0.10*T*T); vec3 g = tone(c); o = vec4(g, 1.0); return;
