@@ -8777,9 +8777,9 @@ function bulletRic(p, n, mat, d, dist) {
 // ---- end 09b_bullets.js ----
 
 // ---- 09d_guns.js ----
-// ===== The guns' second voice (2026-12-29): snd/guns_2.json, else snd/guns_1.json =====
-// guns_2 holds everything lossless and about twice the takes; it is on the web site only (claude.ai has no room for it).
-// guns_1 has half the takes: played where guns_2 is missing, and on phones short of memory.
+// ===== The guns' second voice (2026-12-29): snd/guns_3.json, else snd/guns_1.json =====
+// guns_3 holds everything lossless, made from uncompressed recordings, and about twice the takes; on the web site only.
+// guns_1 has half the takes: played where guns_3 is missing, and on phones short of memory.
 // Every gun has sixteen (eight) reports of its own, each built in layers from real recordings: the first snap, the blast at the
 // muzzle, the body, the push underneath, the air that is torn, and the first answer of the ground. The Thompson, the MP40,
 // the Luger, the Webley and the Hawk keep their own recording as the heart of it. Round a report the game lays, live:
@@ -8789,7 +8789,7 @@ function bulletRic(p, n, mat, d, dist) {
 // touch of the sights, cases on every ground, rounds striking every material. The reload and bolt recordings are the
 // player's own and stay as they are. Until the file is decoded, or with GAME.opts.gunSnd 'old', the first sounds play.
 const GUNFX = {
-  urls: ['snd/guns_2.json', 'snd/guns_1.json'], url: '', data: null, busy: false, ready: false, bag: {},
+  urls: ['snd/guns_3.json', 'snd/guns_1.json'], url: '', data: null, busy: false, ready: false, bag: {},
   // vol, tail [dB]: against the others. cut: how fast a new round lets go of the last one [s]. jit: how far each round strays
   // [pitch, dB]. mc: the action [level, delay s, stereo]. big: weight of its bullet and case (level, pitch)
   gun: {
@@ -23453,7 +23453,7 @@ Object.assign(window.__G, { RW, RWA, rwLight, rwEye, campOnPic, CAMPK, CAMPG, gu
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !window.claude && window.top === window.self)
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').then(() => setTimeout(async () => {
     // saved copies of files the game no longer has (the soldier, forest, hands and guns from before the realistic update)
-    const old = /\/(ch49|hurtgen|hands[234]?|hcog)\/|\/webley\/(?!webley_snd)|\/bow\/(limb_[cn]|riser_[cn]|takedown)\.|\/data\/(mp40|thompson)\./;
+    const old = /\/(ch49|hurtgen|hands[234]?|hcog)\/|\/webley\/(?!webley_snd)|\/bow\/(limb_[cn]|riser_[cn]|takedown)\.|\/data\/(mp40|thompson)\.|\/snd\/guns_2\./;
     try { const c = await caches.open('ss-v1'); for (const k of await c.keys()) if (old.test(k.url)) await c.delete(k); } catch (e) { }
   }, 20000)).catch(() => { }));
 </script>
