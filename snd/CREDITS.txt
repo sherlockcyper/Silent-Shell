@@ -1,4 +1,4 @@
-Silent Shell: footsteps (steps_1.json), echo (space_1.json) and guns (guns_1.json)
+Silent Shell: footsteps (steps_1.json), echo (space_1.json) and guns (guns_2.json, guns_1.json)
 
 space_1.json: made for the game (impulse responses computed from its own maps); no recordings used.
 
@@ -48,7 +48,7 @@ Uminari - CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
   "Rolling Rocks 09" https://freesound.org/people/Uminari/sounds/389728/
 
 ----------------------------------------------------------------------------------------------------------------------
-guns_1.json: gunshots, the guns' actions, raising and lowering, dry triggers, cases on the ground, rounds striking.
+guns_2.json and guns_1.json (fewer takes): gunshots, the guns' actions, raising and lowering, dry triggers, cases on the ground, rounds striking.
 Changes made to everything: single sounds cut out, background lowered, re-pitched, equalised, layered together, levelled.
 The Thompson and MP40 reports are built round the player's own recordings; the Luger and Webley round theirs too.
 

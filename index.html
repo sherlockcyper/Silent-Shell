@@ -8777,8 +8777,10 @@ function bulletRic(p, n, mat, d, dist) {
 // ---- end 09b_bullets.js ----
 
 // ---- 09d_guns.js ----
-// ===== The guns' second voice (2026-12-29): snd/guns_1.json =====
-// Every gun has eight reports of its own, each built in layers from real recordings: the first snap, the blast at the
+// ===== The guns' second voice (2026-12-29): snd/guns_2.json, else snd/guns_1.json =====
+// guns_2 holds everything lossless and about twice the takes; it is on the web site only (claude.ai has no room for it).
+// guns_1 has half the takes: played where guns_2 is missing, and on phones short of memory.
+// Every gun has sixteen (eight) reports of its own, each built in layers from real recordings: the first snap, the blast at the
 // muzzle, the body, the push underneath, the air that is torn, and the first answer of the ground. The Thompson, the MP40,
 // the Luger, the Webley and the Hawk keep their own recording as the heart of it. Round a report the game lays, live:
 //   mc_   the action working, on its own delay, heard more as the magazine runs dry (feel in GUNFX.gun)
@@ -8787,7 +8789,7 @@ function bulletRic(p, n, mat, d, dist) {
 // touch of the sights, cases on every ground, rounds striking every material. The reload and bolt recordings are the
 // player's own and stay as they are. Until the file is decoded, or with GAME.opts.gunSnd 'old', the first sounds play.
 const GUNFX = {
-  url: 'snd/guns_1.json', data: null, busy: false, ready: false, bag: {},
+  urls: ['snd/guns_2.json', 'snd/guns_1.json'], url: '', data: null, busy: false, ready: false, bag: {},
   // vol, tail [dB]: against the others. cut: how fast a new round lets go of the last one [s]. jit: how far each round strays
   // [pitch, dB]. mc: the action [level, delay s, stereo]. big: weight of its bullet and case (level, pitch)
   gun: {
@@ -8806,11 +8808,15 @@ const GUNFX = {
   mechR: 9,                                // others' actions are heard this near [m]
 };
 async function gunfxInit() {
-  for (let n = 0; n < 3 && !GUNFX.data; n++) try { const r = await fetch(GUNFX.url); if (!r.ok) throw new Error('HTTP ' + r.status); GUNFX.data = await r.json(); gunfxDecode(); } catch (err) { console.warn('new gun sounds unavailable:', err && err.message); await new Promise(r => setTimeout(r, 800)); }
+  await new Promise(r => setTimeout(r, 0));   // after the page's script has run through (SSL)
+  let tight = false; try { tight = !!SSL.lite || (IS_TOUCH && (navigator.deviceMemory || 8) <= 4); } catch (err) { }
+  for (const u of tight ? GUNFX.urls.slice(1) : GUNFX.urls) for (let n = 0; n < 3 && !GUNFX.data; n++) try {
+    const r = await fetch(u); if (r.status === 404) break; if (!r.ok) throw new Error('HTTP ' + r.status); GUNFX.data = await r.json(); GUNFX.url = u; gunfxDecode();
+  } catch (err) { console.warn('new gun sounds unavailable:', err && err.message); await new Promise(r => setTimeout(r, 800)); }
 }
 async function gunfxDecode() {
   if (!GUNFX.data || !AU.ctx || GUNFX.busy) return; GUNFX.busy = true;
-  const D = GUNFX.data, kind = (k) => /^g2_[a-z0-9]+_\d$/.test(k) ? 0 : k.startsWith('mc_') ? 1 : k.startsWith('g2_') ? 2 : 3, ks = Object.keys(D).sort((a, b) => kind(a) - kind(b)), got = {};
+  const D = GUNFX.data, kind = (k) => /^g2_[a-z0-9]+_\d+$/.test(k) ? 0 : k.startsWith('mc_') ? 1 : k.startsWith('g2_') ? 2 : 3, ks = Object.keys(D).sort((a, b) => kind(a) - kind(b)), got = {};
   const one = async (k) => {
     const s = atob(D[k]), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); D[k] = '';
     try { const b = await new Promise((ok, bad) => { const p = AU.ctx.decodeAudioData(u.buffer, ok, bad); if (p && p.catch) p.catch(bad); }); b._off = leadTrim(b); const n = k.replace(/_\d+$/, ''); (got[n] || (got[n] = [])).push(b); } catch (e) { }
