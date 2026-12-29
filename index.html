@@ -328,7 +328,7 @@ body.touch #fpsC{top:94px;left:9px}
 #scope .gl{position:absolute;left:calc(50% + var(--sx));top:calc(50% + var(--sy));width:92vmin;height:92vmin;transform:translate(-50%,-50%);border-radius:50%;
   background:radial-gradient(circle at 38% 30%,rgba(190,215,255,.07),transparent 38%),radial-gradient(circle,rgba(120,140,160,0) 60%,rgba(30,40,55,.28) 92%);
   box-shadow:inset 0 0 0 .35vmin rgba(255,170,90,.12),inset 0 0 5vmin 1vmin rgba(0,0,0,.7)}
-#scope svg{position:absolute;left:50%;top:50%;width:92vmin;height:92vmin;transform:translate(-50%,-50%)}
+#scope svg{position:absolute;left:calc(50% + var(--sx));top:calc(50% + var(--sy));width:92vmin;height:92vmin;transform:translate(-50%,-50%)}
 /* reflex: glowing ring-and-dot projected in the window */
 #rfx{position:absolute;display:none;overflow:hidden;pointer-events:none;background:linear-gradient(135deg,rgba(150,180,255,.07),rgba(255,190,140,.05) 60%,rgba(150,180,255,.06))}
 #rfx svg{position:absolute;width:9vmin;height:9vmin;transform:translate(-50%,-50%);filter:drop-shadow(0 0 .5vmin rgba(255,70,40,.9))}
@@ -9312,18 +9312,18 @@ function adsParams(wk, ok) {
   const w = WEAPONS[wk], mdl = MODELS[wk], o = OPTICS[ok];
   if (ok === 'nydar' && NYM.S && NY_MOUNT[wk] && mdl) {
     const N = NY_MOUNT[wk];
-    return { ok, sightY: N.at[1] + o.ax, adsZ: -N.eye - (N.at[2] + o.eyeRef), fov: N.fov || o.fov, sens: o.sens, adsT: w.adsT + o.adsT, scope: false, ax: o.ax };
+    return { ok, sightY: N.at[1] + o.ax, glassZ: N.at[2] + o.eyeRef, adsZ: -N.eye - (N.at[2] + o.eyeRef), fov: N.fov || o.fov, sens: o.sens, adsT: w.adsT + o.adsT, scope: false, ax: o.ax };
   }
   if (ok === 'hcog' && HCO.ready && HC_MOUNT[wk] && mdl) {
     const N = HC_MOUNT[wk];
-    return { ok, sightY: N.at[1] + o.ax, adsZ: -N.eye - (N.at[2] + o.eyeRef), fov: N.fov || w.fovADS, sens: o.sens, adsT: w.adsT + o.adsT, scope: false, ax: o.ax };
+    return { ok, sightY: N.at[1] + o.ax, glassZ: N.at[2] + o.eyeRef, adsZ: -N.eye - (N.at[2] + o.eyeRef), fov: N.fov || w.fovADS, sens: o.sens, adsT: w.adsT + o.adsT, scope: false, ax: o.ax };
   }
   if (!o || ok === 'iron' || !mdl || !mdl.rail) return { ok: 'iron', sightY: mdl.sightY, adsZ: mdl.adsZ, fov: w.fovADS, sens: 0.6, adsT: w.adsT, scope: false };
   if (ok === 'scope4' && mdl.kar && PUM.ready) return puAds(w, o);
-  if (ok === 'scope4' && mdl.adsScope) return { ok, sightY: mdl.adsScope.sightY, adsZ: -mdl.adsScope.eyeZ, fov: o.fov, sens: o.sens, adsT: w.adsT + o.adsT, scope: true, ax: 0 };
+  if (ok === 'scope4' && mdl.adsScope) return { ok, sightY: mdl.adsScope.sightY, glassZ: mdl.adsScope.eyeZ - o.eye, adsZ: -mdl.adsScope.eyeZ, fov: o.fov, sens: o.sens, adsT: w.adsT + o.adsT, scope: true, ax: 0 };
   const ax = opticAx(wk, ok);
   const rl = opticAt(wk, ok);
-  return { ok, sightY: rl[1] + ax, adsZ: -o.eye - (rl[2] + o.eyeRef), fov: o.fov, sens: o.sens, adsT: w.adsT + o.adsT, scope: !!o.scope, ax };
+  return { ok, sightY: rl[1] + ax, glassZ: rl[2] + o.eyeRef, adsZ: -o.eye - (rl[2] + o.eyeRef), fov: o.fov, sens: o.sens, adsT: w.adsT + o.adsT, scope: !!o.scope, ax };
 }
 
 // ===== Nydar Model 47 (user model, drawn with its own textures) =====
@@ -10701,14 +10701,12 @@ const PUC = {
   wire: 0.56,        // half length of the wires, in ring radii
   clear: [0.10, 0.26],   // aim progress over which the glass clears
 };
-// recoil through the scope, read off the video frame by frame (seconds after the shot): ring size, ring offset and wire
-// offset (fractions of the screen height), cant (radians)
+// recoil through the scope, read off the video frame by frame (seconds after the shot): ring size, ring offset (fractions of
+// the screen height), cant (radians). The wires had an offset of their own, against the ring's; since 2026-12-29 they go with the ring
 const PUK = {
   s: [[0, 1], [0.008, 1.3], [0.025, 1.54], [0.042, 1.585], [0.092, 1.53], [0.14, 1.38], [0.175, 1.34], [0.24, 1.22], [0.3, 1.11], [0.4, 1.03], [0.52, 1]],
   y: [[0, 0], [0.008, -0.03], [0.025, -0.17], [0.042, -0.25], [0.058, -0.21], [0.092, -0.09], [0.14, -0.07], [0.21, -0.03], [0.32, 0]],
   x: [[0, 0], [0.008, 0.07], [0.025, 0.1], [0.042, 0.03], [0.058, -0.01], [0.092, 0.06], [0.2, 0.02], [0.32, 0]],
-  ry: [[0, 0], [0.008, 0.11], [0.042, 0.075], [0.092, 0.115], [0.14, 0.035], [0.21, 0.015], [0.32, 0]],
-  rx: [[0, 0], [0.008, 0.05], [0.025, 0.02], [0.058, -0.17], [0.092, -0.09], [0.14, -0.06], [0.22, 0]],
   rl: [[0, 0], [0.008, 0.055], [0.025, 0.02], [0.042, -0.032], [0.058, 0], [0.092, 0.028], [0.2, -0.02], [0.32, -0.03], [0.5, 0]],
 };
 function puTrack(K, t) {   // straight between the keys (the kick is too quick to be eased at each one)
@@ -10790,13 +10788,13 @@ function puLoose(a) { return puOn() ? (1 - a) * (1 - a) : 1; }
 function puBoltAds(t, d) { return t < 0.28 ? 1 : t < 0.52 ? 1 - smooth((t - 0.28) / 0.24) : t < d - 0.36 ? 0 : 1; }
 function puKick() { PUM.t0 = GAME.now; PUM.amp = rand(0.9, 1.08); PUM.sx = Math.random() < 0.7 ? 1 : -1; }
 // pose in the aim: the ring stands still in the middle of the view (the person asked for a steady scope: no drift, no lag
-// in a turn, no bob); only a shot moves it. Returns the wires' offset
+// in a turn, no bob); only a shot moves it. Returns the cant
 function puPose(pos, a) {
   const u = PUC.eye * Math.tan(PUC.vmFov / 2) * 2, a2 = a * a, t = GAME.now - PUM.t0, k = a2 * PUM.amp;   // u: metres across the screen height at the ring
   const S = 1 + (puTrack(PUK.s, t) - 1) * k;
   pos[0] += puTrack(PUK.x, t) * PUM.sx * k * u / S; pos[1] += puTrack(PUK.y, t) * k * u / S;
   pos[2] += PUC.eye * (1 - 1 / S);
-  return { x: puTrack(PUK.rx, t) * PUM.sx * k, y: puTrack(PUK.ry, t) * k, rl: puTrack(PUK.rl, t) * PUM.sx * k };
+  return { rl: puTrack(PUK.rl, t) * PUM.sx * k };
 }
 // the glass, drawn first in the view-model pass (it also hides everything of the rifle behind it). It clears the depth
 // buffer itself, after the copy: phones keep a frame in small tiles, a copy in the middle of it writes the tiles out and
@@ -10807,10 +10805,10 @@ function puLensDraw(vvp) {
   const pr = (p) => { const w = m4xf(VM.wm, p), c = m4xf4(vvp, [w[0], w[1], w[2], 1]); return c[3] > 1e-4 ? [(c[0] / c[3] + 1) / 2 * W_, (c[1] / c[3] + 1) / 2 * H_] : null; };
   const c = pr(C), e = pr([A.lensR, A.axis, A.lensZ]), e2 = pr([0, A.axis + A.lensR, A.lensZ]); if (!c || !e || !e2) return clr();
   const rp = Math.max(Math.hypot(e[0] - c[0], e[1] - c[1]), Math.hypot(e2[0] - c[0], e2[1] - c[1]));
-  // where the wires cross: the line of sight when aimed, the scope's own axis while the rifle is on its way
+  // where the wires cross: the middle of the glass when aimed (they go with the ring when a shot throws it), the scope's own axis while the rifle is on its way
   const f = [-VM.local[8], -VM.local[9], -VM.local[10]], tv = Math.tan(VM.fov / 2), q = smooth(clamp((L.a - 0.55) / 0.4, 0, 1));
   const ax = f[2] < -0.1 ? [f[0] / -f[2] / tv, f[1] / -f[2] / tv] : [0, 0];
-  const rx = W_ / 2 + (ax[0] * (1 - q) + L.ret.x * 2) * H_ / 2, ry = H_ / 2 + (ax[1] * (1 - q) + L.ret.y * 2) * H_ / 2;
+  const rx = lerp(W_ / 2 + ax[0] * H_ / 2, c[0], q), ry = lerp(H_ / 2 + ax[1] * H_ / 2, c[1], q);
   gl.activeTexture(gl.TEXTURE8);
   if (!PUM.tex) { PUM.tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, PUM.tex); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); }
   gl.bindTexture(gl.TEXTURE_2D, PUM.tex);
@@ -19135,6 +19133,34 @@ function tkBuild() {
   W_.hands = { R: Object.assign(lbRHook([LBS.rx, LBS.ny, lbDZ(0.55)]), { pose: 'lbHook' }), L: H([0.0, -0.002, -0.046], [0.3, 0, -0.95], [0.95, 0, 0.3], 'tkFist'), M: H([0.0, -0.002, -0.046], [0.3, 0, -0.95], [0.95, 0, 0.3], 'tkFist') };
 }
 // ---- viewmodel pose (camera space) & draw ----
+// ---- an optic, its mark and the gun move as one ----
+// The person's report (video, 2026-12-29): firing threw the sight up the screen while its dot stayed in the middle. Now the
+// mark is drawn in the middle of the sight's own glass (hudUpdate, puLensDraw), and aimed through an optic the gun is turned
+// about the eye, so glass, mark and barrel keep their places to each other whatever the weapon does.
+// Rounds still go to the middle of the view, so the glass must be there when one leaves: walking, side-stepping and turning do
+// not move it, and a shot's jump (its size from the recoil springs, VMR) is over before the next round can be fired.
+//   k how much of the springs' jump is seen · cap its limit in screen heights: [fastest guns, slow ones] · back the limit of
+//   the push towards the eye (how much larger the sight may get) · up / down when in the cycle it is up (snap [s] at the
+//   latest), and falls · T the cycles [s] the caps belong to
+const SIGHTK = { k: 0.6, cap: [0.013, 0.04], back: 0.4, up: 0.3, snap: 0.035, down: [0.4, 0.92], T: [0.07, 0.36] };
+// P: the pose [x, y, z, yaw, pitch, roll] with the recoil K in it; gives the pose back, VM.sightD = the jump (screen heights)
+function sightLock(P, K, ap, ws) {
+  VM.sightD = [0, 0]; if (ap.glassZ === undefined) return P;
+  const at = (p, y, r, q) => { const [X, Y, Z] = rotBasis(y, r, q); return [0, 1, 2].map(i => p[i] + Y[i] * ap.sightY + Z[i] * ap.glassZ); };
+  const S = at(P, P[3], P[4], P[5]), S0 = at([P[0] - K[0], P[1] - K[1], P[2] - K[2]], P[3] - K[3], P[4] - K[4], P[5] - K[5]), D = -S[2], D0 = -S0[2];
+  if (D < 0.005 || D0 < 0.005) return P;
+  const C = SIGHTK, w = wCur(), T = clamp(60 / w.rpm, C.T[0], C.T[1]), t = (GAME.now - PLY.lastFire) / T, H = 2 * Math.tan(VM.fov / 2);
+  const env = t < 0 ? 0 : smooth(clamp(t * T / Math.min(C.up * T, C.snap), 0, 1)) * (1 - smooth(clamp((t - C.down[0]) / (C.down[1] - C.down[0]), 0, 1)));
+  let dx = (S[0] / D - S0[0] / D0) / H * C.k, dy = (S[1] / D - S0[1] / D0) / H * C.k;
+  { const cap = lerp(C.cap[0], C.cap[1], (T - C.T[0]) / (C.T[1] - C.T[0])), l = Math.hypot(dx, dy), m = l > 1e-6 ? cap * Math.tanh(l / cap) / l * env : 0; dx *= m; dy *= m; }
+  VM.sightD = [dx, dy];
+  // working a bolt with the eye behind the sight: the rifle tilts, and the mark with it
+  const k = ws.s === 'bolt' && ws.d > 0 ? clamp(ws.t / ws.d, 0, 1) : 0, bolt = k > 0 ? smooth(clamp((k - 0.06) / 0.16, 0, 1)) * (1 - smooth(clamp((k - 0.78) / 0.2, 0, 1))) : 0;
+  const u = smooth(clamp((PLY.ads - 0.2) / 0.75, 0, 1)) * (1 - bolt); if (u <= 0) return P;
+  const tx = dx * H, ty = dy * H, Dn = D0 / (1 + C.back * Math.tanh(Math.max(0, D0 / D - 1) / C.back));
+  const yaw = lerp(P[3], -Math.atan(tx), u), pitch = lerp(P[4], Math.atan(ty / Math.hypot(1, tx)), u), G = vlerp(S, [tx * Dn, ty * Dn, -Dn], u), o = at([0, 0, 0], yaw, pitch, P[5]);
+  return [G[0] - o[0], G[1] - o[1], G[2] - o[2], yaw, pitch, P[5]];
+}
 function updateViewmodel(dt, now) {
   const w = wCur(), mdl = MODELS[PLY.cur], ws = PLY.ws, a = smooth(PLY.ads);
   // the hip lens: 0.72 rad, or the weapon's own, eased across a weapon change (made while the weapon is down out of view)
@@ -19234,6 +19260,7 @@ function updateViewmodel(dt, now) {
   // inspecting the weapon (11i_handpro), and the grip editor's turntable
   VM.dtLast = dt;
   { const io = hxInspectPose(dt, ws); if (io && !(mdl.hawk && HWK.ready)) { pos = vadd(pos, [io[0], io[1], io[2]]); yaw += io[3]; pitch += io[4]; roll += io[5]; } }
+  if (!mdl.vmPose) { const o = sightLock([pos[0], pos[1], pos[2], yaw, pitch, roll], wKick, ap, ws); pos = [o[0], o[1], o[2]]; yaw = o[3]; pitch = o[4]; }
   // weapon local matrix (camera space)
   const [X, Y, Z] = rotBasis(yaw, pitch, roll);
   let local = m4basis(X, Y, Z, pos); if (HXE.on) local = hxeView(local, mdl.hands);
@@ -19241,10 +19268,8 @@ function updateViewmodel(dt, now) {
   const wm = m4mul(CAM.world, local); VM.wm = wm; VM.local = local;
   const inEye = ap.scope && PLY.ads > 0.92 && ws.s !== 'bolt', hide = VM.hide || (inEye && !pu);
   VM.scoped = inEye && !VM.hide;
-  VM.puLens = pu && !hide ? { a: PLY.ads, ret: puRet, see: smooth(clamp((PLY.ads - PUC.clear[0]) / (PUC.clear[1] - PUC.clear[0]), 0, 1)) } : null;
+  VM.puLens = pu && !hide ? { a: PLY.ads, see: smooth(clamp((PLY.ads - PUC.clear[0]) / (PUC.clear[1] - PUC.clear[0]), 0, 1)) } : null;
   VM.puStill = !!VM.puLens && PLY.ads > 0.999 && GAME.now - PUM.t0 > 0.56 && !(ws.d > 0 && ws.t < ws.d && ws.s !== 'idle');
-  // how far the weapon has drifted off the ideal sight line (drives the scope's eye-relief shadow)
-  VM.scopeOff = [pos[0] - 0, pos[1] + ap.sightY, yaw, pitch];
   VM.optScr = null;
   if (!hide) {
     if (KS) {
@@ -19381,12 +19406,12 @@ function opticScreen(mm, ap) {
   }
   if (ap.ok === 'hcog') {   // the open space between the arms, over the light line
     const [hw, up, dn] = o.win, c = [[-hw, up], [hw, up], [-hw, -dn], [hw, -dn]].map(q => pr([q[0], ap.ax + q[1], 0])); if (c.some(q => !q)) return null;
-    const X = c.map(q => q[0]), Y = c.map(q => q[1]); return { kind: 'hcog', x0: Math.min(...X), x1: Math.max(...X), y0: Math.min(...Y), y1: Math.max(...Y) };
+    const X = c.map(q => q[0]), Y = c.map(q => q[1]), m = pr([0, ap.ax, 0]); return { kind: 'hcog', cx: m[0], cy: m[1], x0: Math.min(...X), x1: Math.max(...X), y0: Math.min(...Y), y1: Math.max(...Y) };
   }
   if (ap.ok === 'reflex') {
     const z = o.eyeRef, [hw, hh] = o.win, c = pr([0, ap.ax, z]), a = pr([-hw, ap.ax + hh, z]), b = pr([hw, ap.ax - hh, z]);
     if (!c || !a || !b) return null;
-    return { kind: 'reflex', x0: Math.min(a[0], b[0]), x1: Math.max(a[0], b[0]), y0: Math.min(a[1], b[1]), y1: Math.max(a[1], b[1]) };
+    return { kind: 'reflex', cx: c[0], cy: c[1], x0: Math.min(a[0], b[0]), x1: Math.max(a[0], b[0]), y0: Math.min(a[1], b[1]), y1: Math.max(a[1], b[1]) };
   }
   const z = o.eyeRef, c = pr([0, ap.ax, z]), e = pr([o.ap, ap.ax, z]);
   if (!c || !e) return null;
@@ -21772,34 +21797,34 @@ function hudUpdate(dt) {
       ? '<path d="M-100 -2.2H-13V2.2H-100Z M100 -2.2H13V2.2H100Z" fill="#060606"/><path d="M-3.4 100L3.4 100L3.4 9L0 0.6L-3.4 9Z" fill="#060606"/><path d="M-13 0H-6M13 0H6" stroke="#060606" stroke-width=".5"/>'
       // US crosshair: fine wires with heavier outer segments and a lower post
       : '<path d="M-100 0H100M0 -100V100" stroke="#060606" stroke-width=".45"/><path d="M-100 0H-40M40 0H100M0 -100V-40" stroke="#060606" stroke-width="2.4"/><path d="M-2.2 100L2.2 100L2.2 40L-2.2 40Z" fill="#060606"/>'; }
-    const so = VM.scopeOff || [0, 0, 0, 0], px = Math.min(innerWidth, innerHeight) / 100;
-    $('scope').style.setProperty('--sx', clamp((so[0] * 260 - so[2] * 60) * px, -9 * px, 9 * px).toFixed(1) + 'px');
-    $('scope').style.setProperty('--sy', clamp((-so[1] * 260 + so[3] * 60) * px, -9 * px, 9 * px).toFixed(1) + 'px');
+    const so = VM.sightD || [0, 0];   // the whole eyepiece jumps with a shot, its wires with it
+    $('scope').style.setProperty('--sx', (so[0] * innerHeight).toFixed(1) + 'px');
+    $('scope').style.setProperty('--sy', (-so[1] * innerHeight).toFixed(1) + 'px');
   }
   const os = e.alive ? VM.optScr : null, adsA = clamp((PLY.ads - 0.8) / 0.15, 0, 1);
   const rf = $('rfx'), ln = $('lns');
   if (os && os.kind === 'reflex') {
     const W_ = innerWidth, H_ = innerHeight, x0 = os.x0 * W_, y0 = os.y0 * H_;
     rf.style.display = 'block'; rf.style.left = x0 + 'px'; rf.style.top = y0 + 'px'; rf.style.width = (os.x1 - os.x0) * W_ + 'px'; rf.style.height = (os.y1 - os.y0) * H_ + 'px';
-    const sv = rf.firstChild; sv.style.left = (W_ / 2 - x0) + 'px'; sv.style.top = (H_ / 2 - y0) + 'px'; sv.style.opacity = adsA;
+    const sv = rf.firstChild; sv.style.left = (os.cx * W_ - x0) + 'px'; sv.style.top = (os.cy * H_ - y0) + 'px'; sv.style.opacity = adsA;
   } else rf.style.display = 'none';
   const hc = $('hco'), hcA = clamp((PLY.ads - 0.55) / 0.35, 0, 1);
-  if (os && os.kind === 'hcog' && hcA > 0) {   // the dot: collimated, so it stands on the aim point; seen only through the space between the arms
+  if (os && os.kind === 'hcog' && hcA > 0) {   // the dot: in the middle of the sight, wherever the shot throws it; seen only through the space between the arms
     const W_ = innerWidth, H_ = innerHeight, x0 = os.x0 * W_, y0 = os.y0 * H_;
     hc.style.display = 'block'; hc.style.left = x0 + 'px'; hc.style.top = y0 + 'px'; hc.style.width = (os.x1 - os.x0) * W_ + 'px'; hc.style.height = (os.y1 - os.y0) * H_ + 'px';
-    const d = hc.firstChild, sz = Math.max(2.6, H_ * 0.0052); d.style.left = (W_ / 2 - x0) + 'px'; d.style.top = (H_ / 2 - y0) + 'px'; d.style.width = d.style.height = sz.toFixed(2) + 'px'; hc.style.opacity = hcA;
+    const d = hc.firstChild, sz = Math.max(2.6, H_ * 0.0052); d.style.left = (os.cx * W_ - x0) + 'px'; d.style.top = (os.cy * H_ - y0) + 'px'; d.style.width = d.style.height = sz.toFixed(2) + 'px'; hc.style.opacity = hcA;
   } else hc.style.display = 'none';
   const ny = $('nyd'), nyA = clamp((PLY.ads - 0.35) / 0.4, 0, 1);
   if (os && os.kind === 'nydar' && nyA > 0) {
-    // the window is drawn where the glass projects; the reticle is collimated, so it holds the aim point (screen centre)
-    // at a fixed angular size (the model's ring-and-dot reticle plate, enlarged a little to read clearly at speed)
+    // the window is drawn where the glass projects; the reticle rides in its middle (sightLock keeps that on the aim point
+    // whenever a round can leave), at a fixed angular size (the model's ring-and-dot reticle plate, enlarged a little to read clearly at speed)
     const W_ = innerWidth, H_ = innerHeight, rx = os.rx * W_, ry = os.ry * H_, x0 = os.cx * W_ - rx, y0 = os.cy * H_ - ry;
     ny.style.display = 'block'; ny.style.left = x0 + 'px'; ny.style.top = y0 + 'px'; ny.style.width = 2 * rx + 'px'; ny.style.height = 2 * ry + 'px';
     const gw = ny.lastChild, sz = H_ * 0.125 / (2 * Math.tan((CAM.fovY || 1) / 2));
-    gw.style.left = (W_ / 2 - x0) + 'px'; gw.style.top = (H_ / 2 - y0) + 'px'; gw.style.width = gw.style.height = sz + 'px'; ny.style.opacity = nyA;
+    gw.style.left = rx + 'px'; gw.style.top = ry + 'px'; gw.style.width = gw.style.height = sz + 'px'; ny.style.opacity = nyA;
   } else ny.style.display = 'none';
   if (os && os.kind === 'lens' && adsA > 0) {
-    const r = os.r * innerWidth; ln.style.display = 'block'; ln.style.left = innerWidth / 2 + 'px'; ln.style.top = innerHeight / 2 + 'px';
+    const r = os.r * innerWidth; ln.style.display = 'block'; ln.style.left = os.cx * innerWidth + 'px'; ln.style.top = os.cy * innerHeight + 'px';
     ln.style.width = ln.style.height = 2 * r + 'px'; ln.style.opacity = adsA;
   } else ln.style.display = 'none';
   // vignette / hurt
