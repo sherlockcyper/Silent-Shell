@@ -9156,8 +9156,8 @@ const WEAPONS = {
   mp40: { ar: 'إم بي 40', en: 'MP 40', cls: 'رشاش', fire: 'auto', rpm: 600, dmg: [32, 19], range: [14, 26], steps: [[14, 32], [26, 24], [1e9, 19]], head: 1.6, limb: 0.8, mag: 32, res: 400, reload: 2.3, reloadEmpty: 2.8, adsT: 0.19, spread: [2.8, 0.6], recoil: [0.7, 0.3], move: 1.0, snd: 'mp40', pen: 1, fovADS: 0.88, tracer: 0, impulse: 2.4, casing: 0 },
   // the sidearm slot 'colt' now holds the Luger P08 (9 mm Parabellum, 8 rounds): flatter and quicker than the .45, a little less punch
   colt: { ar: 'لوغر P08', en: 'LUGER P08', cls: 'مسدس', fire: 'semi', rpm: 450, dmg: [34, 22], range: [10, 26], head: 1.8, limb: 0.8, mag: 8, res: 96, reload: 1.9, reloadEmpty: 2.4, adsT: 0.14, spread: [2.2, 0.75], recoil: [1.3, 0.5], move: 1.05, snd: 'luger', pen: 0, fovADS: 0.92, tracer: 0, impulse: 2.0, casing: 0 },
-  // .455 top-break revolver: 45 anywhere on the body up to 15 m and 38 beyond, 1.4 times that to the head; a long, heavy double-action pull
-  webley: { ar: 'ويبلي Mk VI', en: 'WEBLEY MK VI', cls: 'مسدس', fire: 'semi', rpm: 150, dmg: [45, 38], range: [15, 15], steps: [[15, 45], [1e9, 38]], head: 1.4, limb: 1, mag: 6, res: 100, reload: 2.9, reloadEmpty: 2.9, adsT: 0.17, spread: [2.6, 0.75], recoil: [4.4, 1.1], move: 1.0, snd: 'webley', pen: 1, fovADS: 0.9, tracer: 0, impulse: 4.0, casing: 0, shake: 0.16, punchRoll: 2.5 },
+  // .455 top-break revolver: 45 anywhere on the body up to 15 m and 38 beyond, 1.4 times that to the head; a quick double-action trigger, as fast as it is pressed
+  webley: { ar: 'ويبلي Mk VI', en: 'WEBLEY MK VI', cls: 'مسدس', fire: 'semi', rpm: 429, dmg: [45, 38], range: [15, 15], steps: [[15, 45], [1e9, 38]], head: 1.4, limb: 1, mag: 6, res: 100, reload: 2.9, reloadEmpty: 2.9, adsT: 0.17, spread: [2.6, 0.75], recoil: [4.4, 1.1], move: 1.0, snd: 'webley', pen: 1, fovADS: 0.9, tracer: 0, impulse: 4.0, casing: 0, shake: 0.16, punchRoll: 2.5 },
   // the Hawk .50, a primary (10g_hawk.js): slow heavy shots, 50 to the body up to 26 m and 45 beyond, 1.5 times that to the head; its bullets fly (v0)
   hawk: { ar: 'الصقر ‎.50', en: 'HAWK .50', cls: 'مسدس ثقيل', fire: 'semi', rpm: 168, dmg: [50, 45], range: [26, 26], steps: [[26, 50], [1e9, 45]], head: 1.5, limb: 0.9, mag: 5, res: 120, reload: 2.1, reloadEmpty: 2.1, adsT: 0.2, spread: [2.5, 0], recoil: [3.4, 0], move: 1.05, snd: 'hawk', pen: 1, fovADS: 0.82, tracer: 0, impulse: 4.6, casing: 0, v0: 457, ownKick: true },
   // the wooden takedown bow (قوس خشبي, the user's own; the yew longbow without its files): hold fire to draw (0.8 s to full), let go to loose; a perfect loose just
@@ -23071,7 +23071,7 @@ const ARMSTXT = {
   mp40: 'رشاش ألماني عيار 9 ملم بأخمص يُطوى ومخزن من 32 طلقة. أبطأ من تومسون وأهدأ ارتداداً، فتبقى الرشقة على الهدف.',
   hawk: 'مسدس دوّار ثقيل عيار ‎.50 يُحمل سلاحاً أساسياً باليدين. طلقتان في الجسد تكفيان من قرب، ولا يضعف إلا قليلاً من بعد، ورصاصته تحتاج وقتاً لتصل، فسدّد أمام الهدف المتحرك.',
   bow: 'قوس خشبي يُفك إلى أجزاء. اضغط لتشد الوتر واترك لتطلق، والسهم أقوى ما يكون إن أطلقته فور اكتمال الشد. صامت، وسهامه لا تنفد.',
-  webley: 'مسدس بريطاني دوّار عيار ‎.455 يُكسر من أعلاه لتلقيمه بست طلقات. ضربته ثقيلة وزناده طويل.',
+  webley: 'مسدس بريطاني دوّار عيار ‎.455 يُكسر من أعلاه لتلقيمه بست طلقات. ضربته ثقيلة وارتداده قوي، ويطلق بسرعة ضغطك على الزناد.',
   colt: 'مسدس ألماني عيار 9 ملم بترباس مفصلي يرتفع مع كل طلقة، ومخزن من ثماني طلقات. أسرع إطلاقاً وتلقيماً من ويبلي.',
   grenade: 'قنبلة شظايا أمريكية Mk 2. تنفجر بعد ثوانٍ من رميها، وترتد وتتدحرج حسب ما تقع عليه. احذر أن تقف قريباً منها.',
 };
