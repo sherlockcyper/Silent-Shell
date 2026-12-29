@@ -9126,7 +9126,7 @@ function gxBlast(p) {
 // ---- 10_weapons.js ----
 // ===== Weapons: data, models, ballistics =====
 // dmg = the body damage up close and far off, sliding from one to the other between range[0] and range[1] metres; a gun with
-// steps = [[up to this distance, damage], ...] keeps one figure in each stretch instead (the Thompson, the MP40 and the Garand, the player's own numbers)
+// steps = [[up to this distance, damage], ...] keeps one figure in each stretch instead (the Thompson, the MP40, the Garand and the Hawk, the player's own numbers)
 const WEAPONS = {
   thompson: { ar: 'تومسون M1A1', en: 'THOMPSON M1A1', cls: 'رشاش', fire: 'auto', rpm: 857, dmg: [25, 18], range: [14, 14], steps: [[14, 25], [1e9, 18]], head: 1.6, limb: 0.8, mag: 30, res: 400, reload: 2.4, reloadEmpty: 2.9, adsT: 0.2, spread: [3.0, 0.65], recoil: [0.95, 0.45], move: 1.0, snd: 'thompson', pen: 1, fovADS: 0.88, tracer: 3, impulse: 2.6, casing: 0 },
   garand: { ar: 'غاراند M1', en: 'M1 GARAND', cls: 'بندقية نصف آلية', fire: 'semi', rpm: 330, dmg: [58, 40], range: [42, 68], steps: [[42, 58], [68, 48], [1e9, 40]], head: 1.6, limb: 0.85, mag: 8, res: 48, reload: 2.2, reloadEmpty: 2.2, adsT: 0.26, spread: [3.6, 0.25], recoil: [2.1, 0.55], move: 0.95, snd: 'garand', pen: 2, fovADS: 0.78, tracer: 0, impulse: 4.5, casing: 1, ping: true },
@@ -9136,8 +9136,8 @@ const WEAPONS = {
   colt: { ar: 'لوغر P08', en: 'LUGER P08', cls: 'مسدس', fire: 'semi', rpm: 450, dmg: [34, 22], range: [10, 26], head: 1.8, limb: 0.8, mag: 8, res: 96, reload: 1.9, reloadEmpty: 2.4, adsT: 0.14, spread: [2.2, 0.75], recoil: [1.3, 0.5], move: 1.05, snd: 'luger', pen: 0, fovADS: 0.92, tracer: 0, impulse: 2.0, casing: 0 },
   // .455 top-break revolver: two body hits put a man down, a head shot kills outright up close; a long, heavy double-action pull
   webley: { ar: 'ويبلي Mk VI', en: 'WEBLEY MK VI', cls: 'مسدس', fire: 'semi', rpm: 150, dmg: [72, 48], range: [10, 28], head: 2.2, limb: 0.8, mag: 6, res: 100, reload: 2.9, reloadEmpty: 2.9, adsT: 0.17, spread: [2.6, 0.75], recoil: [4.4, 1.1], move: 1.0, snd: 'webley', pen: 1, fovADS: 0.9, tracer: 0, impulse: 4.0, casing: 0, shake: 0.16, punchRoll: 2.5 },
-  // the Hawk .50, a primary (10g_hawk.js): slow heavy shots, 45 to the body at any distance, 1.5 times that to the head; its bullets fly (v0)
-  hawk: { ar: 'الصقر ‎.50', en: 'HAWK .50', cls: 'مسدس ثقيل', fire: 'semi', rpm: 168, dmg: [45, 45], range: [80, 90], head: 1.5, limb: 0.9, mag: 5, res: 120, reload: 2.1, reloadEmpty: 2.1, adsT: 0.2, spread: [2.5, 0], recoil: [3.4, 0], move: 1.05, snd: 'hawk', pen: 1, fovADS: 0.82, tracer: 0, impulse: 4.6, casing: 0, v0: 457, ownKick: true },
+  // the Hawk .50, a primary (10g_hawk.js): slow heavy shots, 50 to the body up to 26 m and 45 beyond, 1.5 times that to the head; its bullets fly (v0)
+  hawk: { ar: 'الصقر ‎.50', en: 'HAWK .50', cls: 'مسدس ثقيل', fire: 'semi', rpm: 168, dmg: [50, 45], range: [26, 26], steps: [[26, 50], [1e9, 45]], head: 1.5, limb: 0.9, mag: 5, res: 120, reload: 2.1, reloadEmpty: 2.1, adsT: 0.2, spread: [2.5, 0], recoil: [3.4, 0], move: 1.05, snd: 'hawk', pen: 1, fovADS: 0.82, tracer: 0, impulse: 4.6, casing: 0, v0: 457, ownKick: true },
   // the wooden takedown bow (قوس خشبي, the user's own; the yew longbow without its files): hold fire to draw (0.8 s to full), let go to loose; a perfect loose just
   // after full draw. dmg = full draw for the menu's bar (the real figures are in LBC), no fall-off, arrows without end
   bow: { ar: 'قوس خشبي', en: 'TAKEDOWN BOW', cls: 'قوس', fire: 'draw', rpm: 60, dmg: [100, 100], range: [80, 90], head: 2.0, limb: 0.75, mag: 1, res: 0, inf: true, reload: 0.95, reloadEmpty: 0.95, adsT: 0.22, spread: [0, 0], recoil: [0.2, 0.1], move: 0.97, snd: 'bow', pen: 0, fovADS: 0.8, tracer: 0, impulse: 5, casing: 0 },
@@ -10091,7 +10091,7 @@ function gunParts(ab) {
 
 // ---- 10g_hawk.js ----
 // ===== Hawk .50: a heavy five-shot revolver of the game's own design, carried as a primary =====
-// Held in both hands and fired with slow, hard, very accurate shots: 45 to the body, 1.5 times that to the head, no fall-off with
+// Held in both hands and fired with slow, hard, very accurate shots: 50 to the body up to 26 m and 45 beyond, 1.5 times that to the head, with
 // distance, 168 rounds a minute, and real bullets that take time to arrive (457 m/s, a slight drop). The recoil throws the
 // barrel up and to the right about the wrist and the hand brings it all the way back before the next shot can go.
 // The gun cocks itself: each shot drives the hammer back and turns the cylinder, and a counter drum in a window under the
@@ -23043,7 +23043,7 @@ const ARMSTXT = {
   garand: 'بندقية المشاة الأمريكية نصف الآلية عيار ‎.30-06، تُلقّم بمشط من ثماني طلقات يقفز برنين معروف حين يفرغ. طلقتان في الجسد تكفيان حتى 42 متراً، وثلاث بعدها.',
   kar98: 'بندقية الجيش الألماني بترباس يدوي وعيار ‎7.92×57 ملم. طلقة واحدة تكفي من المسافات القريبة، لكن بين الطلقة والأخرى سحبة ترباس.',
   mp40: 'رشاش ألماني عيار 9 ملم بأخمص يُطوى ومخزن من 32 طلقة. أبطأ من تومسون وأهدأ ارتداداً، فتبقى الرشقة على الهدف.',
-  hawk: 'مسدس دوّار ثقيل عيار ‎.50 يُحمل سلاحاً أساسياً باليدين. ضرره ثابت على أي مسافة، ورصاصته تحتاج وقتاً لتصل، فسدّد أمام الهدف المتحرك.',
+  hawk: 'مسدس دوّار ثقيل عيار ‎.50 يُحمل سلاحاً أساسياً باليدين. طلقتان في الجسد تكفيان من قرب، ولا يضعف إلا قليلاً من بعد، ورصاصته تحتاج وقتاً لتصل، فسدّد أمام الهدف المتحرك.',
   bow: 'قوس خشبي يُفك إلى أجزاء. اضغط لتشد الوتر واترك لتطلق، والسهم أقوى ما يكون إن أطلقته فور اكتمال الشد. صامت، وسهامه لا تنفد.',
   webley: 'مسدس بريطاني دوّار عيار ‎.455 يُكسر من أعلاه لتلقيمه بست طلقات. ضربته ثقيلة وزناده طويل.',
   colt: 'مسدس ألماني عيار 9 ملم بترباس مفصلي يرتفع مع كل طلقة، ومخزن من ثماني طلقات. أسرع إطلاقاً وتلقيماً من ويبلي.',
