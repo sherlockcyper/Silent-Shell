@@ -552,6 +552,7 @@ body.touch #ammo .m{font-size:20px}body.touch #ammo .r{font-size:11px}
           <div class="sec"><h3>الصوت ثلاثي الأبعاد <small>أوضح بالسماعات</small></h3><div class="chips" id="ear3dS"></div></div>
           <div class="sec"><h3>صوت البيئة المحيطة</h3><div class="rng"><input id="mAvol" type="range" min="0" max="2" step="0.05" aria-label="صوت البيئة المحيطة"><span class="num" id="mAvolV"></span></div></div>
           <div class="sec"><h3>موسيقى الصفحة الرئيسية</h3><div class="rng"><input id="mvol" type="range" min="0" max="1.5" step="0.05" value="1" aria-label="موسيقى الصفحة الرئيسية"><span class="num" id="mvolV">100</span></div></div>
+          <div class="sec"><h3>أصوات الأسلحة</h3><div class="chips" id="gunSndS"></div></div>
           <div class="sec"><h3>أصوات القوس</h3><div class="chips" id="lbSndS"></div></div>
         </div>
         <div class="sg" data-g="fx">
@@ -7346,7 +7347,7 @@ function updateCasings(dt) {
     const fl = floorAt(c.p[0], c.p[2], c.p[1] + 0.3);
     if (c.p[1] < fl + 0.01) {
       c.p[1] = fl + 0.01;
-      if (c.v[1] < -1.2) { if (c.b < 2) sfxCasing(c.p, c.big); c.b++; c.v[1] *= -0.35; c.v[0] *= 0.5; c.v[2] *= 0.5; c.w = c.w.map(w => w * 0.5); }
+      if (c.v[1] < -1.2) { if (c.b < 2) gunCase(c); c.b++; c.v[1] *= -0.35; c.v[0] *= 0.5; c.v[2] *= 0.5; c.w = c.w.map(w => w * 0.5); }
       else { c.rest = true; c.r[0] = PI / 2; }
     }
   }
@@ -7649,6 +7650,7 @@ function audioInit() {
     const gComp = ctx.createDynamicsCompressor(); gComp.threshold.value = GUNMIX.thr; gComp.knee.value = 12; gComp.ratio.value = GUNMIX.ratio; gComp.attack.value = 0.008; gComp.release.value = 0.3; AU.gComp = gComp;
     AU.gMuf = ctx.createBiquadFilter(); AU.gMuf.type = 'lowpass'; AU.gMuf.frequency.value = 20000; AU.gMuf.Q.value = 0.5;
     AU.gun = ctx.createGain(); AU.gDuck = ctx.createGain(); AU.gun.gain.value = gunGain();
+    AU.gunO = ctx.createGain(); AU.gunO.connect(AU.gun);   // other people's guns
     AU.gun.connect(AU.gDuck); AU.gDuck.connect(AU.gMuf); AU.gMuf.connect(gComp); gComp.connect(AU.out);
     // UI bus (hit confirms): bypasses the master compressor and the damage muffle, so gunfire can't duck or bury it
     const uiLim = ctx.createDynamicsCompressor(); uiLim.threshold.value = -1.5; uiLim.knee.value = 0; uiLim.ratio.value = 20; uiLim.attack.value = 0.001; uiLim.release.value = 0.08;
@@ -7664,7 +7666,7 @@ function audioInit() {
     AU.gunRev = ctx.createGain(); AU.gunRev.gain.value = gunFeed(); AU.gO = ctx.createGain(); AU.gI = ctx.createGain(); AU.gI.gain.value = 0;   // shots and blasts into the place
     AU.gunRev.connect(AU.gO); AU.gunRev.connect(AU.gI); AU.gO.connect(AU.rollIn); AU.gI.connect(AU.revIn);
     { const p = ctx.createPanner(); p.panningModel = 'HRTF'; }   // the two-ear filters load now, not at the first shot
-    spacePack(); stepsDecode();
+    spacePack(); stepsDecode(); gunfxDecode();
     // AU.rev is a crossfader feeding outdoor/indoor reverbs depending on where the listener stands
     AU.rev = ctx.createGain(); AU.revO = ctx.createGain(); AU.revI = ctx.createGain(); AU.revI.gain.value = 0;
     AU.rev.connect(AU.revO); AU.rev.connect(AU.revI); AU.revO.connect(AU.revOut); AU.revI.connect(AU.revIn);
@@ -7837,11 +7839,13 @@ function echoProbe(hits, indoor, now) {
     tp.dl = nd; tp.gv = gv;
     tp.lp.frequency.setTargetAtTime(clamp(5500 * Math.exp(-d / 50), 800, 5500), now, 0.1);
   }
+  // under a roof the open air is heard through the doors and windows: the more of the rays get out, the more of it
+  const out = indoor && !MKT.on ? clamp(hits.filter(h => !h || h.t > 13).length / hits.length / 0.4, 0, 1) : 0, outQ = Math.round(out * 4);
   const place = indoor ? ROOMAC.cls : FOR.on ? 'hurtgen' : 'village', dry = indoor && MKT.on;
-  if (AU.placeSet !== place + dry) {
-    AU.placeSet = place + dry;
-    AU.echoOut.gain.setTargetAtTime(dry ? 0 : indoor ? ECHO.outIn : ECHO.out, now, 0.12);
-    AU.gO.gain.setTargetAtTime(dry ? 0 : indoor ? SPACE.gun.leak : SPACE.gun[place], now, 0.12); AU.gI.gain.setTargetAtTime(indoor ? SPACE.gunIn[place] : 0, now, 0.12);
+  if (AU.placeSet !== place + dry + outQ) {
+    AU.placeSet = place + dry + outQ;
+    AU.echoOut.gain.setTargetAtTime(dry ? 0 : indoor ? ECHO.outIn + 0.2 * outQ / 4 : ECHO.out, now, 0.2);
+    AU.gO.gain.setTargetAtTime(dry ? 0 : indoor ? SPACE.gun.leak * (1 + 1.6 * outQ / 4) : SPACE.gun[place], now, 0.2); AU.gI.gain.setTargetAtTime(indoor ? SPACE.gunIn[place] : 0, now, 0.2);
   }
 }
 // echoes pan with the head: the wall on your left stays on your left as you turn
@@ -8008,9 +8012,12 @@ function spaceListener() {
 }
 // a shot by someone else: the close report near by, the distant one from afar, one passing into the other
 function shotFrom(e, snd, p, tag, delay = 0) {
-  const f = clamp((vdist(p, CAM.p) - SPACE.far[0]) / (SPACE.far[1] - SPACE.far[0]), 0, 1), rate = rand(0.97, 1.03), vel = e.body && e.body.v;
-  if (f < 1) gunshot(snd, { pos: p, key: e._sk || (e._sk = tag + Math.random()), vol: Math.cos(f * PI / 2), ref: 6, rate, vel, delay });
-  if (f > 0) sfx(snd + '_far', { pos: p, vol: 1.3 * Math.sin(f * PI / 2), ref: 14, roll: 0.9, place: 0.3, echo: 0.4, sos: true, rate, norand: true, bus: AU.gun, vel, delay });
+  const G = gunNew(snd), f = clamp((vdist(p, CAM.p) - SPACE.far[0]) / (SPACE.far[1] - SPACE.far[0]), 0, 1), rate = rand(0.97, 1.03), vel = e.body && e.body.v;
+  if (f < 1) gunshot(snd, { pos: p, key: e._sk || (e._sk = tag + Math.random()), vol: (G ? 0.9 : 1) * Math.cos(f * PI / 2), ref: G ? 7.5 : 6, rate, vel, delay });
+  const fb = f > 0 && G ? gunTake('g2_' + snd + '_far') : null;
+  const fv = f > 0 && sfx(snd + '_far', { buf: fb, pos: p, vol: (G ? 1.08 : 1.3) * Math.sin(f * PI / 2), ref: 14, roll: 0.9, place: 0.3, echo: 0.4, sos: true, rate, norand: true, bus: AU.gunO || AU.gun, vel, delay });
+  // a burst far off: the oldest rounds sink into the roll of the newer ones instead of piling up
+  if (fb && fv && fv._v) { const q = e._fv || (e._fv = []); q.push(fv._v); while (q.length > (AUDIO_LITE ? 3 : 5)) voiceFade(q.shift(), 0.09); }
 }
 // ---- end 09a_space.js ----
 
@@ -8448,17 +8455,19 @@ function recPick(snd) {
   RECLAST[snd] = i; return L[i];
 }
 function gunshot(snd, o = {}) {
-  if (!AU.ok) return; const buf = recPick(snd); if (!buf) return;
-  const R = GUNREC[snd] || GUNSTD, key = o.key || 'player', at = AU.ctx.currentTime + (o.delay || 0) + (o.pos ? sosDelay(o.pos) : 0);
-  const c = { buf, vol: (o.vol ?? 1) * R.vol, place: Math.pow(10, R.tail / 20) * shotFeed(buf), delay: o.delay || 0, rate: o.rate || 1, norand: true, bus: AU.gun };
-  const sv = o.pos ? sfx(snd, Object.assign(c, { pos: o.pos, vel: o.vel, ref: o.ref || 6, roll: o.roll || 0.9, echo: ECHO.sendBot, sos: true, pri: 2 }))
+  if (!AU.ok) return; const G = gunNew(snd), buf = G ? gunTake('g2_' + snd) : recPick(snd); if (!buf) return;   // G: its new voice (09d_guns.js)
+  const R = G || GUNREC[snd] || GUNSTD, key = o.key || 'player', at = AU.ctx.currentTime + (o.delay || 0) + (o.pos ? sosDelay(o.pos) : 0);
+  const c = { buf, vol: (o.vol ?? 1) * R.vol * (G ? gunDb(G.jit[1]) : 1), place: Math.pow(10, R.tail / 20) * shotFeed(buf), delay: o.delay || 0, rate: (o.rate || 1) * (G ? rand(1 - G.jit[0], 1 + G.jit[0]) : 1), norand: true, bus: AU.gun };
+  const sv = o.pos ? sfx(snd, Object.assign(c, { pos: o.pos, bus: AU.gunO || AU.gun, vel: o.vel, ref: o.ref || 6, roll: o.roll || 0.9, echo: ECHO.sendBot, sos: true, pri: 2 }))
     : sfx(snd, Object.assign(c, { echo: ECHO.send, pri: 3 }));
+  if (!o.pos && AU.gunO) { const g = AU.gunO.gain; holdAt(g, at); g.setTargetAtTime(GUNFX.others, at, 0.004); g.setTargetAtTime(1, at + 0.07, 0.1); }   // the player's own round stands in front of everyone else's
   if (!sv || !sv._v) return;
   const q = SHOTV[key] || (SHOTV[key] = []);
   if (R.cut) for (const v of q.splice(0)) { try { holdAt(v.g.gain, at); v.g.gain.setTargetAtTime(0, at, R.cut); v.src.stop(at + R.cut * 8); } catch (e) { } }
   // automatic fire: a shooter keeps at most 3 reports (others 2) ringing; the older ones fade under the new crack
   q.push(sv._v); while (q.length > (o.pos ? 2 : 3)) voiceFade(q.shift(), 0.025);
-  const own = AMB && AMB.indoor ? R.ownIn : R.own; if (own) try { sv._g.gain.setTargetAtTime(0, at + own[0], own[1]); } catch (e) { }
+  const own = AMB && AMB.indoor ? G ? GUNFX.own : R.ownIn : R.own; if (own) try { sv._g.gain.setTargetAtTime(0, at + own[0], own[1]); } catch (e) { }
+  if (G) gunMech(snd, G, o);
   if (!o.pos) bloom(at);
 }
 // The reverbs rest while nothing sounds in them. A convolver works on every block it is asked for, even on silence that
@@ -8766,6 +8775,102 @@ function bulletRic(p, n, mat, d, dist) {
   });
 }
 // ---- end 09b_bullets.js ----
+
+// ---- 09d_guns.js ----
+// ===== The guns' second voice (2026-12-29): snd/guns_1.json =====
+// Every gun has eight reports of its own, each built in layers from real recordings: the first snap, the blast at the
+// muzzle, the body, the push underneath, the air that is torn, and the first answer of the ground. The Thompson, the MP40,
+// the Luger, the Webley and the Hawk keep their own recording as the heart of it. Round a report the game lays, live:
+//   mc_   the action working, on its own delay, heard more as the magazine runs dry (feel in GUNFX.gun)
+//   echo  the place's answer (09a_space.js), untouched here
+// and past the first metres the distant voice (g2_*_far) takes over. Also here: raising and lowering, the dry trigger, the
+// touch of the sights, cases on every ground, rounds striking every material. The reload and bolt recordings are the
+// player's own and stay as they are. Until the file is decoded, or with GAME.opts.gunSnd 'old', the first sounds play.
+const GUNFX = {
+  url: 'snd/guns_1.json', data: null, busy: false, ready: false, bag: {},
+  // vol, tail [dB]: against the others. cut: how fast a new round lets go of the last one [s]. jit: how far each round strays
+  // [pitch, dB]. mc: the action [level, delay s, stereo]. big: weight of its bullet and case (level, pitch)
+  gun: {
+    thompson: { vol: 0.86, cut: 0.024, tail: 0.5, jit: [0.012, 0.5], mc: [0.95, 0.026, 0.06], big: [1, 0.96], cs: [0.42, 0.93] },
+    mp40: { vol: 0.88, cut: 0.026, tail: 0, jit: [0.012, 0.6], mc: [1, 0.034, 0.05], big: [0.92, 1.05], cs: [0.38, 1.07] },
+    garand: { vol: 0.98, tail: 2.5, jit: [0.014, 0.7], mc: [0.95, 0.03, 0.08], big: [1.2, 0.93], cs: [0.55, 0.85] },
+    kar98: { vol: 1, tail: 2.5, jit: [0.012, 0.6], mc: [0.8, 0.01, 0.04], big: [1.25, 0.91], cs: [0.55, 0.83] },
+    luger: { vol: 0.92, tail: -1, jit: [0.016, 0.8], mc: [1, 0.016, 0.04], big: [0.9, 1.06], cs: [0.38, 1.08] },
+    webley: { vol: 0.95, tail: 0, jit: [0.014, 0.7], mc: [0.9, 0, 0.03], big: [1.05, 0.95], cs: [0.4, 0.9] },
+    hawk: { vol: 1.06, cut: 0.05, tail: 1.5, jit: [0.012, 0.6], mc: [0.9, 0, 0.03], big: [1.2, 0.92], cs: [0.5, 0.82] },
+  },
+  own: [0.15, 0.06],                       // under a roof the open air's first answer in a report gives way to the room's
+  last: { from: 0.34, vol: 0.7, up: 0.04 },   // the last third of a magazine: the action comes forward and rings a little higher
+  up: 0.62, down: 0.5, dry: 0.8, ads: [0.34, 0.22], imp: 0.62, cs: 1, csT: -9, adsT: -9,
+  others: 0.68,                            // what is left of their reports under the player's own
+  mechR: 9,                                // others' actions are heard this near [m]
+};
+async function gunfxInit() {
+  for (let n = 0; n < 3 && !GUNFX.data; n++) try { const r = await fetch(GUNFX.url); if (!r.ok) throw new Error('HTTP ' + r.status); GUNFX.data = await r.json(); gunfxDecode(); } catch (err) { console.warn('new gun sounds unavailable:', err && err.message); await new Promise(r => setTimeout(r, 800)); }
+}
+async function gunfxDecode() {
+  if (!GUNFX.data || !AU.ctx || GUNFX.busy) return; GUNFX.busy = true;
+  const D = GUNFX.data, kind = (k) => /^g2_[a-z0-9]+_\d$/.test(k) ? 0 : k.startsWith('mc_') ? 1 : k.startsWith('g2_') ? 2 : 3, ks = Object.keys(D).sort((a, b) => kind(a) - kind(b)), got = {};
+  const one = async (k) => {
+    const s = atob(D[k]), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); D[k] = '';
+    try { const b = await new Promise((ok, bad) => { const p = AU.ctx.decodeAudioData(u.buffer, ok, bad); if (p && p.catch) p.catch(bad); }); b._off = leadTrim(b); const n = k.replace(/_\d+$/, ''); (got[n] || (got[n] = [])).push(b); } catch (e) { }
+  };
+  for (let i = 0; i < ks.length;) {   // the reports first; a kind goes live when all of it is there
+    const q = kind(ks[i]), g = []; while (g.length < 6 && i < ks.length && kind(ks[i]) === q) g.push(ks[i++]); await Promise.all(g.map(one));
+    if (i >= ks.length || kind(ks[i]) !== q) { for (const n in got) { AU.buf[n] = got[n]; delete got[n]; } if (!q) GUNFX.ready = true; }
+  }
+  GUNFX.data = {};
+}
+gunfxInit();
+const gunNew = (snd) => GUNFX.ready && GAME.opts.gunSnd !== 'old' && GUNFX.gun[snd] && AU.buf['g2_' + snd] ? GUNFX.gun[snd] : null;
+// a take from a shuffled bag: every one is heard before any comes again, and the last ones before a new shuffle do not open it
+function gunTake(name) {
+  const L = AU.ok && AU.buf[name]; if (!Array.isArray(L) || !L.length) return null; if (L.length === 1) return L[0];
+  const B = GUNFX.bag[name] || (GUNFX.bag[name] = { q: [], past: [] }), keep = Math.min(3, L.length - 1);
+  if (!B.q.length) {
+    const a = L.map((_, i) => i); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+    const late = B.past.slice(-keep), fresh = a.filter(i => !late.includes(i)), old = a.filter(i => late.includes(i));
+    B.q = fresh.concat(old.sort((x, y) => late.indexOf(x) - late.indexOf(y)));
+  }
+  const i = B.q.shift(); B.past.push(i); if (B.past.length > 3) B.past.shift(); return L[i];
+}
+const gunDb = (d) => Math.pow(10, rand(-d, d) / 20);
+// the action of the gun that just fired. o: as in gunshot; left: how much of the magazine remains, 0..1
+function gunMech(snd, G, o) {
+  const d = o.pos ? vdist(o.pos, CAM.p) : 0; if (d > GUNFX.mechR) return; const b = gunTake('mc_' + snd); if (!b) return;
+  const E = GUNFX.last, k = o.left === undefined ? 0 : clamp(1 - o.left / E.from, 0, 1), M = G.mc;
+  sfx('mc_' + snd, { buf: b, vol: M[0] * (o.vol ?? 1) * (1 + E.vol * k) * gunDb(1), rate: rand(0.97, 1.03) * (1 + E.up * k), norand: true, delay: (o.delay || 0) + M[1], bus: AU.gun, pan: o.pos ? 0 : M[2], pos: o.pos, vel: o.vel, ref: 1.6, roll: 1.4, pri: o.pos ? 0.7 : 2.5 });
+}
+function gunRaise(wk, up) {
+  const w = WEAPONS[wk]; if (!w || !gunNew(w.snd)) return false; const n = (up ? 'up_' : 'dn_') + w.snd, b = gunTake(n); if (!b) return false;
+  sfx(n, { buf: b, vol: (up ? GUNFX.up : GUNFX.down) * gunDb(0.8), rate: rand(0.975, 1.025), norand: true, pan: up ? 0.1 : 0.15, rev: AMB && AMB.indoor ? 0.08 : 0, pri: 2 }); return true;
+}
+function gunDry(w) {
+  const b = gunNew(w.snd) && gunTake('dry_' + w.snd); if (!b) { sfx('dry', { vol: 0.6, pan: 0.1 }); return; }
+  sfx('dry_' + w.snd, { buf: b, vol: GUNFX.dry * gunDb(0.7), rate: rand(0.98, 1.02), norand: true, pan: 0.05, rev: AMB && AMB.indoor ? 0.08 : 0, pri: 2 });
+}
+// the gun comes to the shoulder, or leaves it
+function gunSights(w, up) {
+  const t = AU.ok ? AU.ctx.currentTime : 0; if (w.fire === 'draw' || !gunNew(w.snd) || t - GUNFX.adsT < 0.22) return; GUNFX.adsT = t;
+  const n = w.cls.startsWith('مسدس') ? 'ad_p' : 'ad_l', b = gunTake(n); if (b) sfx(n, { buf: b, vol: GUNFX.ads[up ? 0 : 1] * gunDb(1.5), rate: rand(0.95, 1.05) * (up ? 1 : 0.92), norand: true, pan: 0.08, pri: 1.2 });
+}
+// a case meets the ground: one recording holds the whole fall, so only the first touch speaks
+const GUN_CASE = { cobble: 'hard', slab: 'hard', tile: 'hard', lino: 'hard', wood: 'wood', metal: 'metal' };
+function gunCase(c) {
+  const w = WEAPONS[c.gun], G = w && gunNew(w.snd); if (!G) { sfxCasing(c.p, c.big); return; }
+  const d = vdist(c.p, CAM.p); if (c.b > 0 || d > (c.gun === PLY.cur ? 14 : 9)) return; const now = AU.ctx.currentTime; if (now - GUNFX.csT < 0.04) return; GUNFX.csT = now;
+  const g = GUN_CASE[stepSurf(c.p, c.gun === PLY.cur && d < 4 && PLY.ent ? PLY.ent.body : null)] || 'soft', b = gunTake('cs_' + g); if (!b) return;
+  sfx('cs_' + g, { buf: b, pos: c.p, vol: G.cs[0] * GUNFX.cs * gunDb(2), rate: G.cs[1] * rand(0.94, 1.06), norand: true, ref: 1.5, occl: false, pri: 0.8, rev: AMB && AMB.indoor ? 0.1 : 0.01 });
+}
+// a round strikes: what it struck, how heavy it was, how much it still carried
+const GUN_IMP = { metal: 'metal', wood: 'wood', dirt: 'dirt', sand: 'dirt', hedge: 'leaf', hay: 'leaf', leaves: 'leaf', cloth: 'leaf', glass: 'glass', water: 'water' };
+function gunImpact(p, n, mat, w, vol = 0.55) {
+  const G = gunNew(w.snd); let k = GUN_IMP[mat] || 'stone';
+  if (G && n && n[1] > 0.8 && k !== 'metal' && k !== 'wood') { const s = stepSurf(p); if (s === 'puddle' || s === 'water') k = 'water'; }
+  const b = G && gunTake('im_' + k); if (!b) { sfx(impSnd(mat), { pos: p, vol, ref: 2.5, roll: 1.4, sos: true }); return; }
+  sfx('im_' + k, { buf: b, pos: p, vol: vol / 0.55 * GUNFX.imp * G.big[0] * gunDb(1.8), rate: G.big[1] * rand(0.93, 1.07), norand: true, ref: 2.8, roll: 1.35, sos: true, rev: AMB && AMB.indoor ? 0.16 : 0.04, pri: 1.1 });
+}
+// ---- end 09d_guns.js ----
 
 // ---- 09c_grenade.js ----
 // ===== The hand grenade: its sounds, how it bounces and rolls, and its blast =====
@@ -9088,7 +9193,7 @@ function fireBullet(shooter, o, d, w, isPlayer, B, L) {
     if (B && !wh) { B.pens = pens; B.mul = dmgMul; return { p: vmad(origin, d, Math.max(0, maxT)), on: true }; }
     if (!wh) { return { p: vmad(origin, d, 120) }; }
     // world impact
-    { const wp = wh.p.slice(), wn = wh.n.slice(), wm = wh.mat; fxLater(travelled + wh.t, () => { impactFX(wp, wn, wm, d, 1); sfx(impSnd(wm), { pos: wp, vol: 0.55, ref: 2.5, roll: 1.4, sos: true }); }); }
+    { const wp = wh.p.slice(), wn = wh.n.slice(), wm = wh.mat; fxLater(travelled + wh.t, () => { impactFX(wp, wn, wm, d, 1); gunImpact(wp, wn, wm, w); }); }
     if (!firstHit) firstHit = wh.p;
     // penetration through thin wood / hay / sandbags-no
     const thick = wh.exit - wh.t;
@@ -17405,9 +17510,10 @@ function landStep(e, v) {
 const SWSND = { stow: 0.42, draw: 0.6, last: {} };
 function switchSnd(wk, up) {
   const w = WEAPONS[wk]; if (!w) return;
+  if (up && wk === 'hawk') sfx('hwk_spin', { vol: 0.32, delay: 0.06, rev: 0 });   // the cylinder set spinning as it comes up
+  if (gunRaise(wk, up)) return;
   const n = 'sw_' + (w.cls.startsWith('مسدس') ? 'p' : 'l') + (up ? 'draw' : 'stow'), set = AU.ok && AU.buf[n]; if (!set) return;
   let i = Math.floor(rand(0, set.length)); if (i === SWSND.last[n]) i = (i + 1) % set.length; SWSND.last[n] = i;
-  if (up && wk === 'hawk') sfx('hwk_spin', { vol: 0.32, delay: 0.06, rev: 0 });   // the cylinder set spinning as it comes up
   sfx(n, { buf: set[i], vol: up ? SWSND.draw : SWSND.stow, pan: up ? 0.1 : 0.15, lp: w.fire === 'draw' ? 1500 : 0, rev: AMB && AMB.indoor ? 0.08 : 0 });   // outdoors dry: the valley's long tail reads as hiss
 }
 const STEP_CREDITS = 'Footsteps (freesound.org): sturmankin, Joao_Janz, Nox_Sound, Vrymaa, vaal01, YannSauvin, SoftDistortionFX, aglinder, ChristopherJngs (CC0); Disagree, Uminari, InspectorJ, JasonElrod (CC-BY). Slides: qubodup (Shovel Spell), dklon (Super Foley Pack) (CC-BY 3.0); qubodup, Almitory, AntumDeluge (CC0) – OpenGameArt.org';
@@ -17417,6 +17523,7 @@ function updateWeapon(dt, now, sprinting) {
   ws.t += dt;
   if (PLY.lb && PLY.lb.on && (PLY.cur !== 'bow' || ws.s !== 'idle')) lbLetDown(PLY.lb, now, false);   // put away or busy: the string let down
   const adsWant = IN.adsHeld && !sprinting && ws.s !== 'switch' && ws.s !== 'raise' && ws.s !== 'grenade' && !PLY.mantle && !(ws.s === 'reload');
+  if (adsWant !== !!PLY.adsW) { PLY.adsW = adsWant; if (ws.s === 'idle') gunSights(w, adsWant); }
   PLY.ads = clamp(PLY.ads + (adsWant ? 1 : -1) * dt / curAds().adsT, 0, 1);
   if (ws.s === 'bolt' && curAds().pu) PLY.ads = Math.min(PLY.ads, puBoltAds(ws.t, ws.d));
   else if (ws.s === 'bolt' && curAds().scope) PLY.ads = Math.min(PLY.ads, 1 - Math.sin(clamp(ws.t / ws.d, 0, 1) * PI) * 0.7);
@@ -17456,7 +17563,7 @@ function updateWeapon(dt, now, sprinting) {
     let want = w.fire === 'auto' ? trig || !!PLY.fireQ : press || !!PLY.fireQ; PLY.fireQ = 0;
     if (w.fire === 'bolt' && !PLY.boltReady) want = false;
     if (want) {
-      if (A.mag <= 0) { if (press) sfx('dry', { vol: 0.6, pan: 0.1 }); PLY.nextFire = now + 0.25; }
+      if (A.mag <= 0) { if (press) gunDry(w); PLY.nextFire = now + 0.25; }
       else { playerShoot(now); }
     }
   }
@@ -17573,7 +17680,7 @@ function playerShoot(now) {
   else if (boltStyle() !== 'classic') spawnBolt(vmMuzzleSeen(), hit.p, PLY.ent, PLY.cur, !!(hit.ent || hit.n));
   else { spawnSmokeTrail(mw, hit.p, PLY.ent, PLY.cur); if (w.tracer && PLY.shots % w.tracer === 0) spawnTracer(mw, hit.p, [1, 0.7, 0.35], 420, 0.018); }
   // sound
-  gunshot(w.snd, { vol: 0.92, rate: rand(0.985, 1.015), delay: sync });
+  gunshot(w.snd, { vol: 0.92, rate: gunNew(w.snd) ? 1 : rand(0.985, 1.015), delay: sync, left: A.mag / w.mag });
   if (PLY.cur === 'hawk' && A.mag > 0) sfx('hwk_cock', { vol: 0.34, delay: 0.2, rev: 0, pan: 0.05 });   // back in the hand: the lock settles, ready for the next
   NOISES.push({ p: PLY.ent.body.p.slice(), r: 55, t: 0, ent: PLY.ent, shot: true });
   // flash
@@ -20175,7 +20282,7 @@ function netRemoteShot(e, dir, raw) {
   const wh = raycast(eye, d, 200, { bullet: true }), ch = rayCharacters(eye, d, wh ? wh.t : 200, e);
   let end;
   if (ch) { end = ch.p; if (!ch.ent.isPlayer) { const cp = ch.p.slice(), hd = ch.part === 'head'; fxLater(ch.t * bk, () => bloodFX(cp, d, 1, hd)); } }
-  else if (wh) { end = wh.p; { const wp = wh.p.slice(), wn = wh.n.slice(), wm = wh.mat; fxLater(wh.t * bk, () => { impactFX(wp, wn, wm, d, 1); sfx(impSnd(wm), { pos: wp, vol: 0.5, ref: 2.5, roll: 1.4, sos: true }); }); } bulletRic(wh.p, wh.n, wh.mat, d, wh.t); }
+  else if (wh) { end = wh.p; { const wp = wh.p.slice(), wn = wh.n.slice(), wm = wh.mat; fxLater(wh.t * bk, () => { impactFX(wp, wn, wm, d, 1); gunImpact(wp, wn, wm, w, 0.5); }); } bulletRic(wh.p, wh.n, wh.mat, d, wh.t); }
   else end = vmad(eye, d, 120);
   const muzzle = e.gunM ? m4xf(e.gunM, MODELS[e.weapon].muzzle) : eye;
   spawnBolt(muzzle, end, e, e.weapon, !!(ch || wh));
@@ -21517,6 +21624,8 @@ function buildMenu() {
   chips($('lbCantS'), [['l', 'معكوس (جديد)'], ['r', 'الاتجاه الأول']], 'bowCant');
   if (GAME.opts.bowSnd !== 'old') GAME.opts.bowSnd = 'rec';
   chips($('ear3dS'), [['on', 'تشغيل'], ['off', 'إيقاف']], 'ear3d');
+  if (GAME.opts.gunSnd !== 'old') GAME.opts.gunSnd = 'new';
+  chips($('gunSndS'), [['new', 'الجديدة'], ['old', 'السابقة']], 'gunSnd');
   chips($('lbSndS'), [['rec', 'تسجيلات حقيقية'], ['old', 'الأصوات الأولى']], 'bowSnd');
   if (!GAME.opts.helmDrop) GAME.opts.helmDrop = 'on';
   chips($('hlmS'), [['on', 'تشغيل'], ['off', 'إيقاف']], 'helmDrop');
@@ -23329,7 +23438,7 @@ function simulate(sec, renderEvery = 0) {
   return (performance.now() - t0) / frames;
 }
 boot().catch((e) => { if (!gpuWatch.gone) SSL.fail(e); });
-window.__AU = AU; window.__AUX = { mkBuf, mkLoop, gunSynth, GUNSND, hitSynth }; window.__G = { rwLit, impactFX, girlTex, damageEntity, simulate, NAV, stepAnimCorpse, stepRagdoll, makeRagdoll, CORPSES, MOMA, MOMAK, HB, poseAnimSoldier, floorAt, DYN, drawSoldier, GIRL, CHARS, girlLoad, girlPose, CLOTH, charOf, poseSoldier, newSoldier, die, startMatch, WGT, VSM, VOC, vsmInit, ARMS, ARMK, GAR, armFull, armReady, armInit, armGeo, SPACE, STEP, stepGround, stepGroundRead, stepsDecode, stepSurf, stepTake, stepPlay, stepScuff, landStep, PROP, propagate, propField, shotFrom, audioListener, doppler, sfx, roofed, blMove, CAMP, CAMPK, MUI, LDS, menuOpen, armsShow, campFrame, campPortrait, campHero, campInit, loadShow, showScr, toMenu, campGunBox, CFSND, worldShot, ENV, spawnP, SPR, VSH, TONE, HDRF, toneSet, GYRO, gyroApply, gyroTake, gyroLook, srvAsk, SRVF, cityAr, NETPUB, GX, GXV, gxMarkCanvas, gxTexData, gxBoom, gxBlast, updateFX, HITVOL, BLSND, bulletPass, bulletRic, botShoot, fireBullet, netRemoteShot, FG, fgState, m4trs, FPT, FPG, FPH, FPW, fpElbow, fpArm, fpInit, SLIDEMOVE, SLSND, slideSndTick, slideSndStop, FCAP, FPSM, DYNR, dynResTick, MCALL, matchCall, REVG, PUM, PUC, PUK, puFov, MUS, MUSMIX, musTick, SWSND, switchSnd, FIRESYNC, GUNREC, netTick, lobbyRoom, NET, openNet, netRooms, rayCharacters, PLY_: () => PLY, netHostStart, netWaitTick, netFrozen, avDefault, avMake, mktTick, gunshot, REFL, mktReflPass, moveChar, GLIDE, mktGeometry, mktRng, ML, L, MK, MKGD, ROOMAC, MKAU, mktDoorSnd, mktHumTick, mkgCatalog, mktDrawGoods, mktLightAt, glc: () => gl, AMB: () => AMB, walkable, floorAt, aabbHit, buildNav, MKT, MKTL, DOORK, mktDoorToggle, mktReset, mktNetOut, mktNetIn, buildMarket, wantMap, hitMarker, AMBMIX, ambLevel, ambApply, killStreak, killSound, killOnce, KILLSND, surfaceAt, footstep, STEP_CREDITS, VOICES, BWS, audioInit, gunshot, updateAmbience, AMBf: () => AMB, AMBPK, AMB_EV, ambWar, ambSfx, ECHO, GUNMIX, HX, HXP, HXW, HXE, HGRIP: () => HGRIP, hgSave, hxInspect, hxeOpen, hxeClose, hxTick, hxDyn, hxContacts, HELM, helmKnock, helmPrep,  gunIcon, hudUpdate, dynResTick, R, DYNR, raycast, LIGHTS, spawnBolt, QB, handPenDetail, handSelfPen, hcDist, hcSDF, handUpdate, m4unit, KPOSE, HANDS, handsInit, handFK, handSolve, handSolve1, handPenetration, karHandCols, renderScene, stepRender: (dt) => { simulate(dt); DYN.length = 0; renderScene(true, 0); }, renderAt: (p, yaw, pitch) => { DYN.length = 0; CAM.p = p; CAM.yaw = yaw; CAM.pitch = pitch; CAM.roll = 0; renderScene(false, 0, true); }, ANIM, VMS, CHR, KARM, KAR, THM, MP4G, UGS, ugsVMState, ugsReloadPlan, ugsKnobHand, karQ, kFrameAt, karDraw, karBoltM, karReloadPlan, karReloadEvents, karVMState, startReload, chNew, chPose, chJoints, chClipAt, chFingers, chArmTo, chPalette, clipAt, animJoints, hitMarker, playerShoot, VMR, handMesh, HAND_POSES, HANDMESH, m4trs, m4mul, m4xf, VM_SKIN, HITSEQ, LAY, throwGrenade, NET, netJoin, netConnect, netLeave, openNet, buildSoldierMeshes, vmProject, camProject, MODELS, FX_FLASH, addWorldFlash, curAds, equipLoadout, openArmory, OPTICS, PLY_OPT: () => PLY.optics, gripHand, GRIP_THUMB, buildHandMesh, UNIF, botGrenade, endMatch, showEnd, simulate, updateBot, botSpawn, makeBot, fireBullet, die, GAME, ENTS, PLY, CAM, W, NAV, RANGE, rangeHud, chTexLoad, useMap, MAPS, FOR, FL, TERR, groundH, moveChar, IN, FX, VM, startMatch, pickSpawn, ffaSpots, FFASP, beginPlay, damageEntity, poseSoldier, R, WEAPONS, CORPSES, GRENS, explode, ARROWS, LB_BODY, LBM, LBC, LBS, LBVM, LBH, LBT, lbK, lbTipAt, lbDZ, TK, tkLine, tkLen, tkLeave, lbLHand, lbRHook, handFrame, HAND_POSES, lbSlowmo, lbPop, lbWarp, IN, VM };
+window.__AU = AU; window.__AUX = { mkBuf, mkLoop, gunSynth, GUNSND, hitSynth }; window.__G = { GUNFX, gunNew, gunTake, gunMech, gunRaise, gunDry, gunSights, gunCase, gunImpact, ejectCasing, rwLit, impactFX, girlTex, damageEntity, simulate, NAV, stepAnimCorpse, stepRagdoll, makeRagdoll, CORPSES, MOMA, MOMAK, HB, poseAnimSoldier, floorAt, DYN, drawSoldier, GIRL, CHARS, girlLoad, girlPose, CLOTH, charOf, poseSoldier, newSoldier, die, startMatch, WGT, VSM, VOC, vsmInit, ARMS, ARMK, GAR, armFull, armReady, armInit, armGeo, SPACE, STEP, stepGround, stepGroundRead, stepsDecode, stepSurf, stepTake, stepPlay, stepScuff, landStep, PROP, propagate, propField, shotFrom, audioListener, doppler, sfx, roofed, blMove, CAMP, CAMPK, MUI, LDS, menuOpen, armsShow, campFrame, campPortrait, campHero, campInit, loadShow, showScr, toMenu, campGunBox, CFSND, worldShot, ENV, spawnP, SPR, VSH, TONE, HDRF, toneSet, GYRO, gyroApply, gyroTake, gyroLook, srvAsk, SRVF, cityAr, NETPUB, GX, GXV, gxMarkCanvas, gxTexData, gxBoom, gxBlast, updateFX, HITVOL, BLSND, bulletPass, bulletRic, botShoot, fireBullet, netRemoteShot, FG, fgState, m4trs, FPT, FPG, FPH, FPW, fpElbow, fpArm, fpInit, SLIDEMOVE, SLSND, slideSndTick, slideSndStop, FCAP, FPSM, DYNR, dynResTick, MCALL, matchCall, REVG, PUM, PUC, PUK, puFov, MUS, MUSMIX, musTick, SWSND, switchSnd, FIRESYNC, GUNREC, netTick, lobbyRoom, NET, openNet, netRooms, rayCharacters, PLY_: () => PLY, netHostStart, netWaitTick, netFrozen, avDefault, avMake, mktTick, gunshot, REFL, mktReflPass, moveChar, GLIDE, mktGeometry, mktRng, ML, L, MK, MKGD, ROOMAC, MKAU, mktDoorSnd, mktHumTick, mkgCatalog, mktDrawGoods, mktLightAt, glc: () => gl, AMB: () => AMB, walkable, floorAt, aabbHit, buildNav, MKT, MKTL, DOORK, mktDoorToggle, mktReset, mktNetOut, mktNetIn, buildMarket, wantMap, hitMarker, AMBMIX, ambLevel, ambApply, killStreak, killSound, killOnce, KILLSND, surfaceAt, footstep, STEP_CREDITS, VOICES, BWS, audioInit, gunshot, updateAmbience, AMBf: () => AMB, AMBPK, AMB_EV, ambWar, ambSfx, ECHO, GUNMIX, HX, HXP, HXW, HXE, HGRIP: () => HGRIP, hgSave, hxInspect, hxeOpen, hxeClose, hxTick, hxDyn, hxContacts, HELM, helmKnock, helmPrep,  gunIcon, hudUpdate, dynResTick, R, DYNR, raycast, LIGHTS, spawnBolt, QB, handPenDetail, handSelfPen, hcDist, hcSDF, handUpdate, m4unit, KPOSE, HANDS, handsInit, handFK, handSolve, handSolve1, handPenetration, karHandCols, renderScene, stepRender: (dt) => { simulate(dt); DYN.length = 0; renderScene(true, 0); }, renderAt: (p, yaw, pitch) => { DYN.length = 0; CAM.p = p; CAM.yaw = yaw; CAM.pitch = pitch; CAM.roll = 0; renderScene(false, 0, true); }, ANIM, VMS, CHR, KARM, KAR, THM, MP4G, UGS, ugsVMState, ugsReloadPlan, ugsKnobHand, karQ, kFrameAt, karDraw, karBoltM, karReloadPlan, karReloadEvents, karVMState, startReload, chNew, chPose, chJoints, chClipAt, chFingers, chArmTo, chPalette, clipAt, animJoints, hitMarker, playerShoot, VMR, handMesh, HAND_POSES, HANDMESH, m4trs, m4mul, m4xf, VM_SKIN, HITSEQ, LAY, throwGrenade, NET, netJoin, netConnect, netLeave, openNet, buildSoldierMeshes, vmProject, camProject, MODELS, FX_FLASH, addWorldFlash, curAds, equipLoadout, openArmory, OPTICS, PLY_OPT: () => PLY.optics, gripHand, GRIP_THUMB, buildHandMesh, UNIF, botGrenade, endMatch, showEnd, simulate, updateBot, botSpawn, makeBot, fireBullet, die, GAME, ENTS, PLY, CAM, W, NAV, RANGE, rangeHud, chTexLoad, useMap, MAPS, FOR, FL, TERR, groundH, moveChar, IN, FX, VM, startMatch, pickSpawn, ffaSpots, FFASP, beginPlay, damageEntity, poseSoldier, R, WEAPONS, CORPSES, GRENS, explode, ARROWS, LB_BODY, LBM, LBC, LBS, LBVM, LBH, LBT, lbK, lbTipAt, lbDZ, TK, tkLine, tkLen, tkLeave, lbLHand, lbRHook, handFrame, HAND_POSES, lbSlowmo, lbPop, lbWarp, IN, VM };
 Object.assign(window.__G, { RW, RWA, rwLight, rwEye, campOnPic, CAMPK, CAMPG, gunButt });   // the realistic world
 
 };</script>

@@ -1,4 +1,4 @@
-Silent Shell: footsteps (steps_1.json) and echo (space_1.json)
+Silent Shell: footsteps (steps_1.json), echo (space_1.json) and guns (guns_1.json)
 
 space_1.json: made for the game (impulse responses computed from its own maps); no recordings used.
 
@@ -46,3 +46,25 @@ Uminari - CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
   "Rolling Rocks 02" https://freesound.org/people/Uminari/sounds/389719/
   "Rolling Rocks 06" https://freesound.org/people/Uminari/sounds/389724/
   "Rolling Rocks 09" https://freesound.org/people/Uminari/sounds/389728/
+
+----------------------------------------------------------------------------------------------------------------------
+guns_1.json: gunshots, the guns' actions, raising and lowering, dry triggers, cases on the ground, rounds striking.
+Changes made to everything: single sounds cut out, background lowered, re-pitched, equalised, layered together, levelled.
+The Thompson and MP40 reports are built round the player's own recordings; the Luger and Webley round theirs too.
+
+Free Firearm Sound Library, Ben Jaszczak and Brian Nelson - CC0 1.0 (OpenGameArt.org)
+rubberduck - CC0 1.0 (OpenGameArt.org): 100 CC0 metal and wood SFX, Breaking and falling SFX, 100 CC0 SFX #2
+freesound.org, CC0 1.0: GrayJoy 210102; seroutonin--deprived 719241, 725400, 755986; AugustSandberg 508745;
+  NoonerBear 589844; MPierluissi 460859; craigsmith 486075, 675947; GryffDavid 318964; Joblez 646927; lurpsis 444135;
+  lolamadeus 179341; harrisonlace 873248; rtyrtyrtyrtyrtyrtyrtyrty 795432; worthahep88 319216, 319223, 319226, 319227, 319228;
+  Nox_Sound 567701; j1987 106113; Vrymaa 770112; burbujafilms 392008; loganzsound 843339; deleted_user_2104797 325268
+CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/)
+  NoiseCollector "bulletimpact_wood1.wav" https://freesound.org/people/NoiseCollector/sounds/237448/
+  NoiseCollector "bulletimpact_wmrind4.wav" https://freesound.org/people/NoiseCollector/sounds/237446/
+  fastson "DryFire_01.wav" https://freesound.org/people/fastson/sounds/399116/
+  Reemax "Whip sound" (OpenGameArt.org)
+CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+  Sophia_C "Pistol Dry Fire (Bersa BP9CC 9x19)" https://freesound.org/people/Sophia_C/sounds/467183/
+  KVV_Audio "BLLTShel_Falling .223 On Metal Surface 03" https://freesound.org/people/KVV_Audio/sounds/747476/
+  Black Snow "Gun-Shells on Carpet 2.mp3" https://freesound.org/people/Black%20Snow/sounds/145549/
+  mikiko850 "Metal Bullet Ricochets" https://freesound.org/people/mikiko850/sounds/854335/
