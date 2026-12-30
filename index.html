@@ -9235,9 +9235,9 @@ const OPTICS = {
   // the G16 2.5X (the person's four Vanguard pictures, 2026-12-30): a small steel scope with a slanted hood and a rubber eyecup. fov 0.4 = the whole
   // view 2.5 times larger, as in the pictures (the world runs on through the glass without a step). Eye lens 66.4 mm behind the mount's middle, 14.6 mm radius
   g16: { ar: 'G16 2.5X', en: 'G16 2.5X', d: 'منظار صغير مدمج بتكبير ×2.5 لمدى أبعد، شعيرتان دقيقتان وعلامة صفراء مضيئة', fov: 0.4, adsT: 0.055, sens: 0.36, ax: 0.034, eyeRef: 0.0664, eye: 0.2, ap: 0.0146 },
-  // the user's Nydar Model 47 (textured model): round window, collimated ring-and-dot; lens centre 41.6 mm over the
+  // the user's Nydar Model 47 (textured model): round window, collimated ring-and-dot; lens centre 41.6 mm (36.6 as lowered, nydarLow) over the
   // mount point, 55.6 mm ahead of it; the designed eye point is 150 mm behind the glass
-  nydar: { ar: 'نيدار M47', en: 'NYDAR M47', d: 'نافذة دائرية واسعة، حلقة ونقطة مضيئة', fov: 0.76, adsT: 0.025, sens: 0.52, ax: 0.0416, eyeRef: -0.0556, eye: 0.15, lensR: 0.0182, user: true },
+  nydar: { ar: 'نيدار M47', en: 'NYDAR M47', d: 'نافذة دائرية واسعة، حلقة ونقطة مضيئة', fov: 0.76, adsT: 0.025, sens: 0.52, ax: 0.03656, eyeRef: -0.0556, eye: 0.15, lensR: 0.0182, user: true },
   // the HCOG Classic (10h): two open arms with red lamps, a light line in the dip between them, a small red dot; no magnification.
   // Line of sight 31.7 mm over the gun's top strap, in the plane of the arms
   hcog: { ar: 'HCOG كلاسيك', en: 'HCOG CLASSIC', d: 'ذراعان مفتوحتان بلا زجاج، خط مضيء ونقطة حمراء، تكبير ×1', fov: 0.82, adsT: 0.01, sens: 0.6, ax: 0.0317, eyeRef: 0, eye: 0.49, win: [0.0195, 0.0145, 0.0165], user: true },
@@ -9368,8 +9368,43 @@ const NY_MOUNT = {
   hawk: { at: [0, 0.0208, -0.045], eye: 0.36, w: 0.0104, sk: 0.008, d: 0.0105, fov: 0.8 },
 };
 const NYM = { S: null, base: {} };
+// The sight as in the person's pictures (Vanguard, 2026-12-30): the tall hood that stood up into the foot of the glass is gone; behind
+// a thin ring a low box of three panels, the middle one a small frame, on a low plate. The model is lowered as it loads: its body pressed
+// to NYL.k of its height, ring and glass set down with it (NYL.dy, also in OPTICS.nydar.ax), the hood and its wheels folded away
+// under the deck (nydarBox stands there). y0, y1: the body's foot and deck in the model.
+const NYL = { y0: 0.006, y1: 0.0186, k: 0.6, dy: 0.00504 };
+function nydarLow(part, vb) {
+  if (part === 'mount') return;
+  const d = new DataView(vb.buffer, vb.byteOffset, vb.byteLength), top = NYL.y1 - NYL.dy;
+  for (let o = 0; o < vb.byteLength; o += 40) {
+    const y = d.getFloat32(o + 4, true), z = d.getFloat32(o + 8, true); let s = 1, q = y - NYL.dy;
+    if (part === 'sight') {
+      if (y > NYL.y1 - 0.0004 && z > 0.0145 && z < 0.0492) { q = top - 0.001; s = 0.05; }                 // the hood, its wheels and their plate
+      else if (y <= NYL.y1) { q = NYL.y0 + (y - NYL.y0) * NYL.k; s = NYL.k; }
+      else if (z > -0.0505) { q = top + (y - NYL.y1) * 0.45; s = 0.45; }
+    }
+    d.setFloat32(o + 4, q, true); if (s === 1) continue;
+    for (const [a, f] of [[20, 1 / s], [28, s]]) {   // normal and tangent follow
+      const v = [0, 2, 4].map(i => d.getInt16(o + a + i, true)); v[1] *= f; const l = 32767 / (Math.hypot(...v) || 1); v.forEach((c, i) => d.setInt16(o + a + i * 2, Math.round(c * l), true));
+    }
+  }
+}
+function nydarBox() {
+  if (NYM.box) return NYM.box;
+  const g = new Geo(), B = { l: L.GUNMETAL, c: hexLin(0x26282b) }, E = { l: L.GUNMETAL, c: hexLin(0x565a5f) }, D = { l: L.GUNMETAL, c: hexLin(0x1e2022) };
+  const y = NYL.y1 - NYL.dy - 0.0003, h = 0.0040, z0 = 0.026, z1 = 0.040, w = 0.0102, c = 0.0036, t = 0.0005;
+  g.rbox(-w, y, z0, w, y + h - 0.0002, z1 - 0.0014, 3, D);                                              // the box, dark inside its panels
+  for (const s of [-1, 1]) {
+    const a = s < 0 ? -w : c, b = s < 0 ? -c : w;
+    g.rbox(a, y + h - t, z0, b, y + h, z1, 2, E); g.rbox(a, y, z1 - 0.0016, b, y + t, z1, 2, E); g.rbox(s < 0 ? a : b - t, y, z1 - 0.0016, s < 0 ? a + t : b, y + h, z1, 2, E);
+  }
+  const x = c + 0.0002, z2 = z1 + 0.0022, H = h + 0.0004, u = 0.0007;                                   // the middle frame, a little prouder
+  g.rbox(-x, y, z0, -x + u, y + H, z2, 2, E); g.rbox(x - u, y, z0, x, y + H, z2, 2, E); g.rbox(-x, y + H - u, z0, x, y + H, z2, 2, E); g.rbox(-x, y, z0, x, y + u, z2, 2, E);
+  g.rbox(-x + u, y + u, z0, x - u, y + H - u, z1 - 0.003, 2, B);
+  return (NYM.box = g.build());
+}
 async function nydarInit() {
-  try { if (typeof NYDARG === 'undefined') throw 0; NYM.S = await ugLoad(NYDARG); }
+  try { if (typeof NYDARG === 'undefined') throw 0; NYM.S = await ugLoad(NYDARG, nydarLow); }
   catch (err) { NYM.S = null; for (const k in WEAPON_OPTICS) { const i = WEAPON_OPTICS[k].indexOf('nydar'); if (i >= 0) WEAPON_OPTICS[k].splice(i, 1); } }
 }
 function nydarBase(wk) {
@@ -9392,7 +9427,7 @@ function nydarBase(wk) {
 function nydarDraw(wk, M, cb, glass = true) {
   const N = NY_MOUNT[wk]; if (!NYM.S || !N) return null;
   const mm = m4mul(M, m4trs(N.at, 0, 0, 0)), P_ = NYM.S.parts;
-  cb(P_.sight, mm, false);
+  cb(P_.sight, mm, false); cb(nydarBox(), mm, false);
   if (N.own) cb(P_.mount, mm, false); else cb(nydarBase(wk), mm, false);
   if (glass) cb(P_.lens, mm, true);
   return mm;
@@ -10546,10 +10581,10 @@ function hcogDraw(wk, M, cb, far) {
 // Sources and rebuild: Library, kar98k-3d/README.md.
 const KARM = { ready: false };
 // load one of the user's weapon models: VAOs per part, colour / data texture arrays, glTF material table
-async function ugLoad(D) {
+async function ugLoad(D, fix) {
   const inflate = chInflate, S = { parts: {}, cols: {} };
   for (const k in D.parts) {
-    const p = D.parts[k], vb = await inflate(p.vb), ib = await inflate(p.ib);
+    const p = D.parts[k], vb = await inflate(p.vb), ib = await inflate(p.ib); if (fix) fix(k, vb);
     const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
     const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, vb, gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 40, 0);
@@ -11651,17 +11686,58 @@ const armRest = (S, ...L) => armTris(S, ...Object.keys(S.H.colR).filter(n => !L.
 
 // ---- Thompson and MP40: the new parts put in the place of the old ones; reloads, knobs and pouches stay as they were timed ----
 function armUGS(C) {
-  const S = ARMS.S[C.key]; if (!S) return false;
+  const S = ARMS.S[C.key]; if (!S) return false; if (C.key === 'thompson') armNoRear(S);
   C.S = { arm: S, parts: S.parts, A: S.A, cols: { col: S.col, magCol: armTris(S, 'mag', 'magfoll', 'magcase', 'magbull'), knobCol: armTris(S, 'knob', 'handle') } };
   C.hole = C.fixed = C.fixedM = null; C.hc = null; C.boltPart = 'bolt'; C.ready = true; return true;
 }
+// The Thompson's rear sight (the leaf between its two ears) comes off when another sight is on it (the person's marked picture,
+// 2026-12-30). Its triangles go to the end of their part's list, so the same part drawn shorter is the gun without it: k + 'NS'
+function armNoRear(S) {
+  for (const k of ['metal', 'far']) {
+    const P = S.pos[k], I = S.idx[k], part = S.parts[k]; if (!P || !I) return;
+    const off = (v) => P[v * 3 + 1] > 0.04 && P[v * 3 + 2] > 0.158 && P[v * 3 + 2] < 0.2295, a = [], b = [];
+    for (let i = 0; i < I.length; i += 3) (off(I[i]) && off(I[i + 1]) && off(I[i + 2]) ? b : a).push(I[i], I[i + 1], I[i + 2]);
+    S.idx[k] = new Uint16Array([...a, ...b]);
+    gl.bindVertexArray(part.vao); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, S.idx[k], gl.STATIC_DRAW); gl.bindVertexArray(null);
+    S.parts[k + 'NS'] = Object.assign({}, part, { count: a.length });
+  }
+  try { armTopSkin(S); } catch (err) { console.warn('top skin:', err && err.message); }
+}
+// where it stood the steel was painted in its shade: a skin 0.15 mm over that place shows the clean steel DZ further forward
+// (its own texture, normals and all, taken from the triangles there)
+function armTopSkin(S) {
+  const DZ = 0.0725, X = 0.0111, z0 = 0.1592, z1 = 0.2288, nx = 6, nz = 14, P = S.pos.metal, I = S.idx.metal, n = P.length / 3, part = S.parts.metal, tri = [];
+  gl.bindVertexArray(part.vao); gl.bindBuffer(gl.ARRAY_BUFFER, gl.getVertexAttrib(0, gl.VERTEX_ATTRIB_ARRAY_BUFFER_BINDING)); gl.bindVertexArray(null);
+  const raw = new DataView(new ArrayBuffer(n * 40)); gl.getBufferSubData(gl.ARRAY_BUFFER, 0, new Uint8Array(raw.buffer));
+  for (let i = 0; i < I.length; i += 3) { const t = [I[i], I[i + 1], I[i + 2]]; if (t.every(v => Math.abs(P[v * 3 + 1] - 0.041) < 0.0003) && t.some(v => P[v * 3 + 2] < z1 - DZ) && t.some(v => P[v * 3 + 2] > z0 - DZ)) tri.push(t); }
+  const out = new DataView(new ArrayBuffer((nx + 1) * (nz + 1) * 40)), ib = []; let o = 0;
+  for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++, o += 40) {
+    const x = lerp(-X, X, i / nx), z = lerp(z0, z1, j / nz), q = z - DZ; let T = null, w = null, bst = -9;
+    for (const t of tri) {
+      const [a, b, c] = t.map(v => [P[v * 3], P[v * 3 + 2]]), D = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1]); if (Math.abs(D) < 1e-9) continue;
+      const u = ((b[1] - c[1]) * (x - c[0]) + (c[0] - b[0]) * (q - c[1])) / D, v = ((c[1] - a[1]) * (x - c[0]) + (a[0] - c[0]) * (q - c[1])) / D, m = Math.min(u, v, 1 - u - v); if (m > bst) { bst = m; T = t; w = [u, v, 1 - u - v]; }
+    }
+    if (!T || bst < -0.05) return;
+    const mix = (f) => w[0] * f(T[0]) + w[1] * f(T[1]) + w[2] * f(T[2]);
+    out.setFloat32(o, x, true); out.setFloat32(o + 4, 0.04115, true); out.setFloat32(o + 8, z, true);
+    for (const c of [12, 16]) out.setFloat32(o + c, mix(v => raw.getFloat32(v * 40 + c, true)), true);
+    for (let c = 20; c < 36; c += 2) out.setInt16(o + c, Math.round(clamp(mix(v => raw.getInt16(v * 40 + c, true)), -32767, 32767)), true);
+    for (let c = 36; c < 40; c++) out.setUint8(o + c, raw.getUint8(T[0] * 40 + c));
+    if (i < nx && j < nz) { const k = j * (nx + 1) + i, l = k + nx + 1; ib.push(k, l, k + 1, k + 1, l, l + 1); }
+  }
+  const vao = gl.createVertexArray(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, out, gl.STATIC_DRAW);
+  [[3, gl.FLOAT, false, 0], [2, gl.FLOAT, false, 12], [4, gl.SHORT, true, 20], [4, gl.SHORT, true, 28], [4, gl.UNSIGNED_BYTE, false, 36]].forEach(([k, t, m, at], i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, k, t, m, 40, at); });
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(ib), gl.STATIC_DRAW); gl.bindVertexArray(null);
+  S.parts.skin = Object.assign({}, part, { vao, count: ib.length });
+}
 function armUGSDraw(C, push, M, st) {
-  const S = C.S.arm, P = S.parts;
+  const S = C.S.arm, P = S.parts, ns = st.optic && st.optic !== 'iron' ? 'NS' : '', pt = (a) => P[a + ns] || P[a];
   if (st.tp || !armReady(S)) {
-    push(P.far, M); const mm = st.tp ? ugsTPMag(st) : st.noMag ? null : st.magM || true;
+    push(pt('far'), M); const mm = st.tp ? ugsTPMag(st) : st.noMag ? null : st.magM || true;
     if (mm) push(P.farMag, mm === true ? M : m4mul(M, mm)); return;
   }
-  for (const a of S.H.pages) push(P[a], M);
+  for (const a of S.H.pages) push(pt(a), M);
+  if (ns && P.skin) push(P.skin, M);
   push(P.trigger, st.trig ? m4mul(M, ugsTrigM(C, st.trig)) : M);
   const back = st.back ?? C.travel; push(P.bolt, back ? m4mul(M, m4trs([0, 0, back], 0, 0, 0)) : M);
   if (!st.noMag) push(P.mag, st.magM ? m4mul(M, st.magM) : M);
@@ -11831,17 +11907,11 @@ function armModels() {
 // Same sight lines, same windows, same distance to the eye as before, so aiming with them is unchanged. at: how far the mount
 // stands from the rail's middle (on the Thompson the short tube ahead of the rear sight, which would otherwise fill the view; on the
 // Garand the x4 to the left, as on the real one, so that the clip goes in past it).
-const ARMO_RISE = 0.011;   // the Thompson's short tube stands this much higher, on a block (opticBlock), so that the rear sight stays under its glass
-const ARMO = { reflex: ['rx', 'farRx', 'rxG'], lens: ['lnA', 'farLn', 'lnG'], scope4: ['sc', 'farSc', 'scG'], g16: ['sg', 'farSg', 'eyG'], at: { thompson: { lens: [0, ARMO_RISE, -0.055], g16: [0, 0.017, 0] }, mp40: { g16: [0, 0, -0.032] }, garand: { scope4: [-0.018, -0.004, -0.05], g16: [0, 0, -0.024] } } };
+const ARMO = { reflex: ['rx', 'farRx', 'rxG'], lens: ['lnA', 'farLn', 'lnG'], scope4: ['sc', 'farSc', 'scG'], g16: ['sg', 'farSg', 'eyG'], at: { thompson: { lens: [0, 0, -0.055] }, mp40: { g16: [0, 0, -0.032] }, garand: { scope4: [-0.018, -0.004, -0.05], g16: [0, 0, -0.024] } } };
 const armoSet = (ok) => ok === 'g16' ? 'g16' : ARMO[ok] && ok !== 'at' ? 'optics' : null;   // which set of files a sight is in
 function opticAt(wk, ok) { const r = MODELS[wk].rail, d = ARMS.S[armoSet(ok)] && ARMO.at[wk] && ARMO.at[wk][ok]; return d ? vadd(r, d) : r; }
-const G16_RISE = 0.017;    // and the G16 for the same reason, more, as its rubber eyecup is wider
 // the block under a raised sight: push(mesh, matrix), M the weapon's
 const OPTIC_BLOCK = {}, OPTIC_BLOCKS = {
-  thompson: {
-    lens: (g, B) => { g.rbox(-0.0098, -ARMO_RISE - 0.001, -0.033, 0.0098, 0.001, 0.029, 4, B); g.rbox(-0.0125, -ARMO_RISE - 0.001, -0.036, 0.0125, -ARMO_RISE + 0.003, 0.032, 4, B); },
-    g16: (g, B) => { g.rbox(-0.0092, -G16_RISE - 0.001, -0.0128, 0.0092, 0.0005, 0.0128, 4, B); g.rbox(-0.0125, -G16_RISE - 0.001, -0.02, 0.0125, -G16_RISE + 0.0045, 0.02, 4, B); for (const x of [-1, 1]) for (const z of [-0.0165, 0.0165]) g.cyl(0, 0, 0.0021, 0, 0.0012, 12, Object.assign({ m: m4trs([x * 0.008, -G16_RISE + 0.0045, z], 0, 0, 0) }, { l: L.GUNMETAL, c: hexLin(0x6a6c70) })); },
-  },
   // the bridge mount over the receiver ring: the foot stands 10 mm above it
   garand: { g16: (g, B) => {
     g.rbox(-0.0118, -0.0112, -0.0575, 0.0118, -0.0045, 0.019, 4, B); g.rbox(-0.0092, -0.0055, -0.024, 0.0092, 0.0005, 0.0165, 4, B);
@@ -11930,7 +12000,7 @@ function armOcc(mdl) {
 function vsmCasters() {
   const mdl = MODELS[PLY.cur], L = [], wm = VM.wm; if (!mdl || !wm || VM.hide) return L;
   const S = mdl.ugs ? mdl.ugs.S.arm : mdl.arm || mdl.garand && ARMS.S.garand, ks = VM.KS || {};
-  if (mdl.ugs && S) { L.push([S.parts.far, wm]); if (!ks.noMag) L.push([S.parts.farMag, ks.magM ? m4mul(wm, ks.magM) : wm]); }
+  if (mdl.ugs && S) { L.push([curOptic() !== 'iron' && S.parts.farNS || S.parts.far, wm]); if (!ks.noMag) L.push([S.parts.farMag, ks.magM ? m4mul(wm, ks.magM) : wm]); }
   else if (S || mdl.kar) L.push([mdl.body, wm]);
   else for (const d of DYN) if (d.vm && !d.ch && !d.blend && d.mesh.count < 60000) L.push([d.mesh, d.m]);
   if (S || mdl.kar) for (const d of DYN) if (d.vm && !d.ch && !d.blend && !d.mesh.gun) L.push([d.mesh, d.m]);   // an optic of the old kind
