@@ -8000,8 +8000,8 @@ function propagate(p) {
   PROP.memo.set(key, R); return R;
 }
 // ---- two ears, and movement ----
-function spacePanner(ref, roll, pos, dist, pri) {
-  const ctx = AU.ctx, H = SPACE.hrtf, pn = ctx.createPanner(), two = H.on && (GAME.opts.ear3d ?? 'on') !== 'off' && pri >= 1 && dist > H.near && H.n < (AUDIO_LITE ? H.lite : H.max);
+function spacePanner(ref, roll, pos, dist, pri, more = 0) {
+  const ctx = AU.ctx, H = SPACE.hrtf, pn = ctx.createPanner(), two = H.on && (GAME.opts.ear3d ?? 'on') !== 'off' && pri >= 1 && dist > H.near && H.n < (AUDIO_LITE ? H.lite : H.max) + more;
   pn.panningModel = two ? 'HRTF' : 'equalpower'; pn.distanceModel = 'inverse'; pn.refDistance = ref; pn.rolloffFactor = roll; pn.maxDistance = 300; if (two) H.n++; pn._two = two;
   if (pn.positionX) { pn.positionX.value = pos[0]; pn.positionY.value = pos[1]; pn.positionZ.value = pos[2]; } else pn.setPosition(pos[0], pos[1], pos[2]);
   return pn;
@@ -13852,7 +13852,12 @@ function animWeapon(e, J, C, aiming, freeLeft) {
 function animFootsteps(e, J, st) {
   if (!(e.isBot || e.isRemote) || GAME.state !== 'play') return;
   const A = e.anim, fl = e.body.p[1], m = A.ca && A.ca.mm;
-  if (m) { for (const f of m.ft) if (f.hit && st.sp > 0.5) footstep(e, (st.k0 || st.k) === 'sprint' ? 1 : (st.k.startsWith('crouch') ? 0.3 : 0.7), false); return; }
+  if (m) for (const f of m.ft) if (f.hit && st.sp > 0.5) {
+    // in turns and blends a planted foot is let go and set down again in place: that is not another step
+    const t = GAME.now, gap = clamp(0.72 - 0.06 * st.sp, 0.34, 0.62); if (t - (f.ht ?? -9) < gap && t >= f.ht || t - (A.stT ?? -9) < gap * 0.4 && t >= A.stT) continue; f.ht = A.stT = t;
+    footstep(e, (st.k0 || st.k) === 'sprint' ? 1 : (st.k.startsWith('crouch') ? 0.3 : 0.7), false);
+  }
+  if (m) return;
   for (const [k, i] of [['lft', 0], ['rft', 1]]) {
     const h = J[k][1] - fl, was = A['fh' + i] ?? h;
     if (was > 0.115 && h <= 0.115 && st.sp > 0.5) footstep(e, st.k === 'sprint' ? 1 : (st.k.startsWith('crouch') ? 0.3 : 0.7), false);
@@ -17553,10 +17558,15 @@ function forestSurface(p) {
 //   the ground    what the sole stirs up a moment later: grit, grass, leaves, stones (sx_*), more of it at speed
 //   now and then  a pebble kicked away, a twig giving way
 // Its level, brightness and timing follow the speed the body really has. The player's own are kept low, under the fight;
-// everyone else's keep the reach they had, because hearing them coming is part of the game (STEP.me / STEP.other).
+// everyone else's fade with every metre and are gone at a set distance (STEP.reach, stepWay).
 const STEP = {
   url: 'snd/steps_1.json', data: null, busy: false,
   me: 0.42, other: 1.0, gait: { run: 1, walk: 0.6, crouch: 0.34 },
+  // other people's: [level two metres away, metres at which nothing is left of it]
+  reach: { run: [0.75, 27], walk: [0.48, 17], crouch: [0.2, 8], turn: [0.12, 5] }, fall: 1.2, fallIn: 0.9,   // fallIn: both in one building, whose walls hold the sound together
+  // from outside to someone under a roof, or the other way: [level, Hz] seen through a door or window / nothing but walls between
+  door: [0.55, 2600], wall: [0.8, 0.7], ring: { same: 0.24, next: 0.05, open: 0.02, out: 0.012 },   // ring: their share of the room's echo
+  side: 6,   // dB more between the near and the far ear
   // v: level, x: what lies loose on it and how much, now: [set, chance, level], rev: how it rings in a room
   surf: {
     earth: { v: 1, x: ['grit', 0.42], now: ['peb', 0.07, 0.35] }, grass: { v: 0.95, x: ['grass', 0.6], now: ['twig', 0.025, 0.25] },
@@ -17626,14 +17636,43 @@ function stepSurf(p, b) {
   }
   return STEP.surf[s] ? s : 'earth';
 }
+// The way someone else's step takes to the ear: one path for the boot and all that it stirs up, so that every step comes
+// from a single point. Its level is set here, by distance; the echo gets what is left of it after that, and only the
+// echo of a room that both are in. Outside a house is heard from outside: thinner, duller, from the side of the door.
+function stepRoofs(b, p, d, ind) {   // where the two are to each other: open, same (building), out (a wall and open sky between)
+  const c = b._rel; if (c && c.t > GAME.now && c.t < GAME.now + 1 && c.ind === ind) return c.v; const h = [b.p[0], b.p[1] + 1.5, b.p[2]], roof = !!roofed(h, raycast(h, [0, 1, 0], 9, {})); let v = !ind && !roof ? 'open' : ind && roof ? 'same' : 'out';
+  if (v === 'same') for (let i = 1, n = Math.min(8, Math.ceil(d / 1.5)); i < n; i++) { const q = vlerp(CAM.p, p, i / n); if (!raycast([q[0], Math.max(q[1], b.p[1] + 1), q[2]], [0, 1, 0], 6, {})) { v = 'out'; break; } }
+  b._rel = { t: GAME.now + 0.35, ind, v }; return v;
+}
+function stepWay(b, gait) {
+  if (!AU.ok || AU.ctx.state !== 'running') return null; const S = STEP, p = [b.p[0], b.p[1] + 0.25, b.p[2]], d = vdist(p, CAM.p), [lv, far] = S.reach[gait]; if (d >= far) return null;
+  const rel = stepRoofs(b, p, d, !!(AMB && AMB.indoor)), pr = propagate(p), hid = !!pr.fc && pr.k < 0.7, u = clamp((d / far - 0.45) / 0.55, 0, 1), fall = Math.pow(2 / Math.max(2, d), rel === 'same' && !hid ? S.fallIn : S.fall) * (1 - u * u * (3 - 2 * u));
+  let k = pr.k, fc = Math.min(pr.fc || 2e4, clamp(15000 * Math.exp(-Math.max(0, d - 4) / 15), 1500, 15000));
+  if (rel === 'out') { if (hid) { k *= S.wall[0]; fc = Math.max(420, fc * S.wall[1]); } else { k *= S.door[0]; fc = Math.min(fc, S.door[1]); } }
+  const v = S.other * lv * fall * k; if (v < 0.0025) return null;
+  const ctx = AU.ctx, at = pr.pos || p, w = vsub(at, CAM.p), L = vlen(w) || 1, sd = clamp(vdot(w, CAM.right || [1, 0, 0]) / L, -1, 1), back = clamp(-vdot(w, CAM.fwd || [0, 0, -1]) / L, 0, 1);
+  const inp = ctx.createGain(), lp = ctx.createBiquadFilter(), pn = spacePanner(1, 0, at, d, 1.5, d < 12 ? 4 : 0); lp.type = 'lowpass'; lp.Q.value = 0.5; lp.frequency.value = fc * (1 - 0.35 * back);
+  inp.gain.value = v; inp.connect(lp); lp.connect(pn);
+  if (pn._two && Math.abs(sd) > 0.05) {   // boots are mostly low, and low sounds hardly differ from ear to ear: say it more clearly
+    const sp = ctx.createChannelSplitter(2), mg = ctx.createChannelMerger(2), a = Math.pow(10, -S.side * Math.abs(sd) / 20), l = ctx.createGain(), r = ctx.createGain(), up = 1 + 0.12 * Math.abs(sd);
+    l.gain.value = sd > 0 ? a : up; r.gain.value = sd > 0 ? up : a; pn.connect(sp); sp.connect(l, 0); sp.connect(r, 1); l.connect(mg, 0, 0); r.connect(mg, 0, 1); mg.connect(AU.master);
+  } else pn.connect(AU.master);
+  const ring = rel === 'same' ? (hid ? S.ring.next : S.ring.same / Math.sqrt(fall)) : S.ring[rel]; { const rs = ctx.createGain(); rs.gain.value = ring; lp.connect(rs); rs.connect(AU.rev); }
+  const W = { inp, d, n: 0, pn, rate: doppler(p, b.v), pri: d < 12 ? 1.5 : 1.1, rel, v, fc, add(s) { if (!s) return; W.n++; revSend(1); s.addEventListener('ended', () => { if (--W.n <= 0) W.end(); }); }, end() { if (pn._two) { pn._two = false; SPACE.hrtf.n--; } } };
+  return W;
+}
 function stepPlay(e, surf, gait, vol, foot, me, delay) {
-  const S = STEP.surf[surf] || STEP.surf.earth, slow = gait === 'crouch' && AU.buf && AU.buf['st_' + surf + '_slow'], set = gait === 'run' ? 'run' : slow ? 'slow' : 'walk', half = foot > 0 ? 1 : 0, b = e.body, sp = Math.hypot(b.v[0], b.v[2]); let buf = stepTake('st_' + (S.as || surf) + '_' + set, half); if (!buf) return;
+  const W = me ? null : stepWay(e.body, gait); if (!me && !W) return; if (gait === 'turn') gait = 'crouch';
+  const S = STEP.surf[surf] || STEP.surf.earth, slow = gait === 'crouch' && AU.buf && AU.buf['st_' + surf + '_slow'], set = gait === 'run' ? 'run' : slow ? 'slow' : 'walk', half = foot > 0 ? 1 : 0, b = e.body, sp = Math.hypot(b.v[0], b.v[2]); let buf = stepTake('st_' + (S.as || surf) + '_' + set, half); if (!buf) { if (W) W.end(); return; }
   STEP.drift = clamp(STEP.drift * 0.8 + rand(-0.25, 0.25), -1, 1);   // the ground changes slowly from patch to patch
   const soft = gait === 'crouch', rate = (1 + foot * 0.012 + STEP.drift * 0.03) * rand(0.975, 1.025) * (soft ? 0.96 : 1), lv = vol * S.v * Math.pow(10, rand(-1.4, 1.1) / 20), ind = AMB && AMB.indoor, rev = ind ? 0.22 : 0.015;
   const lp = soft ? 3400 : gait === 'walk' ? 7500 + 2500 * STEP.drift : 0, at = delay || 0;
-  const at3 = me ? null : [b.p[0], b.p[1] + 0.25, b.p[2]], c = me ? { pan: foot * 0.11, pri: 1.5 } : { pos: at3, ref: 2.5, roll: 1.3, vel: b.v, pri: 1.5 };
-  sfx('st', { ...c, buf, vol: lv, rate, norand: true, rev: me ? rev : 0.09, lp, delay: at });
-  if (!me && vdist(at3, CAM.p) > 14) return;   // from afar only the boot itself carries
+  if (W) {
+    const put = (n, o) => W.add(sfx(n, { norand: true, bus: W.inp, pri: W.pri, ...o, rate: o.rate * W.rate })); put('st', { buf, vol: lv, rate, lp, delay: at });
+    if (!W.n) W.end(); else if (W.d < 10 && W.rel !== 'out' && S.x) { const x = stepTake('sx_' + S.x[0]); if (x) put('sx', { buf: x, vol: lv * S.x[1] * rand(0.4, 0.9) * (soft ? 0.7 : 1), rate: rand(0.9, 1.12), delay: at + (gait === 'run' ? rand(0.01, 0.035) : rand(0.03, 0.08)), pri: 0.8, lp: soft ? 4500 : 0 }); }   // close by, what the sole stirs up; from further only the boot carries
+    return;
+  }
+  const c = { pan: foot * 0.11, pri: 1.5 }; sfx('st', { ...c, buf, vol: lv, rate, norand: true, rev, lp, delay: at });
   if (S.x) { const x = stepTake('sx_' + S.x[0]); if (x) sfx('sx', { ...c, buf: x, vol: lv * S.x[1] * rand(0.45, 1) * (soft ? 0.7 : gait === 'run' ? 1.15 : 0.9), rate: rand(0.9, 1.12) * (gait === 'run' ? 1.06 : 1), norand: true, delay: at + (gait === 'run' ? rand(0.01, 0.035) : rand(0.03, 0.08)), pri: 0.8, lp: soft ? 4500 : 0 }); }
   if (surf === 'earth' && STEP.tuft > 0.2) { const x = stepTake('sx_grass'); if (x) sfx('sx', { ...c, buf: x, vol: lv * STEP.tuft * rand(0.5, 1), rate: rand(0.9, 1.1), norand: true, delay: at + rand(0.01, 0.05), pri: 0.7, lp: soft ? 4500 : 9000 }); }   // tufts in hard earth
   if (S.now && Math.random() < S.now[1] * (soft ? 0.4 : clamp(sp / 4, 0.5, 1.4))) { const x = stepTake('sx_' + S.now[0]); if (x) sfx('sx', { ...c, buf: x, vol: lv * S.now[2] * rand(0.5, 1), rate: rand(0.88, 1.14), norand: true, delay: at + rand(0.02, 0.12), pri: 0.8 }); }
@@ -17642,7 +17681,7 @@ function footstep(e, loud, isPlayer) {
   const b = e.body; if (isPlayer || (b._rfT || 0) < GAME.now) { b._rfT = GAME.now + 0.5; b._roof = isPlayer ? !!(AMB && AMB.indoor) : !!raycast([b.p[0], b.p[1] + 1.6, b.p[2]], [0, 1, 0], 5, {}); }
   const surf = stepSurf(b.p, b), gait = loud > 0.9 ? 'run' : loud > 0.5 ? 'walk' : 'crouch', sp = Math.hypot(b.v[0], b.v[2]), k = STEP.gait[gait];
   if (isPlayer) { STEP.foot = -STEP.foot; stepPlay(e, surf, gait, STEP.me * k * clamp(0.72 + 0.28 * sp / (gait === 'run' ? 6.2 : gait === 'walk' ? 3.6 : 1.8), 0.7, 1.08) * (1 - 0.25 * (PLY.ads || 0)), STEP.foot, true); }
-  else { b._ft = -(b._ft || 1); stepPlay(e, surf, gait, STEP.other * (0.75 + loud * 0.6), b._ft, false); }
+  else { b._ft = -(b._ft || 1); stepPlay(e, surf, loud < 0.27 ? 'turn' : gait, 1, b._ft, false); }
   const raw = surfaceAt(b.p);   // how far the enemy hears it is as it was
   if (loud > 0.5) NOISES.push({ p: b.p.slice(), r: (loud > 0.9 ? 16 : 9) * (raw === 'water' || raw === 'gravel' ? 1.3 : 1), t: 0, ent: e });
 }
@@ -23668,7 +23707,7 @@ function simulate(sec, renderEvery = 0) {
   return (performance.now() - t0) / frames;
 }
 boot().catch((e) => { if (!gpuWatch.gone) SSL.fail(e); });
-window.__AU = AU; window.__AUX = { mkBuf, mkLoop, gunSynth, GUNSND, hitSynth }; window.__G = { GUNFX, gunNew, gunTake, gunMech, gunRaise, gunDry, gunSights, gunCase, gunImpact, ejectCasing, rwLit, impactFX, girlTex, damageEntity, simulate, NAV, stepAnimCorpse, stepRagdoll, makeRagdoll, CORPSES, MOMA, MOMAK, HB, poseAnimSoldier, floorAt, DYN, drawSoldier, GIRL, CHARS, girlLoad, girlPose, CLOTH, charOf, poseSoldier, newSoldier, die, startMatch, WGT, VSM, VOC, vsmInit, ARMS, ARMK, GAR, armFull, armReady, armInit, armGeo, SPACE, STEP, stepGround, stepGroundRead, stepsDecode, stepSurf, stepTake, stepPlay, stepScuff, landStep, PROP, propagate, propField, shotFrom, audioListener, doppler, sfx, roofed, blMove, CAMP, CAMPK, MUI, LDS, menuOpen, armsShow, campFrame, campPortrait, campHero, campInit, loadShow, showScr, toMenu, campGunBox, CFSND, worldShot, ENV, spawnP, SPR, VSH, TONE, HDRF, toneSet, GYRO, gyroApply, gyroTake, gyroLook, srvAsk, SRVF, cityAr, NETPUB, GX, GXV, gxMarkCanvas, gxTexData, gxBoom, gxBlast, updateFX, HITVOL, BLSND, bulletPass, bulletRic, botShoot, fireBullet, netRemoteShot, FG, fgState, m4trs, FPT, FPG, FPH, FPW, fpElbow, fpArm, fpInit, SLIDEMOVE, SLSND, slideSndTick, slideSndStop, FCAP, FPSM, DYNR, dynResTick, MCALL, matchCall, REVG, PUM, PUC, PUK, puFov, MUS, MUSMIX, musTick, SWSND, switchSnd, FIRESYNC, GUNREC, netTick, lobbyRoom, NET, openNet, netRooms, rayCharacters, PLY_: () => PLY, netHostStart, netWaitTick, netFrozen, avDefault, avMake, mktTick, gunshot, REFL, mktReflPass, moveChar, GLIDE, mktGeometry, mktRng, ML, L, MK, MKGD, ROOMAC, MKAU, mktDoorSnd, mktHumTick, mkgCatalog, mktDrawGoods, mktLightAt, glc: () => gl, AMB: () => AMB, walkable, floorAt, aabbHit, buildNav, MKT, MKTL, DOORK, mktDoorToggle, mktReset, mktNetOut, mktNetIn, buildMarket, wantMap, hitMarker, AMBMIX, ambLevel, ambApply, killStreak, killSound, killOnce, KILLSND, surfaceAt, footstep, STEP_CREDITS, VOICES, BWS, audioInit, gunshot, updateAmbience, AMBf: () => AMB, AMBPK, AMB_EV, ambWar, ambSfx, ECHO, GUNMIX, HX, HXP, HXW, HXE, HGRIP: () => HGRIP, hgSave, hxInspect, hxeOpen, hxeClose, hxTick, hxDyn, hxContacts, HELM, helmKnock, helmPrep,  gunIcon, hudUpdate, dynResTick, R, DYNR, raycast, LIGHTS, spawnBolt, QB, handPenDetail, handSelfPen, hcDist, hcSDF, handUpdate, m4unit, KPOSE, HANDS, handsInit, handFK, handSolve, handSolve1, handPenetration, karHandCols, renderScene, stepRender: (dt) => { simulate(dt); DYN.length = 0; renderScene(true, 0); }, renderAt: (p, yaw, pitch) => { DYN.length = 0; CAM.p = p; CAM.yaw = yaw; CAM.pitch = pitch; CAM.roll = 0; renderScene(false, 0, true); }, ANIM, VMS, CHR, KARM, KAR, THM, MP4G, UGS, ugsVMState, ugsReloadPlan, ugsKnobHand, karQ, kFrameAt, karDraw, karBoltM, karReloadPlan, karReloadEvents, karVMState, startReload, chNew, chPose, chJoints, chClipAt, chFingers, chArmTo, chPalette, clipAt, animJoints, hitMarker, playerShoot, VMR, handMesh, HAND_POSES, HANDMESH, m4trs, m4mul, m4xf, VM_SKIN, HITSEQ, LAY, throwGrenade, NET, netJoin, netConnect, netLeave, openNet, buildSoldierMeshes, vmProject, camProject, MODELS, FX_FLASH, addWorldFlash, curAds, equipLoadout, openArmory, OPTICS, PLY_OPT: () => PLY.optics, gripHand, GRIP_THUMB, buildHandMesh, UNIF, botGrenade, endMatch, showEnd, simulate, updateBot, botSpawn, makeBot, fireBullet, die, GAME, ENTS, PLY, CAM, W, NAV, RANGE, rangeHud, chTexLoad, useMap, MAPS, FOR, FL, TERR, groundH, moveChar, IN, FX, VM, startMatch, pickSpawn, ffaSpots, FFASP, beginPlay, damageEntity, poseSoldier, R, WEAPONS, CORPSES, GRENS, explode, ARROWS, LB_BODY, LBM, LBC, LBS, LBVM, LBH, LBT, lbK, lbTipAt, lbDZ, TK, tkLine, tkLen, tkLeave, lbLHand, lbRHook, handFrame, HAND_POSES, lbSlowmo, lbPop, lbWarp, IN, VM };
+window.__AU = AU; window.__AUX = { mkBuf, mkLoop, gunSynth, GUNSND, hitSynth }; window.__G = { stepWay, GUNFX, gunNew, gunTake, gunMech, gunRaise, gunDry, gunSights, gunCase, gunImpact, ejectCasing, rwLit, impactFX, girlTex, damageEntity, simulate, NAV, stepAnimCorpse, stepRagdoll, makeRagdoll, CORPSES, MOMA, MOMAK, HB, poseAnimSoldier, floorAt, DYN, drawSoldier, GIRL, CHARS, girlLoad, girlPose, CLOTH, charOf, poseSoldier, newSoldier, die, startMatch, WGT, VSM, VOC, vsmInit, ARMS, ARMK, GAR, armFull, armReady, armInit, armGeo, SPACE, STEP, stepGround, stepGroundRead, stepsDecode, stepSurf, stepTake, stepPlay, stepScuff, landStep, PROP, propagate, propField, shotFrom, audioListener, doppler, sfx, roofed, blMove, CAMP, CAMPK, MUI, LDS, menuOpen, armsShow, campFrame, campPortrait, campHero, campInit, loadShow, showScr, toMenu, campGunBox, CFSND, worldShot, ENV, spawnP, SPR, VSH, TONE, HDRF, toneSet, GYRO, gyroApply, gyroTake, gyroLook, srvAsk, SRVF, cityAr, NETPUB, GX, GXV, gxMarkCanvas, gxTexData, gxBoom, gxBlast, updateFX, HITVOL, BLSND, bulletPass, bulletRic, botShoot, fireBullet, netRemoteShot, FG, fgState, m4trs, FPT, FPG, FPH, FPW, fpElbow, fpArm, fpInit, SLIDEMOVE, SLSND, slideSndTick, slideSndStop, FCAP, FPSM, DYNR, dynResTick, MCALL, matchCall, REVG, PUM, PUC, PUK, puFov, MUS, MUSMIX, musTick, SWSND, switchSnd, FIRESYNC, GUNREC, netTick, lobbyRoom, NET, openNet, netRooms, rayCharacters, PLY_: () => PLY, netHostStart, netWaitTick, netFrozen, avDefault, avMake, mktTick, gunshot, REFL, mktReflPass, moveChar, GLIDE, mktGeometry, mktRng, ML, L, MK, MKGD, ROOMAC, MKAU, mktDoorSnd, mktHumTick, mkgCatalog, mktDrawGoods, mktLightAt, glc: () => gl, AMB: () => AMB, walkable, floorAt, aabbHit, buildNav, MKT, MKTL, DOORK, mktDoorToggle, mktReset, mktNetOut, mktNetIn, buildMarket, wantMap, hitMarker, AMBMIX, ambLevel, ambApply, killStreak, killSound, killOnce, KILLSND, surfaceAt, footstep, STEP_CREDITS, VOICES, BWS, audioInit, gunshot, updateAmbience, AMBf: () => AMB, AMBPK, AMB_EV, ambWar, ambSfx, ECHO, GUNMIX, HX, HXP, HXW, HXE, HGRIP: () => HGRIP, hgSave, hxInspect, hxeOpen, hxeClose, hxTick, hxDyn, hxContacts, HELM, helmKnock, helmPrep,  gunIcon, hudUpdate, dynResTick, R, DYNR, raycast, LIGHTS, spawnBolt, QB, handPenDetail, handSelfPen, hcDist, hcSDF, handUpdate, m4unit, KPOSE, HANDS, handsInit, handFK, handSolve, handSolve1, handPenetration, karHandCols, renderScene, stepRender: (dt) => { simulate(dt); DYN.length = 0; renderScene(true, 0); }, renderAt: (p, yaw, pitch) => { DYN.length = 0; CAM.p = p; CAM.yaw = yaw; CAM.pitch = pitch; CAM.roll = 0; renderScene(false, 0, true); }, ANIM, VMS, CHR, KARM, KAR, THM, MP4G, UGS, ugsVMState, ugsReloadPlan, ugsKnobHand, karQ, kFrameAt, karDraw, karBoltM, karReloadPlan, karReloadEvents, karVMState, startReload, chNew, chPose, chJoints, chClipAt, chFingers, chArmTo, chPalette, clipAt, animJoints, hitMarker, playerShoot, VMR, handMesh, HAND_POSES, HANDMESH, m4trs, m4mul, m4xf, VM_SKIN, HITSEQ, LAY, throwGrenade, NET, netJoin, netConnect, netLeave, openNet, buildSoldierMeshes, vmProject, camProject, MODELS, FX_FLASH, addWorldFlash, curAds, equipLoadout, openArmory, OPTICS, PLY_OPT: () => PLY.optics, gripHand, GRIP_THUMB, buildHandMesh, UNIF, botGrenade, endMatch, showEnd, simulate, updateBot, botSpawn, makeBot, fireBullet, die, GAME, ENTS, PLY, CAM, W, NAV, RANGE, rangeHud, chTexLoad, useMap, MAPS, FOR, FL, TERR, groundH, moveChar, IN, FX, VM, startMatch, pickSpawn, ffaSpots, FFASP, beginPlay, damageEntity, poseSoldier, R, WEAPONS, CORPSES, GRENS, explode, ARROWS, LB_BODY, LBM, LBC, LBS, LBVM, LBH, LBT, lbK, lbTipAt, lbDZ, TK, tkLine, tkLen, tkLeave, lbLHand, lbRHook, handFrame, HAND_POSES, lbSlowmo, lbPop, lbWarp, IN, VM };
 Object.assign(window.__G, { RW, RWA, rwLight, rwEye, campOnPic, CAMPK, CAMPG, gunButt });   // the realistic world
 
 };</script>
