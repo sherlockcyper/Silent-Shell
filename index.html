@@ -558,7 +558,6 @@ body.touch #ammo .m{font-size:20px}body.touch #ammo .r{font-size:11px}
           <div class="sec"><h3>صوت البيئة المحيطة</h3><div class="rng"><input id="mAvol" type="range" min="0" max="2" step="0.05" aria-label="صوت البيئة المحيطة"><span class="num" id="mAvolV"></span></div></div>
           <div class="sec"><h3>موسيقى الصفحة الرئيسية</h3><div class="rng"><input id="mvol" type="range" min="0" max="1.5" step="0.05" value="1" aria-label="موسيقى الصفحة الرئيسية"><span class="num" id="mvolV">100</span></div></div>
           <div class="sec"><h3>أصوات الأسلحة</h3><div class="chips" id="gunSndS"></div></div>
-          <div class="sec"><h3>صوت لوغر P08</h3><div class="chips" id="lgrSndS"></div></div>
           <div class="sec"><h3>أصوات القوس</h3><div class="chips" id="lbSndS"></div></div>
         </div>
         <div class="sg" data-g="fx">
@@ -8019,7 +8018,7 @@ function spaceListener() {
 }
 // a shot by someone else: the close report near by, the distant one from afar, one passing into the other
 function shotFrom(e, snd, p, tag, delay = 0) {
-  const G = gunVoice(snd), f = clamp((vdist(p, CAM.p) - SPACE.far[0]) / (SPACE.far[1] - SPACE.far[0]), 0, 1), rate = rand(0.97, 1.03), vel = e.body && e.body.v;
+  const G = gunNew(snd), f = clamp((vdist(p, CAM.p) - SPACE.far[0]) / (SPACE.far[1] - SPACE.far[0]), 0, 1), rate = rand(0.97, 1.03), vel = e.body && e.body.v;
   if (f < 1) gunshot(snd, { pos: p, key: e._sk || (e._sk = tag + Math.random()), vol: (G ? 0.9 : 1) * Math.cos(f * PI / 2), ref: G ? 7.5 : 6, rate, vel, delay });
   const fb = f > 0 && G ? gunTake('g2_' + snd + '_far') : null;
   const fv = f > 0 && sfx(snd + '_far', { buf: fb, pos: p, vol: (G ? 1.08 : 1.3) * Math.sin(f * PI / 2), ref: 14, roll: 0.9, place: 0.3, echo: 0.4, sos: true, rate, norand: true, bus: AU.gunO || AU.gun, vel, delay });
@@ -8448,7 +8447,7 @@ const GUNREC = {
   mp40: { vol: 0.85, cut: 0.006, tail: 0, ownIn: [0.13, 0.04] },
   garand: { vol: 1, tail: 2.5 },
   kar98: { vol: 1, tail: 2.5, own: [0.17, 0.11], ownIn: [0.1, 0.05] },
-  luger: { vol: 1, tail: -1, rec: { vol: 1, room: 0.35, lp: 2200, shop: [0.3, 0.09], ref: 13.2 } },   // rec: the rest of the player's own recording, its echo (luger_tail)
+  luger: { vol: 1, tail: -1 },
   webley: { vol: 1, tail: 0 },
   hawk: { vol: 1.4, cut: 0.03, tail: 1.5 },
 };
@@ -8461,18 +8460,8 @@ function recPick(snd) {
   if (L.length > 1 && i === RECLAST[snd]) i = (i + 1 + Math.floor(Math.random() * (L.length - 1))) % L.length;
   RECLAST[snd] = i; return L[i];
 }
-// the echo that is in the recording itself, laid under its report as it was recorded; the next round takes its place.
-// Under a roof the open air's echo gives way to the room's
-const TAILV = {};
-function gunEcho(snd, E, o, key, at) {
-  const b = AU.buf[snd + '_tail'], buf = Array.isArray(b) ? pick(b) : b, prev = TAILV[key]; if (!buf) return;
-  if (prev) { try { holdAt(prev._g.gain, at); prev._g.gain.setTargetAtTime(0, at, 0.03); prev.stop(at + 0.25); } catch (e) { } }
-  const inn = AMB && AMB.indoor, shop = inn && MKT.on, room = inn && !shop, c = { buf, vol: (o.vol ?? 1) * E.vol * (room ? E.room : 1), delay: o.delay || 0, rate: o.rate || 1, norand: true, lp: room ? E.lp : 0 };
-  const sv = TAILV[key] = o.pos ? sfx(snd + '_tail', Object.assign(c, { pos: o.pos, bus: AU.gunO || AU.gun, vel: o.vel, ref: E.ref, roll: 0.75, sos: true, pri: 1.5 })) : sfx(snd + '_tail', Object.assign(c, { bus: AU.gun, pri: 2.5 }));
-  if (shop && sv) try { sv._g.gain.setTargetAtTime(0, at + E.shop[0], E.shop[1]); } catch (e) { }
-}
 function gunshot(snd, o = {}) {
-  if (!AU.ok) return; const G = gunVoice(snd), buf = G ? gunTake('g2_' + snd) : recPick(snd); if (!buf) return;   // G: its new voice (09d_guns.js)
+  if (!AU.ok) return; const G = gunNew(snd), buf = G ? gunTake('g2_' + snd) : recPick(snd); if (!buf) return;   // G: its new voice (09d_guns.js)
   const R = G || GUNREC[snd] || GUNSTD, key = o.key || 'player', at = AU.ctx.currentTime + (o.delay || 0) + (o.pos ? sosDelay(o.pos) : 0);
   const c = { buf, vol: (o.vol ?? 1) * R.vol * (G ? gunDb(G.jit[1]) : 1), place: Math.pow(10, R.tail / 20) * shotFeed(buf), delay: o.delay || 0, rate: (o.rate || 1) * (G ? rand(1 - G.jit[0], 1 + G.jit[0]) : 1), norand: true, bus: AU.gun };
   const sv = o.pos ? sfx(snd, Object.assign(c, { pos: o.pos, bus: AU.gunO || AU.gun, vel: o.vel, ref: o.ref || 6, roll: o.roll || 0.9, echo: ECHO.sendBot, sos: true, pri: 2 }))
@@ -8484,7 +8473,7 @@ function gunshot(snd, o = {}) {
   // automatic fire: a shooter keeps at most 3 reports (others 2) ringing; the older ones fade under the new crack
   q.push(sv._v); while (q.length > (o.pos ? 2 : 3)) voiceFade(q.shift(), 0.025);
   const own = AMB && AMB.indoor ? G ? GUNFX.own : R.ownIn : R.own; if (own) try { sv._g.gain.setTargetAtTime(0, at + own[0], own[1]); } catch (e) { }
-  if (G) gunMech(snd, G, o); else if (R.rec) gunEcho(snd, R.rec, o, key, at);
+  if (G) gunMech(snd, G, o);
   if (!o.pos) bloom(at);
 }
 // The reverbs rest while nothing sounds in them. A convolver works on every block it is asked for, even on silence that
@@ -8846,8 +8835,6 @@ async function gunfxDecode() {
 }
 gunfxInit();
 const gunNew = (snd) => GUNFX.ready && GAME.opts.gunSnd !== 'old' && GUNFX.gun[snd] && AU.buf['g2_' + snd] ? GUNFX.gun[snd] : null;
-// the Luger fires with the player's own recording, its echo with it, unless its new report is chosen (GAME.opts.lgrSnd 'new')
-const gunVoice = (snd) => snd === 'luger' && GAME.opts.lgrSnd !== 'new' && AU.buf.luger ? null : gunNew(snd);
 // a take from a shuffled bag: every one is heard before any comes again, and the last ones before a new shuffle do not open it
 function gunTake(name) {
   const L = AU.ok && AU.buf[name]; if (!Array.isArray(L) || !L.length) return null; if (L.length === 1) return L[0];
@@ -17894,7 +17881,7 @@ function playerShoot(now) {
   else if (boltStyle() !== 'classic') spawnBolt(vmMuzzleSeen(), hit.p, PLY.ent, PLY.cur, !!(hit.ent || hit.n));
   else { spawnSmokeTrail(mw, hit.p, PLY.ent, PLY.cur); if (w.tracer && PLY.shots % w.tracer === 0) spawnTracer(mw, hit.p, [1, 0.7, 0.35], 420, 0.018); }
   // sound
-  gunshot(w.snd, { vol: 0.92, rate: gunVoice(w.snd) ? 1 : rand(0.985, 1.015), delay: sync, left: A.mag / w.mag });
+  gunshot(w.snd, { vol: 0.92, rate: gunNew(w.snd) ? 1 : rand(0.985, 1.015), delay: sync, left: A.mag / w.mag });
   if (PLY.cur === 'hawk' && A.mag > 0) sfx('hwk_cock', { vol: 0.34, delay: 0.2, rev: 0, pan: 0.05 });   // back in the hand: the lock settles, ready for the next
   NOISES.push({ p: PLY.ent.body.p.slice(), r: 55, t: 0, ent: PLY.ent, shot: true });
   // flash
@@ -21898,8 +21885,6 @@ function buildMenu() {
   chips($('ear3dS'), [['on', 'تشغيل'], ['off', 'إيقاف']], 'ear3d');
   if (GAME.opts.gunSnd !== 'old') GAME.opts.gunSnd = 'new';
   chips($('gunSndS'), [['new', 'الجديدة'], ['old', 'السابقة']], 'gunSnd');
-  if (GAME.opts.lgrSnd !== 'new') GAME.opts.lgrSnd = 'rec';
-  chips($('lgrSndS'), [['rec', 'تسجيلك الأصلي'], ['new', 'الجديد']], 'lgrSnd');
   chips($('lbSndS'), [['rec', 'تسجيلات حقيقية'], ['old', 'الأصوات الأولى']], 'bowSnd');
   if (!GAME.opts.helmDrop) GAME.opts.helmDrop = 'on';
   chips($('hlmS'), [['on', 'تشغيل'], ['off', 'إيقاف']], 'helmDrop');
