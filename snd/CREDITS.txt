@@ -1,6 +1,29 @@
-Silent Shell: footsteps (steps_1.json), echo (space_4.json) and guns (guns_3.json, guns_1.json)
+Silent Shell: footsteps (steps_1.json), echo (tails_1.json, space_5.json) and guns (guns_3.json, guns_1.json)
 
-space_4.json: made for the game (impulse responses computed from its own maps); no recordings used.
+tails_1.json (the end a place gives a shot) and space_5.json (the same places for other sounds): made from these recordings on
+freesound.org. Changes made: the direct sound cut away, the game's own shots carried by the measured places, the ends of real shots
+laid under them in the open, levelled, filtered, narrow ringing lowered, faded.
+
+Tim_Verberne - CC0 1.0 (impulse responses of real places)
+  IR_ST_Street_01 (537641), IR_ST_Street_03 (537643), IR_ST_Courtyard_03 (537657), IR_ST_Ravine_01 (537668), IR_ST_Ravine_02 (537670), IR_ST_Courtyard_02 (537658), IR_ST_Forest_04 (537664), IR_ST_Forest_02 (537660), IR_ST_Room_05 (537653), IR_ST_Room_04 (537635), IR_ST_Room_01 (537674), IR_ST_Room_02 (537636), IR_ST_Room_03 (537637), IR_ST_Hallway_01 (537649), IR_ST_Hallway_02 (537638), IR_ST_Hall_02 (537644), IR_ST_Street_02 (537642)
+morganpurkis - CC0 1.0
+  "Single Gunshot 2.wav" https://freesound.org/s/370304/
+Shark_Anthony - CC0 1.0
+  "357 Magnum Revolver Gunshot with Tail" https://freesound.org/s/683175/
+SuperPhat - CC0 1.0
+  "EnfieldRifle.wav" https://freesound.org/s/410442/
+straget - CC0 1.0
+  "Rifle kaliber 6.5-55 compressed the spike by 12 dB.wav" https://freesound.org/s/410552/
+SignatureSoundsOrg - CC0 1.0
+  "Gun_Shot_83" https://freesound.org/s/876002/
+SignatureSoundsOrg - CC0 1.0
+  "Gun_Shot_87" https://freesound.org/s/876006/
+greybrother01 - CC0 1.0
+  "Winter Forest 01.wav" https://freesound.org/s/463610/
+hendmik - CC BY 4.0
+  "9mm Shot in the Forest-Augmented Attack" https://freesound.org/s/197320/
+florianreichelt - CC0 1.0
+  "a loud gunshot in the woods" https://freesound.org/s/563015/
 
 steps_1.json: cut from these recordings on freesound.org. Changes made: single steps cut out, background noise lowered,
 levelled, equalised, a low thud (Disagree) laid under the thin outdoor ones.
