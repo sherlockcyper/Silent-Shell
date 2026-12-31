@@ -7669,7 +7669,7 @@ function audioInit() {
     AU.wet = ctx.createGain(); AU.wet.connect(AU.wetBus);
     AU.revIn = ctx.createGain(); ROOMAC.out = ctx.createGain(); ROOMAC.out.connect(AU.wetBus);   // the rooms
     AU.gunRev = ctx.createGain(); AU.gunRev.gain.value = gunFeed(); AU.gO = ctx.createGain(); AU.gI = ctx.createGain(); AU.gI.gain.value = 0;   // shots and blasts into the place
-    AU.gunRev.connect(AU.gO); AU.gunRev.connect(AU.gI); AU.gO.connect(AU.rollIn); AU.gI.connect(AU.revIn);
+    AU.gunRev.connect(AU.gO); AU.gunRev.connect(AU.gI); AU.gO.connect(AU.rollIn); AU.gI.connect(AU.revIn); airInit(ctx);
     { const p = ctx.createPanner(); p.panningModel = 'HRTF'; }   // the two-ear filters load now, not at the first shot
     spacePack(); stepsDecode(); gunfxDecode();
     // AU.rev is a crossfader feeding outdoor/indoor reverbs depending on where the listener stands
@@ -7721,7 +7721,7 @@ function voiceAdd(src, g, pri) {
 }
 function voiceFade(v, tc) { const t = AU.ctx.currentTime; try { holdAt(v.g.gain, t); v.g.gain.setTargetAtTime(0, t, tc); v.src.stop(t + tc * 6); } catch (e) { } }
 function gunGain() { return AU.vol * GUNMIX.boost * ((typeof GAME !== 'undefined' && GAME.opts.gunVol) || 1); }
-function audioVol() { if (AU.master) AU.master.gain.value = AU.vol; if (AU.gun) AU.gun.gain.value = gunGain(); if (AU.gunRev) AU.gunRev.gain.value = gunFeed(); if (AU.wetBus) { AU.wetBus.gain.cancelScheduledValues(0); AU.wetBus.gain.value = AU.vol; } musSetVol(); }
+function audioVol() { if (AU.master) AU.master.gain.value = AU.vol; if (AU.gun) AU.gun.gain.value = gunGain(); if (AU.gunRev) { AU.gunRev.gain.value = gunFeed(); for (const g of [...AU.crk, ...AU.pops, AU.smrG]) g.gain.value = gunFeed(); } if (AU.wetBus) { AU.wetBus.gain.cancelScheduledValues(0); AU.wetBus.gain.value = AU.vol; } musSetVol(); }
 function gunFeed() { return GUNMIX.boost * ((typeof GAME !== 'undefined' && GAME.opts.gunVol) || 1); }
 // ---- 05m_music.js ----
 // ===== Main-menu music =====
@@ -7814,25 +7814,57 @@ function scatterIR(ctx) {
   }
   return b;
 }
-// the outdoor convolver: swapped (not doubled) when the map changes
-// near: what stands round you gives back (0.05 to 0.9 s); far: the land beyond, faint and late. Between houses the near one
-// leads, in the open it steps back and the far one opens up (openAir)
-function setRollIR(kind) {
-  const n = kind === 'hurtgen' ? 'forest' : 'village', I = SPACE.ir; if (!AU.ctx || !AU.rollIn || !I || !I[n] || AU.rollKind === kind) return; AU.rollKind = kind;
-  if (!AU.nearG) { AU.nearG = AU.ctx.createGain(); AU.farG = AU.ctx.createGain(); AU.rollIn.connect(AU.nearG); AU.rollIn.connect(AU.farG); }
-  AU.nearG.gain.value = SPACE.gun[kind === 'hurtgen' ? 'hurtgen' : 'village']; AU.farG.gain.value = SPACE.gunFar[kind === 'hurtgen' ? 'hurtgen' : 'village']; AU.openSet = -1;
-  const mk = (b, late, ...from) => {
-    if (!b) return null; const c = AU.ctx.createConvolver(), d = late ? AU.ctx.createDelay(1) : c; c.normalize = false; c.buffer = b; if (late) { d.delayTime.value = late; d.connect(c); }
-    for (const g of from) g.connect(d); c.connect(AU.wet); return { c, d, from };
-  };
-  const old = [AU.roll, AU.rollF]; AU.roll = mk(I[n], 0, AU.revOut, AU.nearG); AU.rollF = mk(I[n + '_far'], SPACE.late, AU.farG);
-  for (const o of old) if (o) try { for (const g of o.from) g.disconnect(o.d); o.c.disconnect(); } catch (e) { }
+// the open air's answer to a shot, in pieces: hit (its crack off what stands near, 50 to 140 ms), pop (the single cracks
+// from further and further away, 0.2 s and on), bed (the soft rest between them) and far (the land beyond, faint and late).
+// One shot by itself gets all of them. Of rapid fire a man hears ONE echo: the rounds after the first go through smr, which
+// spreads each over some 0.1 s, into a bed that runs on under the burst without a beat of its own; the pops wait behind a
+// gate that every new round shuts again (popHold), so they come once, after the last round, and the burst rolls away.
+// crk, pops: a shot's share in hit and pop, [0] the player's own, [1] everyone else's.
+function airInit(ctx) {
+  const G = (v = 1) => { const g = ctx.createGain(); g.gain.value = v; return g; }, D = () => { const d = ctx.createDelay(1); d.delayTime.value = SPACE.popAt; return d; };
+  AU.nearG = G(0); AU.farG = G(0); AU.hitIn = G(); AU.popIn = G(); AU.bedIn = G(); AU.farD = ctx.createDelay(1); AU.farD.delayTime.value = SPACE.late; AU.popO = G(); AU.popO.connect(AU.wet);
+  AU.rollIn.connect(AU.nearG); AU.nearG.connect(AU.bedIn); AU.rollIn.connect(AU.farG); AU.farG.connect(AU.farD);
+  const d0 = D(); AU.revOut.connect(AU.hitIn); AU.revOut.connect(AU.bedIn); AU.revOut.connect(d0); d0.connect(AU.popIn);   // steps, reloads, doors: all of it
+  AU.crk = []; AU.pops = []; AU.airG = []; AU.popG = [];
+  for (let i = 0; i < 2; i++) {
+    const c = G(gunFeed()), o = G(0), p = G(gunFeed()), q = G(0), d = D(), g = G(); c.connect(o); o.connect(AU.hitIn); p.connect(q); q.connect(d); d.connect(g); g.connect(AU.popIn);
+    AU.crk.push(c); AU.pops.push(p); AU.airG.push(o, q); AU.popG.push(g);
+  }
+  const c = ctx.createConvolver(); c.normalize = false; c.buffer = smearIR(ctx); AU.smr = c; AU.smrG = G(gunFeed()); AU.smrO = G(0); c.connect(AU.gunRev); c.connect(AU.smrG); AU.smrG.connect(AU.smrO); AU.smrO.connect(AU.bedIn);
 }
-// how open it is round the listener: 0 between walls, 1 on a field. rays: how far each of the probe's rays got
+// spreads a round softly: rises and falls over about 0.1 s, each ear its own
+function smearIR(ctx) {
+  const sr = ctx.sampleRate, T = SPACE.rap.smear, n = Math.floor(sr * T * 5.5), b = ctx.createBuffer(2, n, sr), R = mulberry(4211);
+  for (let ch = 0; ch < 2; ch++) {
+    const d = b.getChannelData(ch); let e = 0, y = 0, z = 0; for (let i = 0; i < n; i++) { const t = i / sr / T, w = R() * 2 - 1, k = Math.sqrt(t * Math.exp(-t)) * Math.min(1, (n - i) / 400); y += (w - y) * 0.45; z += (y - z) * 0.45; d[i] = z * k; e += w * w * k * k; }   // its top a little softer, the rest as strong as it came
+    for (let i = 0; i < n; i++) d[i] /= Math.sqrt(e);
+  }
+  return b;
+}
+function setRollIR(kind) {
+  const n = kind === 'hurtgen' ? 'forest' : 'village', I = SPACE.ir; if (!AU.ctx || !AU.hitIn || !I || !I[n + '_hit'] || AU.rollKind === kind) return; AU.rollKind = kind;
+  const P = SPACE.part[n], old = AU.roll || []; AU.hitIn.gain.value = P[0]; AU.popIn.gain.value = P[1]; AU.bedIn.gain.value = P[2];
+  AU.roll = [['_hit', AU.hitIn, AU.wet], ['_pop', AU.popIn, AU.popO], ['_bed', AU.bedIn, AU.wet], ['_far', AU.farD, AU.wet]].map(([k, from, to]) => { const c = AU.ctx.createConvolver(); c.normalize = false; c.buffer = I[n + k]; from.connect(c); c.connect(to); return { c, from }; });
+  for (const o of old) try { o.from.disconnect(o.c); o.c.disconnect(); } catch (e) { }
+  AU.openSet = -1; airSet(0, AU.airO ?? 1, 0);
+}
+// how much of the open air is heard: open 0 (between walls) to 1 (on a field), o the share that reaches the ear (all of it outside)
+function airSet(open, o, tc) {
+  AU.airQ = open; AU.airO = o; const pl = AU.rollKind === 'hurtgen' ? 'hurtgen' : 'village', O = SPACE.open, n = SPACE.gun[pl] * lerp(1, O[0], open), now = AU.ctx.currentTime;
+  const set = (g, v) => { if (tc) g.gain.setTargetAtTime(v, now, tc); else { g.gain.cancelScheduledValues(0); g.gain.value = v; } };
+  set(AU.nearG, n); set(AU.farG, SPACE.gunFar[pl] * lerp(1, O[1], open)); for (const g of AU.airG) set(g, n * o); set(AU.smrO, n * o * SPACE.rap.bed[pl]);
+}
+// how open it is round the listener. rays: how far each of the probe's rays got
 function openAir(hits, now) {
-  if (!AU.nearG) return; let q = 0; for (const h of hits) q += clamp(((h ? h.t : 60) - 9) / 32, 0, 1); q = Math.round(clamp((q / hits.length - 0.2) / 0.6, 0, 1) * 5) / 5;
-  const pl = FOR.on ? 'hurtgen' : 'village', O = SPACE.open; if (AU.openSet === q + pl) return; AU.openSet = q + pl;
-  AU.nearG.gain.setTargetAtTime(SPACE.gun[pl] * lerp(1, O[0], q), now, 0.35); AU.farG.gain.setTargetAtTime(SPACE.gunFar[pl] * lerp(1, O[1], q), now, 0.35);
+  let q = 0; for (const h of hits) q += clamp(((h ? h.t : 60) - 9) / 32, 0, 1); q = Math.round(clamp((q / hits.length - 0.2) / 0.6, 0, 1) * 5) / 5;
+  if (AU.openSet === q) return; AU.openSet = q; airSet(q, AU.airO ?? 1, 0.35);
+}
+// how much a round belongs to a burst: 0 a shot by itself, 1 rapid fire. q keeps the shooter's last one
+function rapid(q, at) { const g = q.at === undefined ? 9 : Math.abs(at - q.at), R = SPACE.rap; q.at = at; q.gap = g; return clamp((R.slow - g) / (R.slow - R.fast), 0, 1); }
+// a new round: the pops of the one before are not to be heard any more, its own come after SPACE.popAt
+function popHold(at, own) {
+  const f = (g, tc) => { holdAt(g, at); g.setTargetAtTime(0, at, tc); g.setTargetAtTime(1, at + SPACE.popAt - 0.008, 0.002); };
+  f(AU.popG[own ? 0 : 1].gain, 0.002); if (own) f(AU.popO.gain, 0.014);
 }
 // called from the environment probe: put each tap on its wall (or mute it), set the mix for indoors / map
 function echoProbe(hits, indoor, now) {
@@ -7863,7 +7895,7 @@ function echoProbe(hits, indoor, now) {
   if (AU.placeSet !== place + dry + outQ) {
     AU.placeSet = place + dry + outQ;
     AU.echoOut.gain.setTargetAtTime(dry ? 0 : indoor ? ECHO.outIn + 0.12 * outQ / 4 : ECHO.out, now, 0.2);
-    AU.gO.gain.setTargetAtTime(dry ? 0 : indoor ? SPACE.gun.leak * (1 + 1.6 * outQ / 4) : 1, now, 0.2); AU.gI.gain.setTargetAtTime(indoor ? SPACE.gunIn[place] : 0, now, 0.2);
+    const air = dry ? 0 : indoor ? SPACE.gun.leak * (1 + 1.6 * outQ / 4) : 1; AU.gO.gain.setTargetAtTime(air, now, 0.2); airSet(AU.airQ || 0, air, 0.2); AU.gI.gain.setTargetAtTime(indoor ? SPACE.gunIn[place] : 0, now, 0.2);
   }
 }
 // echoes pan with the head: the wall on your left stays on your left as you turn
@@ -7885,7 +7917,7 @@ function mkLoop(ctx, sec, fn) {
 }
 // ---- 09a_space.js ----
 // ===== The sound of places: echo, rooms, sound round corners and through walls, 3D hearing, Doppler =====
-// Every place answers with its own impulse response (snd/space_3.json, 8 octave bands): the rooms were traced ray by ray
+// Every place answers with its own impulse response (snd/space_4.json, 8 octave bands): the rooms were traced ray by ray
 // in the game's own geometry, the open air is what the map's walls or trunks scatter back plus the land beyond it, where
 // hedgerows, treelines and hills answer one after another, each darker than the last. All guns, bows and blasts are heard
 // in the same place in the same way; nothing carries an echo of its own any more.
@@ -7893,15 +7925,18 @@ function mkLoop(ctx, sec, fn) {
 //   echo taps           the walls round the listener, each at its true distance and on its true side (echoProbe)
 //   AU.gunRev           shots and blasts into the place's long tail (gO: the open air, gI: the room)
 //   AU.rev              everything quieter: steps, reloads, doors
-//   AU.wetBus           what comes back. It gives way under each of the player's own rounds and swells up after the last
-//                       one (bloom), so a burst stays clear and then rolls away
+//   AU.wetBus           what comes back. It gives way under the player's own rounds, stays down for as long as they keep
+//                       coming and swells up after the last one (bloom), so a burst stays clear and then rolls away
+//   rapid fire          one echo for all of it, see airInit
 const SPACE = {
-  url: 'snd/space_3.json', ir: null, warm: [],
+  url: 'snd/space_4.json', ir: null, warm: [],
   gun: { village: 0.201, hurtgen: 0.131, leak: 0.12 }, gunFar: { village: 0.0055, hurtgen: 0.004 }, late: 0.44,   // the open air's answer to a shot: near, far; leak: the share heard from inside
   open: [0.62, 1.5],                                            // in the open: less from near by, more from far off
   gunIn: { closet: 0.32, small: 0.34, room: 0.36, corridor: 0.34, tile: 0.25, stock: 0.3, hall: 0.31, shop: 0.16, shopBack: 0.17 },
   lvl: { closet: 0.55, small: 0.6, room: 0.66, corridor: 0.66, tile: 0.8, stock: 0.75, hall: 0.9, shop: 0.62, shopBack: 0.6 },   // the rooms themselves, for every sound in them
-  bloom: { dip: 0.5, hold: 0.05, up: 0.1 },
+  part: { village: [ 0.965, 0.256, 0.059 ], forest: [ 0.927, 0.325, 0.137 ] }, popAt: 0.17,   // the open air's pieces against each other: hit, pop, bed; when the pops begin [s]
+  rap: { fast: 0.2, slow: 0.55, keep: 0.2, tap: 0.25, smear: 0.048, bed: { village: 8, hurtgen: 5.5 }, pop: 1.75 },   // rapid fire: rounds closer than fast [s] are one burst, further apart than slow each a shot by itself. keep, tap: what is left of a round's own crisp answer and of the walls' in a burst; bed: how much stronger the bed runs then; pop: the last round's cracks, which must be heard over it
+  bloom: { dip: 0.5, hold: 0.05, up: 0.1, upR: 0.3 },
   others: 0.75, farAt: 50,                                      // other people's shots: their share, and how far it takes to halve
   far: [28, 46],                                                // metres over which the close report hands over to the distant one
   hrtf: { on: true, max: 28, lite: 10, n: 0, near: 0.35 },      // two-ear hearing for so many voices at once
@@ -7970,8 +8005,8 @@ function shotFeed(b) {
   return b._feed;
 }
 // the player's own round: what is coming back steps aside for it, and returns
-function bloom(at) {
-  const B = SPACE.bloom, g = AU.wetBus.gain, v = AU.vol; holdAt(g, at); g.setTargetAtTime(v * B.dip, at, 0.006); g.setTargetAtTime(v, at + B.hold, B.up);
+function bloom(at, r = 0, gap = 0) {
+  const B = SPACE.bloom, g = AU.wetBus.gain, v = AU.vol; holdAt(g, at); g.setTargetAtTime(v * B.dip, at, 0.006); g.setTargetAtTime(v, at + (r > 0 ? clamp(gap * 1.2, B.hold, 0.24) : B.hold), lerp(B.up, B.upR, r));
 }
 // ---- the way a sound takes to the ear ----
 // In the clear it comes straight. Behind something it comes through it, duller the heavier it is, and round it: over the
@@ -8036,10 +8071,10 @@ function spaceListener() {
 }
 // a shot by someone else: the close report near by, the distant one from afar, one passing into the other
 function shotFrom(e, snd, p, tag, delay = 0) {
-  const G = gunNew(snd), f = clamp((vdist(p, CAM.p) - SPACE.far[0]) / (SPACE.far[1] - SPACE.far[0]), 0, 1), rate = rand(0.97, 1.03), vel = e.body && e.body.v;
-  if (f < 1) gunshot(snd, { pos: p, key: e._sk || (e._sk = tag + Math.random()), vol: (G ? 0.9 : 1) * Math.cos(f * PI / 2), ref: G ? 7.5 : 6, rate, vel, delay });
+  const G = gunNew(snd), f = clamp((vdist(p, CAM.p) - SPACE.far[0]) / (SPACE.far[1] - SPACE.far[0]), 0, 1), rate = rand(0.97, 1.03), vel = e.body && e.body.v, rap = AU.ok ? rapid(e._rq || (e._rq = {}), AU.ctx.currentTime + delay) : 0;
+  if (f < 1) gunshot(snd, { pos: p, key: e._sk || (e._sk = tag + Math.random()), vol: (G ? 0.9 : 1) * Math.cos(f * PI / 2), ref: G ? 7.5 : 6, rate, vel, delay, rap });
   const fb = f > 0 && G ? gunTake('g2_' + snd + '_far') : null;
-  const fv = f > 0 && sfx(snd + '_far', { buf: fb, pos: p, vol: (G ? 1.08 : 1.3) * Math.sin(f * PI / 2), ref: 14, roll: 0.9, place: 0.3, echo: 0.4, sos: true, rate, norand: true, bus: AU.gunO || AU.gun, vel, delay });
+  const fv = f > 0 && sfx(snd + '_far', { buf: fb, pos: p, vol: (G ? 1.08 : 1.3) * Math.sin(f * PI / 2), ref: 14, roll: 0.9, place: 0.3, echo: 0.4, sos: true, rate, norand: true, bus: AU.gunO || AU.gun, vel, delay, rap });
   // a burst far off: the oldest rounds sink into the roll of the newer ones instead of piling up
   if (fb && fv && fv._v) { const q = e._fv || (e._fv = []); q.push(fv._v); while (q.length > (AUDIO_LITE ? 3 : 5)) voiceFade(q.shift(), 0.09); }
 }
@@ -8481,18 +8516,18 @@ function recPick(snd) {
 function gunshot(snd, o = {}) {
   if (!AU.ok) return; const G = gunNew(snd), buf = G ? gunTake('g2_' + snd) : recPick(snd); if (!buf) return;   // G: its new voice (09d_guns.js)
   const R = G || GUNREC[snd] || GUNSTD, key = o.key || 'player', at = AU.ctx.currentTime + (o.delay || 0) + (o.pos ? sosDelay(o.pos) : 0);
-  const c = { buf, vol: (o.vol ?? 1) * R.vol * (G ? gunDb(G.jit[1]) : 1), place: Math.pow(10, R.tail / 20) * shotFeed(buf), delay: o.delay || 0, rate: (o.rate || 1) * (G ? rand(1 - G.jit[0], 1 + G.jit[0]) : 1), norand: true, bus: AU.gun };
+  const q = SHOTV[key] || (SHOTV[key] = []), rap = o.rap ?? rapid(q, at); if (AU.popG && (!o.pos || rap > 0)) popHold(at, !o.pos);
+  const c = { rap, buf, vol: (o.vol ?? 1) * R.vol * (G ? gunDb(G.jit[1]) : 1), place: Math.pow(10, R.tail / 20) * shotFeed(buf), delay: o.delay || 0, rate: (o.rate || 1) * (G ? rand(1 - G.jit[0], 1 + G.jit[0]) : 1), norand: true, bus: AU.gun };
   const sv = o.pos ? sfx(snd, Object.assign(c, { pos: o.pos, bus: AU.gunO || AU.gun, vel: o.vel, ref: o.ref || 6, roll: o.roll || 0.9, echo: ECHO.sendBot, sos: true, pri: 2 }))
     : sfx(snd, Object.assign(c, { echo: ECHO.send, pri: 3 }));
   if (!o.pos && AU.gunO) { const g = AU.gunO.gain; holdAt(g, at); g.setTargetAtTime(GUNFX.others, at, 0.004); g.setTargetAtTime(1, at + 0.07, 0.1); }   // the player's own round stands in front of everyone else's
   if (!sv || !sv._v) return;
-  const q = SHOTV[key] || (SHOTV[key] = []);
   if (R.cut) for (const v of q.splice(0)) { try { holdAt(v.g.gain, at); v.g.gain.setTargetAtTime(0, at, R.cut); v.src.stop(at + R.cut * 8); } catch (e) { } }
   // automatic fire: a shooter keeps at most 3 reports (others 2) ringing; the older ones fade under the new crack
   q.push(sv._v); while (q.length > (o.pos ? 2 : 3)) voiceFade(q.shift(), 0.025);
   const own = AMB && AMB.indoor ? G ? GUNFX.own : R.ownIn : R.own; if (own) try { sv._g.gain.setTargetAtTime(0, at + own[0], own[1]); } catch (e) { }
   if (G) gunMech(snd, G, o);
-  if (!o.pos) bloom(at);
+  if (!o.pos) bloom(at, rap, q.gap);
 }
 // The reverbs rest while nothing sounds in them. A convolver works on every block it is asked for, even on silence that
 // is not exactly zero (a gain easing to 0 never gets there), and that was the larger part of the audio thread's work,
@@ -8508,6 +8543,12 @@ function revTick(now, indoor) {
   if (indoor || !REVG.inT) REVG.inT = now;
   if (REVG.on && now > REVG.until + 3.4) { REVG.on = false; AU.wet.disconnect(AU.wetBus); AU.echoOut.disconnect(AU.gun); }   // the longest tail is 2.8 s
   revRoom();
+}
+// a shot into the place it is heard in: as it is, or as part of a burst (rap), spread out (see airInit). who: 0 the player, 1 others
+function placeSend(from, v, who, rap = 0) {
+  const k = lerp(1, SPACE.rap.keep, rap), a = AU.ctx.createGain(); a.gain.value = v * k; from.connect(a); a.connect(AU.gunRev); a.connect(AU.crk[who]);
+  if (!(rap > 0)) { a.connect(AU.pops[who]); return; }
+  const b = AU.ctx.createGain(), p = AU.ctx.createGain(); b.gain.value = v * Math.sqrt(1 - k * k); from.connect(b); b.connect(AU.smr); p.gain.value = v * lerp(1, SPACE.rap.pop, rap); from.connect(p); p.connect(AU.pops[who]);
 }
 // play a buffer. o: {pos, vol, rate, rev, echo, far}
 function sfx(name, o = {}) {
@@ -8532,15 +8573,15 @@ function sfx(name, o = {}) {
     if (pr.fc) { const lp2 = ctx.createBiquadFilter(), k = ctx.createGain(); lp2.type = 'lowpass'; lp2.Q.value = 0.5; lp2.frequency.value = pr.fc; k.gain.value = pr.k; g.connect(lp2); lp2.connect(k); out = k; }
     out.connect(pn); pn.connect(o.bus || AU.master);
     if (o.rev) { const rs = ctx.createGain(); rs.gain.value = o.rev * clamp(1.2 - dist / 120, 0.3, 1) * pr.wet; g.connect(rs); rs.connect(AU.rev); }
-    if (o.place) { const ps = ctx.createGain(); ps.gain.value = o.place * SPACE.others * pr.wet / (1 + Math.max(0, dist - 5) / SPACE.farAt); g.connect(ps); ps.connect(AU.gunRev); }
-    if (o.echo) { const es = ctx.createGain(); es.gain.value = o.echo * pr.wet * clamp(1.3 - dist / 160, 0.35, 1); g.connect(es); es.connect(AU.echo); }
+    if (o.place) placeSend(g, o.place * SPACE.others * pr.wet / (1 + Math.max(0, dist - 5) / SPACE.farAt), 1, o.rap);
+    if (o.echo) { const es = ctx.createGain(); es.gain.value = o.echo * lerp(1, SPACE.rap.tap, o.rap || 0) * pr.wet * clamp(1.3 - dist / 160, 0.35, 1); g.connect(es); es.connect(AU.echo); }
   } else {
     node.connect(g);
     const bus = o.ui && AU.ui ? AU.ui : (o.bus || AU.master);
     if (o.pan && ctx.createStereoPanner) { const sp = ctx.createStereoPanner(); sp.pan.value = o.pan; g.connect(sp); sp.connect(bus); } else g.connect(bus);
     if (o.rev) { const rs = ctx.createGain(); rs.gain.value = o.rev; g.connect(rs); rs.connect(AU.rev); }
-    if (o.place) { const ps = ctx.createGain(); ps.gain.value = o.place; g.connect(ps); ps.connect(AU.gunRev); }
-    if (o.echo) { const es = ctx.createGain(); es.gain.value = o.echo; g.connect(es); es.connect(AU.echo); }
+    if (o.place) placeSend(g, o.place, 0, o.rap);
+    if (o.echo) { const es = ctx.createGain(); es.gain.value = o.echo * lerp(1, SPACE.rap.tap, o.rap || 0); g.connect(es); es.connect(AU.echo); }
   }
   // speed of sound: distant shots are heard after their muzzle flash
   let delay = o.delay || 0; if (o.pos && o.sos) delay += sosDelay(o.pos);
@@ -23733,7 +23774,7 @@ Object.assign(window.__G, { RW, RWA, rwLight, rwEye, campOnPic, CAMPK, CAMPG, gu
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !window.claude && window.top === window.self)
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').then(() => setTimeout(async () => {
     // saved copies of files the game no longer has (the soldier, forest, hands and guns from before the realistic update)
-    const old = /\/(ch49|hurtgen|hands[234]?|hcog)\/|\/webley\/(?!webley_snd)|\/bow\/(limb_[cn]|riser_[cn]|takedown)\.|\/data\/(mp40|thompson)\.|\/snd\/(guns_2|space_[12])\./;
+    const old = /\/(ch49|hurtgen|hands[234]?|hcog)\/|\/webley\/(?!webley_snd)|\/bow\/(limb_[cn]|riser_[cn]|takedown)\.|\/data\/(mp40|thompson)\.|\/snd\/(guns_2|space_[123])\./;
     try { const c = await caches.open('ss-v1'); for (const k of await c.keys()) if (old.test(k.url)) await c.delete(k); } catch (e) { }
   }, 20000)).catch(() => { }));
 </script>
