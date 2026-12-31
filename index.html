@@ -10728,8 +10728,9 @@ function karModel() {
     bolt: PT.rotor, boltAt: [0, 0, 0],
     muzzle: A.Muzzle, eject: [0.024, 0.046, -0.058], sightY: KAR.iron[0], adsPitch: KAR.iron[1], adsZ: -A.ADS_Iron[2],
     adsScope: { sightY: A.ADS_Scope[1], eyeZ: A.ADS_Scope[2] },
-    // hip carry fitted to CoD Vanguard: muzzle just off the centre of the view, the action low and right, canted a little
-    hip: [0.0637, -0.0782, -0.281], vmRot: [0.0092, -0.0083, 0.16], work: { hip: [0.0657, -0.0831, -0.3292], vmRot: [0.011, 0.004, 0.179] },
+    // hip carry measured on the person's Vanguard pictures (2026-12-31, Kar98k with and without its scope): upright, no cant, the action
+    // low and right at arm's length, the muzzle beside the centre. run: what the sprint pose was drawn for
+    hip: [0.0827, -0.0898, -0.338], vmRot: [0.061, 0.0176, 0], work: { hip: [0.0827, -0.0898, -0.338], vmRot: [0.05, 0.0176, 0.06] }, run: { hip: [0.0657, -0.0831, -0.3292], vmRot: [0.011, 0.004, 0.179] },
     rail: [0, 0.0484, -0.137], knob: KAR.knob,
   };
   MODELS.kar98.hands = {
@@ -11217,7 +11218,7 @@ const THM = {
     const A = S.A, N = A.ADS || A.ADS_Iron, F = A.Post || [0, N[1], N[2] - 0.5], sl = (F[1] - N[1]) / (N[2] - F[2]);   // peep and post: the weapon pitched by the line through them
     return {
       muzzle: A.Muzzle, eject: [0.017, 0.03, -0.022], sightY: N[1] + N[2] * sl, adsZ: A.ADS ? -0.313 : -N[2], adsPitch: -Math.atan(sl),
-      hip: [0.080, -0.0693, -0.4335], vmRot: [0.0247, -0.0009, 0.011], work: { hip: [0.082, -0.056, -0.365], vmRot: [0.045, -0.01, 0.02] }, run: { hip: [0.078, -0.088, -0.385], vmRot: [0.045, -0.01, 0.02] }, rail: [0, 0.036, 0.12],
+      hip: [0.090, -0.082, -0.4335], vmRot: [0.04, 0.008, 0], work: { hip: [0.082, -0.056, -0.365], vmRot: [0.045, -0.01, 0.02] }, run: { hip: [0.078, -0.088, -0.385], vmRot: [0.045, -0.01, 0.02] }, rail: [0, 0.036, 0.12],
       hands: {
         // firing hand round the pistol grip, index finger on the trigger
         R: H_([0.016, -0.066, 0.092], [0, -0.33, -0.944], [-1, 0, 0.08], 'trigger'),
@@ -11405,7 +11406,7 @@ const MP4G = {
       muzzle: A.Muzzle, eject: [0.022, 0.012, -0.235],
       // aiming over the irons: the weapon pitched down by the notch-to-post line, the eye 29 cm behind the notch on it, cheek on the stock
       sightY: RS[1] + RS[2] * sl, adsZ: -0.2, adsPitch: -Math.atan(sl),
-      hip: [0.056, -0.0486, -0.204], vmRot: [0.0138, -0.002, 0.245], work: { hip: [0.11, -0.08, -0.385], vmRot: [0.05, 0.015, 0.03] }, rail: [0, 0.0205, 0.02],
+      hip: [0.085, -0.070, -0.3], vmRot: [0.05, 0.012, 0], work: { hip: [0.11, -0.08, -0.385], vmRot: [0.05, 0.015, 0.03] }, rail: [0, 0.0205, 0.02],
       hands: {
         R: H_([0.016, -0.096, 0.045], [0, -0.45, -0.893], [-1, 0, 0.08], 'trigger'),
         // support hand round the magazine housing (as the soldiers held it): palm on its left face, fingers round the front
@@ -11787,7 +11788,7 @@ function garModel(S) {
     reloadEvents: (plan) => RELOAD_FOLEY.garand[plan.mode].map(e => Object.assign({}, e)),
     handCols: (KS) => garCols(S, KS),
     muzzle: A.Muzzle, eject: A.Eject, sightY: A.ADS[1] + A.ADS[2] * (A.Post[1] - A.ADS[1]) / (A.ADS[2] - A.Post[2]), adsPitch: -Math.atan((A.Post[1] - A.ADS[1]) / (A.ADS[2] - A.Post[2])), adsZ: -0.172,
-    hip: [0.0637, -0.0782, -0.281], vmRot: [0.0092, -0.0083, 0.16], work: { hip: [0.0657, -0.0831, -0.3292], vmRot: [0.011, 0.004, 0.179] },
+    hip: [0.0827, -0.0898, -0.338], vmRot: [0.061, 0.0176, 0], work: { hip: [0.0827, -0.0898, -0.338], vmRot: [0.05, 0.0176, 0.06] }, run: { hip: [0.0657, -0.0831, -0.3292], vmRot: [0.011, 0.004, 0.179] },
     rail: [0, 0.058, -0.075],
     hands: {
       R: H([0.016, -0.048, 0.124], [0, -0.55, -0.835], [-1, 0, 0], 'wrist'), L: H([0.012, -0.028, -0.27], [0.65, 0.1, -0.75], [0.35, 0.94, 0], 'supportWide'),
@@ -11866,7 +11867,7 @@ function armLuger(S) {
   Object.assign(W, { body: P.far, bodyTP: P.far, col: S.col, colBody: armRest(S, ...mg), colMag: armTris(S, ...mg), hcol: null, muzzle: A.Muzzle });
   if (A.Notch && A.Post) { const N = A.Notch, F = A.Post, sl = (F[1] - N[1]) / (N[2] - F[2]); W.sightY = N[1] + N[2] * sl; W.adsPitch = -Math.atan(sl); }
   W.work = { hip: W.hip, vmRot: W.vmRot || [0, 0, 0] };   // loading and running were drawn for the old carry
-  W.hip = [0.088, -0.076, -0.505]; W.vmRot = [0.22, 0.04, 0.07];   // a little nearer and turned, so that the pistol is seen past the hands
+  W.hip = [0.088, -0.076, -0.505]; W.vmRot = [0.22, 0.04, 0];   // a little nearer and turned, so that the pistol is seen past the hands
   W.ugDraw = (push, wm, st = {}) => {   // on show (st.icon) the action, the trigger and the magazine at rest go with it; in the hand lugerVM moves them
     if (st.tp || !armReady(S)) return push(P.far, wm);
     for (const a of S.H.pages) push(P[a], wm); if (st.icon) for (const q of [D.rc, D.bb, D.tf, D.tr, D.trig, ...D.mags]) push(q, wm);
@@ -19398,6 +19399,16 @@ function sightLock(P, K, ap, ws) {
   const yaw = lerp(P[3], -Math.atan(tx), u), pitch = lerp(P[4], Math.atan(ty / Math.hypot(1, tx)), u), G = vlerp(S, [(tx + fx * H) * Dn, (ty + fy * H) * Dn, -Dn], u), o = at([0, 0, 0], yaw, pitch, P[5]);
   return [G[0] - o[0], G[1] - o[1], G[2] - o[2], yaw, pitch, P[5]];
 }
+// A sight on a carried gun stays out of the way: whatever the sight, the gun is held a little lower and further right until the
+// glass sits beside and below the crosshair, as in the person's Vanguard picture (2026-12-31). x, y: where the middle of the
+// glass must at least be, in screen heights right of and below the middle; mx, my: the most the gun may move for it [m]
+const HIPSIGHT = { x: 0.34, y: 0.1, mx: 0.015, my: 0.022 };
+function hipSight(mdl, ap) {
+  const z = ap.pu ? PUM.A.eyeZ : ap.glassZ; if (z === undefined || mdl.vmPose || !mdl.hip) return [0, 0, 0];
+  const c = mdl.hipS || (mdl.hipS = {}); if (c[ap.ok]) return c[ap.ok];
+  const vr = mdl.vmRot || [0, 0, 0], [, Y, Z] = rotBasis(vr[0], vr[1], vr[2]), g = [0, 1, 2].map(i => mdl.hip[i] + Y[i] * ap.sightY + Z[i] * z), H = -g[2] * 2 * Math.tan((mdl.vmFov || 0.72) / 2);
+  return c[ap.ok] = [clamp(HIPSIGHT.x * H - g[0], 0, HIPSIGHT.mx), -clamp(HIPSIGHT.y * H + g[1], 0, HIPSIGHT.my), 0];
+}
 function updateViewmodel(dt, now) {
   const w = wCur(), mdl = MODELS[PLY.cur], ws = PLY.ws, a = smooth(PLY.ads);
   // the hip lens: 0.72 rad, or the weapon's own, eased across a weapon change (made while the weapon is down out of view)
@@ -19408,7 +19419,7 @@ function updateViewmodel(dt, now) {
   const lo = puLoose(a), swk = (1 - a * 0.95) * lo * (mdl.vmSwayK ? mdl.vmSwayK() : 1);
   const ap = curAds(); sightDrift(dt, ap);
   VM.wk = damp(VM.wk || 0, mdl.work && (ws.s === 'reload' || ws.s === 'bolt') ? 1 : 0, 8, dt); const wk = mdl.work ? VM.wk : 0, rk = mdl.work ? clamp(VM.spr || 0, 0, 1) : 0, rp = mdl.run || mdl.work, hip0 = wk > 0.001 ? vlerp(mdl.hip, mdl.work.hip, wk) : mdl.hip, hip_ = rk > 0.001 ? vlerp(hip0, rp.hip, rk) : hip0;   /* the run was drawn for the old carry */
-  let pos = vlerp(puOn() ? vadd(hip_, [-0.0125, -0.005, 0]) : hip_, [0, -ap.sightY, ap.adsZ], a);   // hip carry with the PU scope: a touch nearer the middle, as in the video
+  let pos = vlerp(vadd(hip_, vscale(hipSight(mdl, ap), (1 - wk) * (1 - rk))), [0, -ap.sightY, ap.adsZ], a);
   const vr0 = wk > 0.001 ? vlerp(mdl.vmRot, mdl.work.vmRot, wk) : mdl.vmRot || [0, 0, 0], vr = rk > 0.001 ? vlerp(vr0, rp.vmRot, rk) : vr0;
   let yaw = vr[0] * (1 - a), pitch = vr[1] * (1 - a) + (ap.ok === 'iron' ? (mdl.adsPitch || 0) * a : 0), roll = vr[2] * (1 - a);   // adsPitch: irons whose notch-to-post line is not parallel to the bore
   if (mdl.vmPose) ({ pos, yaw, pitch, roll } = mdl.vmPose(a, ws, now, dt));   // a weapon that sets its own pose (the bow)
