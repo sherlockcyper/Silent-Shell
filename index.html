@@ -7690,7 +7690,7 @@ function audioInit() {
 // silent. Behind them a rolling far-field tail per map: in the village the houses, hedgerows and the far hills answer
 // in distinct slaps; in the forest the trunks scatter it into a long dark rumble that rolls away through the trees.
 const GUNMIX = { boost: 1.3, thr: -12, ratio: 2.5 };
-const ECHO = { n: 12, nLite: 8, range: 95, minD: 6, k: 0.34, ref: 14, out: 0.62, outIn: 0.1, send: 0.6, sendBot: 0.5 };
+const ECHO = { n: 12, nLite: 8, range: 95, minD: 6, k: 0.2, ref: 14, out: 0.62, outIn: 0.1, send: 0.6, sendBot: 0.5 };
 // REVMIX.out: the reverb sends into the unit-energy outdoor IR (0.23 = the level the old normalized courtyard reverb had)
 const REVMIX = { out: 0.23 };
 // AUDIO_LITE: phones and tablets. Fewer echo taps, shorter IRs, fewer voices, a ~30 ms output buffer.
@@ -7885,7 +7885,7 @@ function mkLoop(ctx, sec, fn) {
 }
 // ---- 09a_space.js ----
 // ===== The sound of places: echo, rooms, sound round corners and through walls, 3D hearing, Doppler =====
-// Every place answers with its own impulse response (snd/space_2.json, 8 octave bands): the rooms were traced ray by ray
+// Every place answers with its own impulse response (snd/space_3.json, 8 octave bands): the rooms were traced ray by ray
 // in the game's own geometry, the open air is what the map's walls or trunks scatter back plus the land beyond it, where
 // hedgerows, treelines and hills answer one after another, each darker than the last. All guns, bows and blasts are heard
 // in the same place in the same way; nothing carries an echo of its own any more.
@@ -7896,12 +7896,12 @@ function mkLoop(ctx, sec, fn) {
 //   AU.wetBus           what comes back. It gives way under each of the player's own rounds and swells up after the last
 //                       one (bloom), so a burst stays clear and then rolls away
 const SPACE = {
-  url: 'snd/space_2.json', ir: null, warm: [],
-  gun: { village: 0.45, hurtgen: 0.23, leak: 0.12 }, gunFar: { village: 0.033, hurtgen: 0.026 }, late: 0.44,   // the open air's answer to a shot: near, far; leak: the share heard from inside
+  url: 'snd/space_3.json', ir: null, warm: [],
+  gun: { village: 0.201, hurtgen: 0.131, leak: 0.12 }, gunFar: { village: 0.0055, hurtgen: 0.004 }, late: 0.44,   // the open air's answer to a shot: near, far; leak: the share heard from inside
   open: [0.62, 1.5],                                            // in the open: less from near by, more from far off
-  gunIn: { closet: 0.42, small: 0.46, room: 0.5, corridor: 0.46, tile: 0.35, stock: 0.42, hall: 0.44, shop: 0.2, shopBack: 0.21 },
+  gunIn: { closet: 0.32, small: 0.34, room: 0.36, corridor: 0.34, tile: 0.25, stock: 0.3, hall: 0.31, shop: 0.16, shopBack: 0.17 },
   lvl: { closet: 0.55, small: 0.6, room: 0.66, corridor: 0.66, tile: 0.8, stock: 0.75, hall: 0.9, shop: 0.62, shopBack: 0.6 },   // the rooms themselves, for every sound in them
-  bloom: { dip: 0.7, hold: 0.04, up: 0.1 },
+  bloom: { dip: 0.5, hold: 0.05, up: 0.1 },
   others: 0.75, farAt: 50,                                      // other people's shots: their share, and how far it takes to halve
   far: [28, 46],                                                // metres over which the close report hands over to the distant one
   hrtf: { on: true, max: 28, lite: 10, n: 0, near: 0.35 },      // two-ear hearing for so many voices at once
@@ -23733,7 +23733,7 @@ Object.assign(window.__G, { RW, RWA, rwLight, rwEye, campOnPic, CAMPK, CAMPG, gu
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !window.claude && window.top === window.self)
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').then(() => setTimeout(async () => {
     // saved copies of files the game no longer has (the soldier, forest, hands and guns from before the realistic update)
-    const old = /\/(ch49|hurtgen|hands[234]?|hcog)\/|\/webley\/(?!webley_snd)|\/bow\/(limb_[cn]|riser_[cn]|takedown)\.|\/data\/(mp40|thompson)\.|\/snd\/(guns_2|space_1)\./;
+    const old = /\/(ch49|hurtgen|hands[234]?|hcog)\/|\/webley\/(?!webley_snd)|\/bow\/(limb_[cn]|riser_[cn]|takedown)\.|\/data\/(mp40|thompson)\.|\/snd\/(guns_2|space_[12])\./;
     try { const c = await caches.open('ss-v1'); for (const k of await c.keys()) if (old.test(k.url)) await c.delete(k); } catch (e) { }
   }, 20000)).catch(() => { }));
 </script>

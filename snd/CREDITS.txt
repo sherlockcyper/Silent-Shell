@@ -1,6 +1,6 @@
-Silent Shell: footsteps (steps_1.json), echo (space_2.json) and guns (guns_3.json, guns_1.json)
+Silent Shell: footsteps (steps_1.json), echo (space_3.json) and guns (guns_3.json, guns_1.json)
 
-space_2.json: made for the game (impulse responses computed from its own maps); no recordings used.
+space_3.json: made for the game (impulse responses computed from its own maps); no recordings used.
 
 steps_1.json: cut from these recordings on freesound.org. Changes made: single steps cut out, background noise lowered,
 levelled, equalised, a low thud (Disagree) laid under the thin outdoor ones.
