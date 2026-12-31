@@ -690,15 +690,15 @@ window.SSL = (() => {
   // The mark is set while loading and taken off when the game has run for a while or the player leaves by himself.
   const mark = (n) => LS(l => n === null ? l.removeItem('ss_boot') : l.setItem('ss_boot', String(n)));
   S.bad = Math.min(9, +LS(l => l.getItem('ss_boot')) || 0);
-  if (S.bad && S.ios) LS(l => l.setItem('ss_lite', '1'));
-  S.lite = S.ios && LS(l => l.getItem('ss_lite')) === '1';   // smaller textures: about half the graphics memory
+  if (S.bad && S.ios) LS(l => l.setItem('ss_lite2', '1'));
+  S.lite = S.ios && LS(l => l.getItem('ss_lite2')) === '1';   // smaller textures: about half the graphics memory
   mark(S.bad + 1);
   S.ok = false; let calm = 0;
-  S.settle = () => { S.ok = true; S.bad = 0; mark(null); };
+  S.settle = () => { S.ok = true; S.bad = 0; mark(S.ios && S.busy && S.busy() ? 1 : null); };   // busy: a match is on. The mark stays for all of it, so a crash in its tenth minute counts too
   S.risk = () => { S.ok = false; if (!document.hidden) mark(S.bad + 1); clearTimeout(calm); calm = setTimeout(S.settle, 25000); };   // the menu or another map has just been built
   const away = () => { if (!S.dead) mark(null); };   // closing the page or leaving the app is not a crash
   window.addEventListener('pagehide', away);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) away(); else if (!S.ok) mark(S.bad + 1); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) away(); else if (!S.ok || (S.ios && S.busy && S.busy())) mark(S.bad + 1); });
   // ---- one file: whole or not at all ----
   const once = async (url, size, onN) => {
     const ac = typeof AbortController === 'function' ? new AbortController() : null; let timer = 0, late;
@@ -2132,7 +2132,7 @@ async function rwTex(S, L, O, step) {
   const D = S.done; rwPool(S.jobs, 3).then(() => { D.forEach(d => d()); if (S.done === D && !S.asleep) S.sharp = true; }).catch(e => console.warn('rw textures', e)); step(1);
 }
 // a device short of memory keeps the pictures of one map only: the others sleep, and are fetched again (from its own store) on the way back
-const rwTight = () => !rwAstc() || SSL.lite || (IS_TOUCH && (navigator.deviceMemory || 8) <= 4);
+const rwTight = () => !rwAstc() || SSL.ios || (IS_TOUCH && (navigator.deviceMemory || 8) <= 4);
 function rwRest(name) { if (rwTight()) for (const n in RW.sets) { const S = RW.sets[n]; if (n === name || !S || S.asleep) continue; S.asleep = true; S.sharp = false; for (const k of ['mat', 'fol']) if (S[k]) S[k].c.dead = S[k].n.dead = true; for (const t of S.born) gl.deleteTexture(t); S.born = []; } }
 async function rwWake(name, prog) { const S = RW.sets[name]; if (!S || !S.asleep) return; const [L, O] = await Promise.all([rwJson(S.f.lm), rwJson(S.f.lo)]); prog && prog(.5); S.asleep = false; await rwTex(S, L, O, x => prog && prog(.5 + .5 * x)); }
 // the ground's triangles go behind the others in every cell (each keeps its order of size), so both get their own shader
@@ -2594,6 +2594,42 @@ function rwShelf(p) {
   if (!MKT.on || !MKGD.rw || !RW.cur) return false; const L = MKGD.grid.get(MKGD.gkey(Math.floor(p[0] / 4), Math.floor(p[2] / 4))); if (!L) return false;
   for (const r of L) { const q = MKGD.runs[r]; if (p[0] > q.mn[0] - 0.7 && p[0] < q.mx[0] + 0.7 && p[2] > q.mn[2] - 0.7 && p[2] < q.mx[2] + 0.7 && p[1] > q.mn[1] - 0.4 && p[1] < q.mx[1] + 0.4) return true; } return false;
 }
+
+// ---- 11a_ast.js ----
+// ===== pictures packed for the graphics chip (iPhone) =====
+// An iPhone closes a page that takes too much memory. The pictures of the weapons, hands and soldiers were unpacked there from
+// JPEG to four bytes a pixel, about 900 MB of them. ast/ holds the very same pictures at the same size, with all their
+// levels, as ASTC blocks the chip reads as they are: about a sixth of the memory, and no big picture is ever opened by the
+// page. One file per layer. Only iPhones and iPads use them; if one cannot be had, the JPEG way is taken.
+// Made by ast/ in the Library (iphone-memory/README.md); a changed JPEG page needs its file made again there.
+// key: [width, height, block, [name of each layer's file]]
+const AST = { dir: 'ast/', L: /*AST*/{"bow_c":[1536,3072,6,["f51f58c3","b4216a3e"]],"bow_d":[1536,3072,5,["a6e544a1","421f02b1"]],"g16_metal_c":[2048,2048,6,["2390e9b2"]],"g16_metal_d":[2048,2048,5,["c9b89918"]],"garand_ammo_c":[1024,1024,6,["8f437951"]],"garand_ammo_d":[1024,1024,5,["5843f625"]],"garand_metal_c":[2048,2048,6,["afbb77cf","4b5ab899"]],"garand_metal_d":[2048,2048,5,["471d31c0","9db3c1c3"]],"girl_dif":[2048,2048,6,["34679a2c","aad57580","27deb6e9"]],"girl_mat":[1024,1024,5,["c0e143cf","44ddc59f","61f55047"]],"girl_nrm":[2048,2048,5,["2483e880","b2ddee17","37b1fd16"]],"hands_c":[2048,2048,6,["3cbf2d7b","512fc9bf","cc371798"]],"hands_n":[2048,2048,4,["0cabad65","d85f29a2","0839b76c"]],"hawk_far_c":[512,512,6,["b4c6b23b"]],"hawk_far_d":[512,512,5,["0df34b5a"]],"hawk_metal_c":[2048,2048,6,["08893ac5"]],"hawk_metal_d":[2048,2048,5,["03d46601"]],"hawk_soft_c":[1024,1024,6,["a1cb7ab7"]],"hawk_soft_d":[1024,1024,5,["32a07f1b"]],"hcog_far_c":[256,256,6,["9dba4ca6"]],"hcog_far_d":[256,256,5,["089bcda6"]],"hcog_metal_c":[2048,2048,6,["0188eb88"]],"hcog_metal_d":[2048,2048,5,["b5a00759"]],"kar_ammo_c":[1024,1024,6,["da483ec8"]],"kar_ammo_d":[1024,1024,5,["192a1a7e"]],"kar_far_c":[1024,1024,6,["0e5f1b27"]],"kar_far_d":[1024,1024,5,["475d7975"]],"kar_gun_c":[2048,2048,6,["711d218f","10c09882","b3256726"]],"kar_gun_d":[2048,2048,5,["89e2eabd","ea122d4b","36e212a9"]],"luger_ammo_c":[512,512,6,["b2573395"]],"luger_ammo_d":[512,512,5,["5c328cde"]],"luger_metal_c":[2048,2048,6,["a805885c","40b975a1"]],"luger_metal_d":[2048,2048,5,["580e52ee","d66adc0c"]],"mk2_iron_c":[1024,1024,6,["65789bb5"]],"mk2_iron_d":[1024,1024,5,["010e064e"]],"mp40_ammo_c":[1024,1024,6,["3bebd1ac"]],"mp40_ammo_d":[1024,1024,5,["e9f62bdf"]],"mp40_metal_c":[2048,2048,6,["c61bf242","a7ec2246"]],"mp40_metal_d":[2048,2048,5,["f573039b","c13d176c"]],"nydar_c":[1024,1024,6,["4dfdfe9d","e2e36a18","36924823"]],"nydar_d":[1024,1024,5,["2effb195","6e85e111"]],"optics_metal_c":[2048,2048,6,["fe8221e2"]],"optics_metal_d":[2048,2048,5,["3a21f927"]],"pu_c":[1536,1536,6,["17f947a0"]],"pu_d":[1536,1536,5,["c2aa0d54","98f23a90"]],"slv_c":[2048,2048,6,["9552882d"]],"slv_n":[2048,2048,4,["af7a218b"]],"sol1k_c":[1024,1024,6,["45390f21","3355d608"]],"sol1k_n":[1024,1024,5,["b7255d67","fba468bd"]],"sol_c":[2048,2048,6,["57abfa5c","ecc00061"]],"sol_n":[2048,2048,4,["2a63c71c","4205a532"]],"thompson_ammo_c":[1024,1024,6,["0337e230"]],"thompson_ammo_d":[1024,1024,5,["3105503a"]],"thompson_metal_c":[2048,2048,6,["d94ea869","7b666f94"]],"thompson_metal_d":[2048,2048,5,["945141c8","81768d64"]],"webley_ammo_c":[1024,1024,6,["8d1d9545"]],"webley_ammo_d":[1024,1024,5,["1f1aa967"]],"webley_metal_c":[2048,2048,6,["f223fbda","39292671"]],"webley_metal_d":[2048,2048,5,["1e7dc710","8859e5e2"]]}/*END*/ };
+const astOn = (key) => SSL.ios && !AST.off && AST.L[key] && rwAstc() ? AST.L[key] : null;
+const astAny = () => SSL.ios && !AST.off && Object.keys(AST.L).length > 0 && !!rwAstc();
+const astGet = (key, i) => SSL.get(AST.dir + key + '_' + i + '.' + AST.L[key][3][i] + '.bin');
+async function astPut(t, key, i, layer, file) {   // one layer from its file, every level
+  const [w, h, b] = AST.L[key], A = t.ast, u = new Uint8Array(await (await (file || astGet(key, i))).arrayBuffer());
+  gl.bindTexture(gl.TEXTURE_2D_ARRAY, t);
+  for (let l = 0, o = 0; o < u.length; l++) {
+    const x = Math.max(1, w >> l), y = Math.max(1, h >> l), n = Math.ceil(x / b) * Math.ceil(y / b) * 16;
+    if (l >= A.top) gl.compressedTexSubImage3D(gl.TEXTURE_2D_ARRAY, l - A.top, 0, 0, layer, x, y, 1, A.fmt, u.subarray(o, o + n));
+    o += n;
+  }
+}
+// half: without the largest level (a phone that ran out of memory before, or the plain setting)
+async function astTex(key, srgb, half, wrap) {
+  const D = astOn(key); if (!D) return null; let t = null;
+  try {
+    const [w, h, b, F] = D, X = rwAstc(), top = half ? 1 : 0, fmt = X[(srgb ? 'COMPRESSED_SRGB8_ALPHA8_ASTC_' : 'COMPRESSED_RGBA_ASTC_') + b + 'x' + b + '_KHR'], T = gl.TEXTURE_2D_ARRAY;
+    t = gl.createTexture(); t.ast = { key, top, fmt, w: w >> top }; gl.bindTexture(T, t); gl.texStorage3D(T, rwLv(Math.max(w, h)) - top, fmt, w >> top, h >> top, F.length);
+    rwParam(T, wrap || gl.CLAMP_TO_EDGE, 8);
+    const file = F.map((_, i) => astGet(key, i)); file.forEach(p => p.catch(() => { }));
+    for (let i = 0; i < F.length; i++) await astPut(t, key, i, i, file[i]);
+    return t;
+  } catch (err) { console.warn('packed picture', key, err && err.message); if (t) gl.deleteTexture(t); return null; }
+}
+const astOr = async (key, srgb, make, half = SSL.lite && Math.max(...(AST.L[key] || [0]).slice(0, 2)) > 1024, wrap) => await astTex(key, srgb, half, wrap) || make();
+// ---- end 11a_ast.js ----
 
 // ---- 03_textures.js ----
 // ===== Procedural textures =====
@@ -4529,8 +4565,8 @@ function mapRestore(s, name) {
   TERR.on = s.terr; LIGHT_VP = s.light; FOR.on = name === 'hurtgen'; if (s.tex) TEXARR = s.tex;
 }
 async function useMap(name, prog) {
-  if (name === MAPS.cur) return;
-  MAPS.st[MAPS.cur] = mapSnapshot();
+  if (name === MAPS.cur) { await rwWake(name, prog); return; }
+  MAPS.st[MAPS.cur] = mapSnapshot(); if (SSL.ios) rwRest(name);   // an iPhone lets the old map's pictures go before the new ones come
   if (MAPS.st[name]) mapRestore(MAPS.st[name], name);
   else if (name === 'market') { await buildMarket(prog); TEXARR = MKT.tex; LIGHT_VP = MKT.lightVP; FOR.on = false; }
   else if (name === 'hurtgen') { if (MKT.baseTex) TEXARR = MKT.baseTex; await buildForest(prog); FOR.on = true; }
@@ -9422,7 +9458,7 @@ function nydarBox() {
   return (NYM.box = g.build());
 }
 async function nydarInit() {
-  try { if (typeof NYDARG === 'undefined') throw 0; NYM.S = await ugLoad(NYDARG, nydarLow); }
+  try { if (typeof NYDARG === 'undefined') throw 0; NYM.S = await ugLoad(NYDARG, nydarLow, 'nydar'); }
   catch (err) { NYM.S = null; for (const k in WEAPON_OPTICS) { const i = WEAPON_OPTICS[k].indexOf('nydar'); if (i >= 0) WEAPON_OPTICS[k].splice(i, 1); } }
 }
 function nydarBase(wk) {
@@ -10296,16 +10332,16 @@ async function hawkInit() {
 async function hawkLoad(dir) {
   const get = async (f) => { const r = await fetch(dir + f); if (!r.ok) throw new Error(f + ' HTTP ' + r.status); return r; };
   const jpg = {}, want = ['metal', 'soft'].flatMap(a => ['col', 'nrm', 'orm'].map(k => a + '_' + k)).concat('far_col', 'far_orm');
-  const [j] = await Promise.all([get('gun.json').then(r => r.json()), ...want.map(async f => { jpg[f] = await (await get(f + '.jpg')).blob(); })]);
+  const [j] = await Promise.all([get('gun.json').then(r => r.json()), ...(astAny() ? [] : want).map(async f => { jpg[f] = await (await get(f + '.jpg')).blob(); })]);
   const s = atob(j.gz), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
   const ab = await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(), S = gunParts(ab), H = S.H;
-  const img = (f) => async () => createImageBitmap(jpg[f], { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+  const img = (f) => async () => createImageBitmap(jpg[f] || await (await get(f + '.jpg')).blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
   // material table as the Kar98k's: base colour, colour layer | metal, rough, data layer, - | normal scale | -, occlusion, -, 1 + lacquer
   const table = (ms) => { const T = { mb: new Float32Array(48), mp: new Float32Array(48), mns: new Float32Array(12), mx: new Float32Array(48) }; ms.forEach((m, i) => { T.mb.set([...m.base, 0], i * 4); T.mp.set([m.metal, 1, m.nl ?? 0, m.orm ?? -1], i * 4); T.mns[i] = 1; T.mx.set([0, 1, 0, m.coat ?? 0], i * 4); }); return T; };
-  const pages = async (n, ms) => Object.assign(table(ms), { ct: await chTexArray([img(n + '_col')], gl.SRGB8_ALPHA8), dt: await k98Pack([[img(n + '_nrm'), img(n + '_orm')]]) });
+  const pages = async (n, ms) => Object.assign(table(ms), { ct: await astOr('hawk_' + n + '_c', 1, () => chTexArray([img(n + '_col')], gl.SRGB8_ALPHA8)), dt: await astOr('hawk_' + n + '_d', 0, () => k98Pack([[img(n + '_nrm'), img(n + '_orm')]])) });
   const gun = await pages('metal', [{ base: HWT.steel, metal: 0.97, coat: 1 }]);
   const soft = await pages('soft', [{ base: HWT.wood, metal: 0, coat: 1 + HWT.lacquer }, { base: [1, 1, 1], metal: 0.95, coat: 1 }, { base: [1, 1, 1], metal: 0, coat: 1.25 }]);
-  const far = Object.assign(table([{ base: [1, 1, 1], metal: 1, nl: -1, orm: 0 }]), { ct: await chTexArray([img('far_col')], gl.SRGB8_ALPHA8), dt: await chTexArray([img('far_orm')], gl.RGBA8) });
+  const far = Object.assign(table([{ base: [1, 1, 1], metal: 1, nl: -1, orm: 0 }]), { ct: await astOr('hawk_far_c', 1, () => chTexArray([img('far_col')], gl.SRGB8_ALPHA8)), dt: await astOr('hawk_far_d', 0, () => chTexArray([img('far_orm')], gl.RGBA8)) });
   const sets = { gun, soft, far }; for (const k in S.parts) S.parts[k].set = sets[H.parts[k].set];
   const f32 = ([o, n]) => new Float32Array(ab.slice(S.B0 + o, S.B0 + o + n * 4));
   // the front sight's triangles go to the end of the index list, so the gun can be drawn without it under an optic
@@ -10572,13 +10608,13 @@ async function hcogInit() {
 }
 async function hcogLoad(dir) {
   const get = async (f) => { const r = await fetch(dir + f); if (!r.ok) throw new Error(f + ' HTTP ' + r.status); return r; }, jpg = {};
-  const [j] = await Promise.all([get('sight.json').then(r => r.json()), ...['metal_col', 'metal_nrm', 'metal_orm', 'far_col', 'far_orm'].map(async f => { jpg[f] = await (await get(f + '.jpg')).blob(); })]);
+  const [j] = await Promise.all([get('sight.json').then(r => r.json()), ...(astAny() ? [] : ['metal_col', 'metal_nrm', 'metal_orm', 'far_col', 'far_orm']).map(async f => { jpg[f] = await (await get(f + '.jpg')).blob(); })]);
   const s = atob(j.gz), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
   const S = gunParts(await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
-  const img = (f) => async () => createImageBitmap(jpg[f], { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+  const img = (f) => async () => createImageBitmap(jpg[f] || await (await get(f + '.jpg')).blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
   const table = (nl, orm) => { const T = { mb: new Float32Array(48), mp: new Float32Array(48), mns: new Float32Array(12), mx: new Float32Array(48) }; T.mb.set([1, 1, 1, 0]); T.mp.set([1, 1, nl, orm]); T.mns[0] = 1; T.mx.set([0, 1, 0, 1]); return T; };
-  const metal = Object.assign(table(0, -1), { ct: await chTexArray([img('metal_col')], gl.SRGB8_ALPHA8), dt: await k98Pack([[img('metal_nrm'), img('metal_orm')]]) });
-  const far = Object.assign(table(-1, 0), { ct: await chTexArray([img('far_col')], gl.SRGB8_ALPHA8), dt: await chTexArray([img('far_orm')], gl.RGBA8) });
+  const metal = Object.assign(table(0, -1), { ct: await astOr('hcog_metal_c', 1, () => chTexArray([img('metal_col')], gl.SRGB8_ALPHA8)), dt: await astOr('hcog_metal_d', 0, () => k98Pack([[img('metal_nrm'), img('metal_orm')]])) });
+  const far = Object.assign(table(-1, 0), { ct: await astOr('hcog_far_c', 1, () => chTexArray([img('far_col')], gl.SRGB8_ALPHA8)), dt: await astOr('hcog_far_d', 0, () => chTexArray([img('far_orm')], gl.RGBA8)) });
   for (const k in S.parts) S.parts[k].set = k === 'far' ? far : metal;
   HCO.parts = S.parts; if (!P.gun) P.gun = program(GUN_VS, GUN_FS);
 }
@@ -10599,7 +10635,7 @@ function hcogDraw(wk, M, cb, far) {
 // Sources and rebuild: Library, kar98k-3d/README.md.
 const KARM = { ready: false };
 // load one of the user's weapon models: VAOs per part, colour / data texture arrays, glTF material table
-async function ugLoad(D, fix) {
+async function ugLoad(D, fix, key) {
   const inflate = chInflate, S = { parts: {}, cols: {} };
   for (const k in D.parts) {
     const p = D.parts[k], vb = await inflate(p.vb), ib = await inflate(p.ib); if (fix) fix(k, vb);
@@ -10638,7 +10674,7 @@ async function ugLoad(D, fix) {
     return t;
   };
   const cIds = [...new Set(D.mats.map(m => m.ct).filter(i => i >= 0))], dIds = [...new Set(D.mats.flatMap(m => [m.nt, m.mrt]).filter(i => i >= 0))];
-  S.ct = await arr(cIds, gl.SRGB8_ALPHA8); S.dt = await arr(dIds, gl.RGBA8);
+  S.ct = await astOr(key + '_c', 1, () => arr(cIds, gl.SRGB8_ALPHA8), undefined, gl.REPEAT); S.dt = await astOr(key + '_d', 0, () => arr(dIds, gl.RGBA8), undefined, gl.REPEAT);
   S.mb = new Float32Array(24); S.mp = new Float32Array(24); S.mns = new Float32Array(6); S.mx = new Float32Array(24);
   D.mats.forEach((m, i) => {
     S.mx.set([m.alpha || 0, m.ao || 0, m.blend || 0, 0], i * 4);   // alpha-mask cut-off (decals), occlusion strength (ORM red channel), glass opacity (blended)
@@ -10659,16 +10695,16 @@ async function karInit() {
 async function k98Load(dir) {
   const get = async (f) => { const r = await fetch(dir + f); if (!r.ok) throw new Error(f + ' HTTP ' + r.status); return r; };
   const names = ['wood', 'metalA', 'metalB'], jpg = {}, want = [...names, 'ammo'].flatMap(a => ['col', 'nrm', 'orm'].map(k => a + '_' + k)).concat('far_col', 'far_orm');
-  const [j] = await Promise.all([get('rifle.json').then(r => r.json()), ...want.map(async f => { jpg[f] = await (await get(f + '.jpg')).blob(); })]);
+  const [j] = await Promise.all([get('rifle.json').then(r => r.json()), ...(astAny() ? [] : want).map(async f => { jpg[f] = await (await get(f + '.jpg')).blob(); })]);
   const s = atob(j.gz), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
   const ab = await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(), S = gunParts(ab), H = S.H;
-  const img = (f) => async () => createImageBitmap(jpg[f], { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+  const img = (f) => async () => createImageBitmap(jpg[f] || await (await get(f + '.jpg')).blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
   // material table: base colour, colour layer | metal, rough, data layer, - | normal scale | -, occlusion, -, 1 + lacquer (packed data)
   const table = (ms) => { const T = { mb: new Float32Array(48), mp: new Float32Array(48), mns: new Float32Array(12), mx: new Float32Array(48) }; ms.forEach((m, i) => { T.mb.set([...m.base, i], i * 4); T.mp.set([m.metal, m.rough ?? 1, m.nl ?? i, m.orm ?? -1], i * 4); T.mns[i] = 1; T.mx.set([0, 1, 0, m.coat ?? 0], i * 4); }); return T; };
   const cl = [1, 1, 1];
-  const gun = Object.assign(table([{ base: KARK.wood, metal: 0, coat: 1 + KARK.coat }, { base: KARK.steel, metal: 0.96, coat: 1 }, { base: KARK.steel, metal: 0.96, coat: 1 }]), { ct: await chTexArray(names.map(a => img(a + '_col')), gl.SRGB8_ALPHA8), dt: await k98Pack(names.map(a => [img(a + '_nrm'), img(a + '_orm')])) });
-  const ammo = Object.assign(table([{ base: cl, metal: 0.96, coat: 1 }]), { ct: await chTexArray([img('ammo_col')], gl.SRGB8_ALPHA8), dt: await k98Pack([[img('ammo_nrm'), img('ammo_orm')]]) });
-  const far = Object.assign(table([{ base: cl, metal: 1, nl: -1, orm: 0 }]), { ct: await chTexArray([img('far_col')], gl.SRGB8_ALPHA8), dt: await chTexArray([img('far_orm')], gl.RGBA8) });
+  const gun = Object.assign(table([{ base: KARK.wood, metal: 0, coat: 1 + KARK.coat }, { base: KARK.steel, metal: 0.96, coat: 1 }, { base: KARK.steel, metal: 0.96, coat: 1 }]), { ct: await astOr('kar_gun_c', 1, () => chTexArray(names.map(a => img(a + '_col')), gl.SRGB8_ALPHA8)), dt: await astOr('kar_gun_d', 0, () => k98Pack(names.map(a => [img(a + '_nrm'), img(a + '_orm')]))) });
+  const ammo = Object.assign(table([{ base: cl, metal: 0.96, coat: 1 }]), { ct: await astOr('kar_ammo_c', 1, () => chTexArray([img('ammo_col')], gl.SRGB8_ALPHA8)), dt: await astOr('kar_ammo_d', 0, () => k98Pack([[img('ammo_nrm'), img('ammo_orm')]])) });
+  const far = Object.assign(table([{ base: cl, metal: 1, nl: -1, orm: 0 }]), { ct: await astOr('kar_far_c', 1, () => chTexArray([img('far_col')], gl.SRGB8_ALPHA8)), dt: await astOr('kar_far_d', 0, () => chTexArray([img('far_orm')], gl.RGBA8)) });
   const sets = { gun, ammo, far }; for (const k in S.parts) S.parts[k].set = sets[H.parts[k].set];
   const f32 = ([o, n]) => new Float32Array(ab.slice(S.B0 + o, S.B0 + o + n * 4));
   Object.assign(KARM, { parts: S.parts, A: H.anchors, body: f32(H.col), knobCol: f32(H.knob) });
@@ -10849,7 +10885,7 @@ function puMask(vvp) {
 async function puInit() {
   try {
     if (typeof PUSCOPE === 'undefined' || !KARM.ready) throw new Error('no data');
-    const S = await ugLoad(PUSCOPE); PUM.S = S; PUM.A = S.A; PUM.still = Object.assign({}, S.parts.scope, { count: S.A.still || S.parts.scope.count });   // the aim mesh starts with the triangles that show at full aim: the rest is skipped while it stands still
+    const S = await ugLoad(PUSCOPE, null, 'pu'); PUM.S = S; PUM.A = S.A; PUM.still = Object.assign({}, S.parts.scope, { count: S.A.still || S.parts.scope.count });   // the aim mesh starts with the triangles that show at full aim: the rest is skipped while it stands still
     PUM.p = program(PU_VS, PU_FS); PUM.k = program(PUK_VS, PUK_FS);
     const v = [0, 0], n = 96; for (let i = 0; i <= n; i++) v.push(Math.cos(i / n * TAU), Math.sin(i / n * TAU));
     PUM.n = n + 2; PUM.vao = gl.createVertexArray(); gl.bindVertexArray(PUM.vao); const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b);
@@ -11674,7 +11710,7 @@ function armFull(n) {
   const S = ARMS.S[n]; if (!S || S.full) return Promise.resolve(!!S);
   return S.busy || (S.busy = ARMS.q = ARMS.q.then(async () => {   // one weapon after the other: no pile of open pictures in memory
     try {
-      const pg = S.H.pages, set = async (L) => ({ ct: await chTexArray(L.map(a => armImg(n + '_' + a + '_col')), gl.SRGB8_ALPHA8), dt: await k98Pack(L.map(a => [armImg(n + '_' + a + '_nrm'), armImg(n + '_' + a + '_orm')])) });
+      const pg = S.H.pages, set = async (L, k = n + '_' + L[0]) => ({ ct: await astOr(k + '_c', 1, () => chTexArray(L.map(a => armImg(n + '_' + a + '_col')), gl.SRGB8_ALPHA8)), dt: await astOr(k + '_d', 0, () => k98Pack(L.map(a => [armImg(n + '_' + a + '_nrm'), armImg(n + '_' + a + '_orm')]))) });
       const g = await set(pg), a = S.H.ammo ? await set(['ammo']) : null;
       Object.assign(S.gun, g); if (a) Object.assign(S.ammo, a); for (const k in S.glass || {}) Object.assign(S.glass[k], g); S.full = true; S.last = ++ARMS.use; armTrim(n);
     } catch (err) { console.warn(n + ' pages:', err && err.message); }
@@ -14074,8 +14110,8 @@ async function charInit() {
     if (!CHR.mesh.H || !CHR.lod.H) { CHR.mesh.H = null; CHR.lod.H = null; }
     const img = (b64, type = 'image/jpeg') => createImageBitmap(new Blob([chB64(b64)], { type }), CH_BMP);
     // the embedded 1024 set shows the soldier at once; the sharper sets from the original maps follow (chTexLoad)
-    CHR.dif = CHR.difE = await chTexArray([() => img(D.tex.d0), () => img(D.tex.d1)], gl.SRGB8_ALPHA8);
-    CHR.nrm = CHR.nrmE = await chTexArray([() => img(D.tex.n0), () => img(D.tex.n1)], gl.RGBA8);
+    CHR.dif = CHR.difE = await astOr('sol1k_c', 1, () => chTexArray([() => img(D.tex.d0), () => img(D.tex.d1)], gl.SRGB8_ALPHA8));
+    CHR.nrm = CHR.nrmE = await astOr('sol1k_n', 0, () => chTexArray([() => img(D.tex.n0), () => img(D.tex.n1)], gl.RGBA8));
     CHR.texRes = 1024;
     // specular strength per texel (single channel): sheet 1002 is plain fabric throughout, sheet 1001 has its map
     CHR.spc = await chTexArray([1024, () => img(CH49_SPC, 'image/png')], gl.R8, gl.RED, 56);
@@ -14112,7 +14148,7 @@ async function chTexArray(srcs, fmt, upFmt = gl.RGBA, fill = 0) {
 const CH_TEXQ = { std: 1024, hd: 2048, orig: 4096 };
 async function chTexLoad(q) {
   if (GIRL.ready) girlTex(q);
-  const want = SSL.lite ? 1024 : CH_TEXQ[q] || 2048; CHR.texWant = want;
+  const want = SSL.lite ? 1024 : Math.min(CH_TEXQ[q] || 2048, SSL.ios ? 2048 : 4096); CHR.texWant = want;   // the 4096 sheets alone would fill an iPhone
   if (!CHR.ready || CHR.texRes === want || CHR.texBusy === want) return;
   const drop = () => { if (CHR.dif !== CHR.difE) gl.deleteTexture(CHR.dif); if (CHR.nrm !== CHR.nrmE) gl.deleteTexture(CHR.nrm); };
   if (want === 1024) { drop(); CHR.dif = CHR.difE; CHR.nrm = CHR.nrmE; CHR.texRes = 1024; return; }
@@ -14120,9 +14156,9 @@ async function chTexLoad(q) {
   CHR.texBusy = want;
   try {
     const get = (f) => async () => { const r = await fetch('ch49b/' + f); if (!r.ok) throw new Error('HTTP ' + r.status); return createImageBitmap(await r.blob(), CH_BMP); };
-    const dif = await chTexArray([get(`dif_${res}_0.jpg`), get(`dif_${res}_1.jpg`)], gl.SRGB8_ALPHA8);
+    const dif = await astOr('sol_c', 1, () => chTexArray([get(`dif_${res}_0.jpg`), get(`dif_${res}_1.jpg`)], gl.SRGB8_ALPHA8));
     if (CHR.texWant !== want) { gl.deleteTexture(dif); return; }
-    const nrm = await chTexArray([get(`nrm_${res}_0.jpg`), get(`nrm_${res}_1.jpg`)], gl.RGBA8);
+    const nrm = await astOr('sol_n', 0, () => chTexArray([get(`nrm_${res}_0.jpg`), get(`nrm_${res}_1.jpg`)], gl.RGBA8));
     if (CHR.texWant !== want) { gl.deleteTexture(dif); gl.deleteTexture(nrm); return; }
     drop(); CHR.dif = dif; CHR.nrm = nrm; CHR.texRes = want;
   } catch (e) { console.warn('Ch49 maps unavailable:', e && e.message); }
@@ -14571,12 +14607,12 @@ function girlLoad() {
   })().catch(err => { console.warn('girl unavailable:', err && err.message); GIRL.p = null; throw err; });
 }
 async function girlTex(q) {
-  const lite = SSL.lite || q === 'std', want = lite ? 1024 : CH_TEXQ[q] === 4096 && gl.getParameter(gl.MAX_TEXTURE_SIZE) >= 4096 ? 4096 : 2048;
+  const lite = SSL.lite || q === 'std', want = lite ? 1024 : CH_TEXQ[q] === 4096 && !SSL.ios && gl.getParameter(gl.MAX_TEXTURE_SIZE) >= 4096 ? 4096 : 2048;
   if (GIRL.res === want || GIRL.busy === want) return;
   GIRL.busy = want;
   try {
     const get = (f, half) => async () => { const r = await fetch(GIRL_DIR + f.replace(/_(\d)\.jpg$/, (m, i) => `_${i}${GIRL_V[i]}.jpg`)); if (!r.ok) throw new Error('HTTP ' + r.status); const b = await r.blob(); return half ? createImageBitmap(b, Object.assign({ resizeWidth: half, resizeHeight: half, resizeQuality: 'high' }, CH_BMP)) : createImageBitmap(b, CH_BMP); };
-    const set = async (k, n, fmt, half) => chTexArray([0, 1, 2].map(i => get(`${k}_${n}_${i}.jpg`, half)), fmt), keep = GIRL.nrm && lite === GIRL.half;
+    const set = async (k, n, fmt, half) => astOr('girl_' + k, k === 'dif', () => chTexArray([0, 1, 2].map(i => get(`${k}_${n}_${i}.jpg`, half)), fmt), !!half), keep = GIRL.nrm && lite === GIRL.half;
     const dif = await set('dif', want === 4096 ? 4096 : 2048, gl.SRGB8_ALPHA8, lite ? 1024 : 0), nrm = keep ? GIRL.nrm : await set('nrm', 2048, gl.RGBA8, lite ? 1024 : 0), mat = GIRL.mat || await set('mat', 1024, gl.RGBA8, SSL.lite ? 512 : 0);
     if (GIRL.busy !== want) { gl.deleteTexture(dif); if (nrm !== GIRL.nrm) gl.deleteTexture(nrm); return; }   // another quality was picked meanwhile
     if (GIRL.dif) gl.deleteTexture(GIRL.dif); if (GIRL.nrm && nrm !== GIRL.nrm) gl.deleteTexture(GIRL.nrm);
@@ -16206,11 +16242,14 @@ async function fpSleeves(id) {
   if (!FPH.ready || FPH.slBusy || FPH.sl === id || performance.now() < (FPH.slWait || 0)) return;
   FPH.slBusy = true;
   try {
-    const ims = await Promise.all((id === 'girl' ? ['girl_dif', 'girl_nrm'] : ['dif_2', 'nrm_2']).map(async (f) => {
+    const ims = await Promise.all((id === 'girl' ? ['girl_dif', 'girl_nrm'] : ['dif_2', 'nrm_2']).map(async (f, i) => {
+      if ([FPH.dif, FPH.nrm][i].ast) return null;
       const r = await fetch('hands5/' + f + '.jpg'); if (!r.ok) throw new Error(f + ' HTTP ' + r.status);
       return createImageBitmap(await r.blob(), Object.assign({ resizeWidth: FPH.w, resizeHeight: FPH.w, resizeQuality: 'high' }, CH_BMP));
     }));
+    for (const [t, k] of [[FPH.dif, 'c'], [FPH.nrm, 'n']]) if (t.ast) await astPut(t, id === 'girl' ? 'slv_' + k : 'hands_' + k, id === 'girl' ? 0 : 2, 2);
     [FPH.dif, FPH.nrm].forEach((t, i) => {
+      if (t.ast) return;
       gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, 2, FPH.w, FPH.w, 1, gl.RGBA, gl.UNSIGNED_BYTE, ims[i]);
       gl.generateMipmap(gl.TEXTURE_2D_ARRAY); ims[i].close && ims[i].close();
     });
@@ -16236,8 +16275,8 @@ async function fpInit(dir = 'hands5/') {
       gl.bindVertexArray(null); return { vao, count: x.length };
     };
     const img = (f) => async () => { const b = await createImageBitmap(await (await get(f)).blob(), CH_BMP); FPH.w = b.width; return b; };
-    FPH.dif = await chTexArray([img('dif_0.jpg'), img('dif_1.jpg'), img('dif_2.jpg')], gl.SRGB8_ALPHA8);
-    FPH.nrm = await chTexArray([img('nrm_0.jpg'), img('nrm_1.jpg'), img('nrm_2.jpg')], gl.RGBA8);
+    FPH.dif = await astOr('hands_c', 1, () => chTexArray([img('dif_0.jpg'), img('dif_1.jpg'), img('dif_2.jpg')], gl.SRGB8_ALPHA8));
+    FPH.nrm = await astOr('hands_n', 0, () => chTexArray([img('nrm_0.jpg'), img('nrm_1.jpg'), img('nrm_2.jpg')], gl.RGBA8)); for (const t of [FPH.dif, FPH.nrm]) if (t.ast) FPH.w = t.ast.w;
     FPH.mesh = { R: mk(vb, ib), L: mk(vl, il) }; FPH.low = { R: mk(vb, fpLow(vb, ib)), L: mk(vl, fpLow(vl, il)) }; FPH.D = D;
     P.fparm = program(FP_VS, FP_FS);
     fpRig(); FPH.ready = true;
@@ -19250,7 +19289,7 @@ async function tkLoad(ab) {
     const r = await fetch('bow/' + f + '.jpg'); if (!r.ok) throw new Error(f + ' HTTP ' + r.status); const b = await createImageBitmap(await r.blob(), bmp); if (!half) return b;
     const q = await createImageBitmap(b, Object.assign({ resizeWidth: b.width >> 1, resizeHeight: b.height >> 1, resizeQuality: 'high' }, bmp)); b.close && b.close(); return q;
   };
-  Object.assign(S, { arm: true, ct: await chTexArray(H.tex.map(n => img(n + '_col')), gl.SRGB8_ALPHA8), dt: await k98Pack(H.tex.map(n => [img(n + '_nrm'), img(n + '_orm')])) });
+  Object.assign(S, { arm: true, ct: await astOr('bow_c', 1, () => chTexArray(H.tex.map(n => img(n + '_col')), gl.SRGB8_ALPHA8)), dt: await astOr('bow_d', 0, () => k98Pack(H.tex.map(n => [img(n + '_nrm'), img(n + '_orm')]))) });
   S.mb = new Float32Array(48); S.mp = new Float32Array(48); S.mns = new Float32Array(12); S.mx = new Float32Array(48);
   H.mats.forEach((m, i) => { S.mb.set([...m.base, m.ct ?? -1], i * 4); S.mp.set([m.metal, m.rough, m.nl ?? -1, -1], i * 4); S.mns[i] = 1; S.mx.set([0, 1, 0, m.coat ?? 0], i * 4); });
   if (!P.gun) P.gun = program(GUN_VS, GUN_FS);
@@ -21899,7 +21938,7 @@ function buildMenu() {
   $('diffs').addEventListener('click', mapMenuText); $('enem').addEventListener('click', mapMenuText);
   { const has = typeof HDRF !== 'undefined'; $('cineSec').style.display = has ? '' : 'none'; if (has) { if (!['on', 'off'].includes(GAME.opts.cine)) GAME.opts.cine = 'auto'; chips($('cineS'), [['auto', 'تلقائي'], ['on', 'تشغيل'], ['off', 'إيقاف']], 'cine'); } }
   if (!CH_TEXQ[GAME.opts.chq]) GAME.opts.chq = 'hd';
-  chips($('chq'), [['std', 'عادية'], ['hd', 'عالية 2K'], ['orig', 'الأصلية 4K']], 'chq');
+  if (SSL.ios && GAME.opts.chq === 'orig') GAME.opts.chq = 'hd'; chips($('chq'), [['std', 'عادية'], ['hd', 'عالية 2K'], ['orig', 'الأصلية 4K']].slice(0, SSL.ios ? 2 : 3), 'chq');
   chips($('trcS'), [['bf', 'طلقات مضيئة'], ['classic', 'كلاسيكي'], ['off', 'إيقاف']], 'tracers');
   if (!GAME.opts.smoke) GAME.opts.smoke = 'on';
   chips($('smkS'), [['on', 'كامل'], ['soft', 'خفيف'], ['off', 'إيقاف']], 'smoke');
@@ -22470,7 +22509,7 @@ function initTouch() {
 async function loadEnter() {
   if (LDS.on) return;
   audioInit(); IN.sens = GAME.opts.sens; if (IS_TOUCH) reqFS(); else lockPointer();   // while the tap still counts for the browser
-  loadShow(wantMap()); await new Promise(r => requestAnimationFrame(() => setTimeout(r, 40))); const arms = armHold();
+  SSL.risk(); loadShow(wantMap()); await new Promise(r => requestAnimationFrame(() => setTimeout(r, 40))); if (SSL.ios) campFree(); const arms = armHold();
   if (wantMap() !== MAPS.cur) await new Promise(r => switchMapThen(wantMap(), r)); else await loadHold();
   LDS.on = true; await Promise.all([arms, charHold(12000)]); LDS.on = false;
   if (GAME.mode === 'online' && !NET.active) { if (document.pointerLockElement) document.exitPointerLock(); showScr('menu'); return; }   // the room went away meanwhile
@@ -22487,7 +22526,7 @@ function beginPlay(fresh) {
 }
 function pausePlay() { if (GAME.state !== 'play') return; GAME.state = 'pause'; if (PLY.lookQ) PLY.lookQ[0] = PLY.lookQ[1] = 0; tlsReset(); fpsChips($('fpsS2')); capChips(); gyroUI(); $('restart').style.display = NET.active ? 'none' : ''; $('pauseNote').style.display = NET.active ? '' : 'none'; IN.fire = false; IN.keys = {}; IN.sprint = false; showScr('pause'); $('sens2').value = GAME.opts.sens; $('sens2V').textContent = (+GAME.opts.sens).toFixed(2); $('adsSens2').value = GAME.opts.adsSens ?? 1; $('adsSens2V').textContent = Math.round((GAME.opts.adsSens ?? 1) * 100) + '%'; $('vol').value = GAME.opts.vol; $('volV').textContent = Math.round(GAME.opts.vol * 100); $('gvol').value = GAME.opts.gunVol || 1; $('gvolV').textContent = Math.round((GAME.opts.gunVol || 1) * 100); $('avol').value = GAME.opts.ambVol ?? 1; $('avolV').textContent = Math.round((GAME.opts.ambVol ?? 1) * 100); if (document.pointerLockElement) document.exitPointerLock(); }
 function resumePlay() { GAME.state = 'play'; showScr(null); if (IS_TOUCH) reqFS(); else lockPointer(); }
-function toMenu() { if (NET.active) netLeave(); GAME.state = 'menu'; matchCallStop(0.12); setupMenuScene(); CORPSES.length = 0; HELM.list.length = 0; GRENS.length = 0; $('hud').classList.remove('on'); $('touch').classList.remove('on'); document.body.classList.remove('playing'); showScr('menu'); setMuffle(20000, 0.2); }
+function toMenu() { if (NET.active) netLeave(); GAME.state = 'menu'; SSL.risk(); matchCallStop(0.12); setupMenuScene(); CORPSES.length = 0; HELM.list.length = 0; GRENS.length = 0; $('hud').classList.remove('on'); $('touch').classList.remove('on'); document.body.classList.remove('playing'); showScr('menu'); setMuffle(20000, 0.2); }
 
 // ---- 15a_gyro.js ----
 // ===== gyroscope aiming (phones): turning the phone turns the view, added on top of the finger =====
@@ -23143,7 +23182,7 @@ const campHigh = (v, hv) => { const lo = campOnPic(0.0)[1] + hv * 0.75, hi = cam
 // two fingers (or the wheel) at height sy of the screen (-1..1): what is under them stays under them
 function campNear(k, sy) { const C = CAMP, h0 = (C.hv || 1) * C.cz / C.czt, z = clamp(C.czt * k, 1, 4.2), h1 = h0 * C.czt / z; C.cvt = z === 1 ? null : campHigh((C.cvt ?? C.cv ?? 0) + sy * (h0 - h1), h1); C.czt = z; }
 function campFrame(dt) {
-  if (!CAMP.ready) { if (!CAMP.pend && !(performance.now() - (CAMP.tryT || 0) < (CAMP.err ? 12000 : 0))) campInit(); return campBare(dt); }
+  if (!CAMP.ready) { if (SSL.ios && LDS.on) return; if (!CAMP.pend && !(performance.now() - (CAMP.tryT || 0) < (CAMP.err ? 12000 : 0))) campInit(); return campBare(dt); }
   const K = CAMPK, C = CAMP; C.t += dt; C.on = true; C.born = Math.min(1, C.born + dt * 2.2); DYN.length = 0; campFlicker(C.t);
   // the eye: a slow drift and a little of the pointer or the finger
   C.ox = damp(C.ox, C.px * 0.05 + Math.sin(C.t * 0.23) * 0.022, 3, dt); C.oy = damp(C.oy, C.py * 0.02 + Math.sin(C.t * 0.31 + 1) * 0.009, 3, dt);
@@ -23453,7 +23492,7 @@ async function boot() {
     bar.style.width = Math.round(p * 100) + '%'; if (t) txt.textContent = at = t;
     SSL.quiet(); clearTimeout(slow); if (p < 1) slow = setTimeout(() => SSL.say('التحميل أبطأ من المعتاد. انتظر قليلاً أو أعد المحاولة', at + (SSL.lite ? ' (lite)' : '')), 60000);
   };
-  gpuWatch(); loadPicIn($('ldImg'));
+  gpuWatch(); SSL.busy = () => GAME.state === 'play' || GAME.state === 'pause'; loadPicIn($('ldImg'));
   fsAutoInit(); loadSettings(); cloudInit(); IN.sens = GAME.opts.sens; AU.vol = GAME.opts.vol;
   if (!glInit($('c'))) { txt.textContent = 'متصفحك لا يدعم WebGL2 — جرّب Chrome أو Safari حديثاً.'; return; }
   campPre(); let tex;
