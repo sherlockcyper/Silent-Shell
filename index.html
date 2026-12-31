@@ -7690,7 +7690,7 @@ function audioInit() {
 // silent. Behind them a rolling far-field tail per map: in the village the houses, hedgerows and the far hills answer
 // in distinct slaps; in the forest the trunks scatter it into a long dark rumble that rolls away through the trees.
 const GUNMIX = { boost: 1.3, thr: -12, ratio: 2.5 };
-const ECHO = { n: 12, nLite: 8, range: 95, minD: 6, k: 0.62, ref: 14, out: 0.62, outIn: 0.1, send: 0.6, sendBot: 0.5 };
+const ECHO = { n: 12, nLite: 8, range: 95, minD: 6, k: 0.34, ref: 14, out: 0.62, outIn: 0.1, send: 0.6, sendBot: 0.5 };
 // REVMIX.out: the reverb sends into the unit-energy outdoor IR (0.23 = the level the old normalized courtyard reverb had)
 const REVMIX = { out: 0.23 };
 // AUDIO_LITE: phones and tablets. Fewer echo taps, shorter IRs, fewer voices, a ~30 ms output buffer.
@@ -7794,7 +7794,7 @@ function matchCallTick() {
 // ---- end 05n_matchcall.js ----
 function echoInit(ctx) {
   AU.echo = ctx.createGain();
-  const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 150; hp.Q.value = 0.5; AU.echo.connect(hp);
+  const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 260; hp.Q.value = 0.5; AU.echo.connect(hp);
   AU.echoOut = ctx.createGain(); AU.echoOut.gain.value = ECHO.out; AU.echoOut.connect(AU.gun);
   // the face of a house is no mirror: windows, frames and corners spread each answer over some 20 ms
   const sum = ctx.createGain(), sc = ctx.createConvolver(); sc.normalize = false; sc.buffer = scatterIR(ctx); sum.connect(sc); sc.connect(AU.echoOut);
@@ -7815,16 +7815,29 @@ function scatterIR(ctx) {
   return b;
 }
 // the outdoor convolver: swapped (not doubled) when the map changes
+// near: what stands round you gives back (0.05 to 0.9 s); far: the land beyond, faint and late. Between houses the near one
+// leads, in the open it steps back and the far one opens up (openAir)
 function setRollIR(kind) {
-  const ir = SPACE.ir && SPACE.ir[kind === 'hurtgen' ? 'forest' : 'village']; if (!AU.ctx || !AU.rollIn || !ir || AU.rollKind === kind) return; AU.rollKind = kind;
-  const old = AU.roll, c = AU.ctx.createConvolver(); c.normalize = false; c.buffer = ir;
-  AU.revOut.connect(c); AU.rollIn.connect(c); c.connect(AU.wet); AU.roll = c;
-  if (old) { try { AU.revOut.disconnect(old); AU.rollIn.disconnect(old); old.disconnect(); } catch (e) { } }
+  const n = kind === 'hurtgen' ? 'forest' : 'village', I = SPACE.ir; if (!AU.ctx || !AU.rollIn || !I || !I[n] || AU.rollKind === kind) return; AU.rollKind = kind;
+  if (!AU.nearG) { AU.nearG = AU.ctx.createGain(); AU.farG = AU.ctx.createGain(); AU.rollIn.connect(AU.nearG); AU.rollIn.connect(AU.farG); }
+  AU.nearG.gain.value = SPACE.gun[kind === 'hurtgen' ? 'hurtgen' : 'village']; AU.farG.gain.value = SPACE.gunFar[kind === 'hurtgen' ? 'hurtgen' : 'village']; AU.openSet = -1;
+  const mk = (b, late, ...from) => {
+    if (!b) return null; const c = AU.ctx.createConvolver(), d = late ? AU.ctx.createDelay(1) : c; c.normalize = false; c.buffer = b; if (late) { d.delayTime.value = late; d.connect(c); }
+    for (const g of from) g.connect(d); c.connect(AU.wet); return { c, d, from };
+  };
+  const old = [AU.roll, AU.rollF]; AU.roll = mk(I[n], 0, AU.revOut, AU.nearG); AU.rollF = mk(I[n + '_far'], SPACE.late, AU.farG);
+  for (const o of old) if (o) try { for (const g of o.from) g.disconnect(o.d); o.c.disconnect(); } catch (e) { }
+}
+// how open it is round the listener: 0 between walls, 1 on a field. rays: how far each of the probe's rays got
+function openAir(hits, now) {
+  if (!AU.nearG) return; let q = 0; for (const h of hits) q += clamp(((h ? h.t : 60) - 9) / 32, 0, 1); q = Math.round(clamp((q / hits.length - 0.2) / 0.6, 0, 1) * 5) / 5;
+  const pl = FOR.on ? 'hurtgen' : 'village', O = SPACE.open; if (AU.openSet === q + pl) return; AU.openSet = q + pl;
+  AU.nearG.gain.setTargetAtTime(SPACE.gun[pl] * lerp(1, O[0], q), now, 0.35); AU.farG.gain.setTargetAtTime(SPACE.gunFar[pl] * lerp(1, O[1], q), now, 0.35);
 }
 // called from the environment probe: put each tap on its wall (or mute it), set the mix for indoors / map
 function echoProbe(hits, indoor, now) {
   if (!AU.taps) return;
-  setRollIR(FOR.on ? 'hurtgen' : 'village');
+  setRollIR(FOR.on ? 'hurtgen' : 'village'); if (!indoor) openAir(hits, now);
   for (let i = 0; i < AU.taps.length; i++) {
     const tp = AU.taps[i], h = hits[i];
     // open sky, or a wall so close its echo would only comb-filter the shot itself (phasey, "a different gun")
@@ -7849,8 +7862,8 @@ function echoProbe(hits, indoor, now) {
   const place = indoor ? ROOMAC.cls : FOR.on ? 'hurtgen' : 'village', dry = indoor && MKT.on;
   if (AU.placeSet !== place + dry + outQ) {
     AU.placeSet = place + dry + outQ;
-    AU.echoOut.gain.setTargetAtTime(dry ? 0 : indoor ? ECHO.outIn + 0.2 * outQ / 4 : ECHO.out, now, 0.2);
-    AU.gO.gain.setTargetAtTime(dry ? 0 : indoor ? SPACE.gun.leak * (1 + 1.6 * outQ / 4) : SPACE.gun[place], now, 0.2); AU.gI.gain.setTargetAtTime(indoor ? SPACE.gunIn[place] : 0, now, 0.2);
+    AU.echoOut.gain.setTargetAtTime(dry ? 0 : indoor ? ECHO.outIn + 0.12 * outQ / 4 : ECHO.out, now, 0.2);
+    AU.gO.gain.setTargetAtTime(dry ? 0 : indoor ? SPACE.gun.leak * (1 + 1.6 * outQ / 4) : 1, now, 0.2); AU.gI.gain.setTargetAtTime(indoor ? SPACE.gunIn[place] : 0, now, 0.2);
   }
 }
 // echoes pan with the head: the wall on your left stays on your left as you turn
@@ -7872,7 +7885,7 @@ function mkLoop(ctx, sec, fn) {
 }
 // ---- 09a_space.js ----
 // ===== The sound of places: echo, rooms, sound round corners and through walls, 3D hearing, Doppler =====
-// Every place answers with its own impulse response (snd/space_1.json, 8 octave bands): the rooms were traced ray by ray
+// Every place answers with its own impulse response (snd/space_2.json, 8 octave bands): the rooms were traced ray by ray
 // in the game's own geometry, the open air is what the map's walls or trunks scatter back plus the land beyond it, where
 // hedgerows, treelines and hills answer one after another, each darker than the last. All guns, bows and blasts are heard
 // in the same place in the same way; nothing carries an echo of its own any more.
@@ -7883,11 +7896,12 @@ function mkLoop(ctx, sec, fn) {
 //   AU.wetBus           what comes back. It gives way under each of the player's own rounds and swells up after the last
 //                       one (bloom), so a burst stays clear and then rolls away
 const SPACE = {
-  url: 'snd/space_1.json', ir: null, warm: [],
-  gun: { village: 0.17, hurtgen: 0.17, leak: 0.025 },            // the open air's answer to a shot; leak: heard from inside
-  gunIn: { closet: 0.42, small: 0.46, room: 0.5, tile: 0.35, stock: 0.42, hall: 0.44, shop: 0.2, shopBack: 0.21 },
-  lvl: { closet: 0.55, small: 0.6, room: 0.66, tile: 0.8, stock: 0.75, hall: 0.9, shop: 0.62, shopBack: 0.6 },   // the rooms themselves, for every sound in them
-  bloom: { dip: 0.5, hold: 0.06, up: 0.15 },
+  url: 'snd/space_2.json', ir: null, warm: [],
+  gun: { village: 0.45, hurtgen: 0.23, leak: 0.12 }, gunFar: { village: 0.033, hurtgen: 0.026 }, late: 0.44,   // the open air's answer to a shot: near, far; leak: the share heard from inside
+  open: [0.62, 1.5],                                            // in the open: less from near by, more from far off
+  gunIn: { closet: 0.42, small: 0.46, room: 0.5, corridor: 0.46, tile: 0.35, stock: 0.42, hall: 0.44, shop: 0.2, shopBack: 0.21 },
+  lvl: { closet: 0.55, small: 0.6, room: 0.66, corridor: 0.66, tile: 0.8, stock: 0.75, hall: 0.9, shop: 0.62, shopBack: 0.6 },   // the rooms themselves, for every sound in them
+  bloom: { dip: 0.7, hold: 0.04, up: 0.1 },
   others: 0.75, farAt: 50,                                      // other people's shots: their share, and how far it takes to halve
   far: [28, 46],                                                // metres over which the close report hands over to the distant one
   hrtf: { on: true, max: 28, lite: 10, n: 0, near: 0.35 },      // two-ear hearing for so many voices at once
@@ -7905,7 +7919,7 @@ async function spacePack() {
       const g = 1 / Math.sqrt(E / b.numberOfChannels || 1); for (let c = 0; c < b.numberOfChannels; c++) { const d = b.getChannelData(c); for (let i = 0; i < d.length; i++) d[i] *= g; }
       ir[k] = b;
     }
-    SPACE.ir = ir; SPACE.warm = ['room', 'small', 'closet', 'stock', 'shop', 'shopBack', 'tile', 'hall']; setRollIR(typeof FOR !== 'undefined' && FOR.on ? 'hurtgen' : 'village');
+    SPACE.ir = ir; SPACE.warm = ['room', 'small', 'closet', 'corridor', 'stock', 'shop', 'shopBack', 'tile', 'hall']; setRollIR(typeof FOR !== 'undefined' && FOR.on ? 'hurtgen' : 'village');
   } catch (err) { console.warn('rooms unavailable:', err && err.message); await new Promise(r => setTimeout(r, 800)); }
   SPACE.busy = false;
 }
@@ -7932,12 +7946,17 @@ function roomAcProbe(indoor, hits, up, now) {
     const ds = hits.map(h => h ? h.t : 30).sort((a, b) => a - b), med = ds[ds.length >> 1], h = up ? up.t : 3;
     const room = MKT.on && MKT.ready ? mktRoomAt(MKT.rooms, CAM.p) : null;
     if (room) cls = room.id === 'sales' ? 'shop' : room.id === 'stock' || room.id === 'prep' ? 'shopBack' : room.id === 'men' || room.id === 'women' ? 'tile' : room.id === 'freezer' || room.id === 'cooler' || room.id === 'jan' ? 'closet' : 'small';
+    else if (corridorAt(hits)) cls = 'corridor';
     else cls = med < 1.9 ? 'closet' : med < 3.1 ? 'small' : med < 6 || h < 2.2 ? 'room' : med < 10 ? 'stock' : 'hall';
   }
   if (ROOMAC.on && cls === ROOMAC.cls) { ROOMAC.want = ''; return; }
   if (ROOMAC.want !== cls) { ROOMAC.want = cls; ROOMAC.since = now; if (ROOMAC.on) return; }
   if (ROOMAC.on && now - ROOMAC.since < 0.4) return;   // stood there a moment: swap
   roomUse(cls, now);
+}
+// two walls close by and a long way between them
+function corridorAt(hits) {
+  const n = hits.length, h = n >> 1; let w = 1e9, l = 0; for (let i = 0; i < h; i++) { const s = (hits[i] ? hits[i].t : 30) + (hits[i + h] ? hits[i + h].t : 30); w = Math.min(w, s); l = Math.max(l, s); } return w < 3.1 && l > 8.5 && l > w * 3.4;
 }
 // under a roof with walls round it, or only below a branch, a lintel, a porch? 0..1
 function roofed(p, up) {
@@ -8487,7 +8506,7 @@ function revRoom() {
 }
 function revTick(now, indoor) {
   if (indoor || !REVG.inT) REVG.inT = now;
-  if (REVG.on && now > REVG.until + 4.2) { REVG.on = false; AU.wet.disconnect(AU.wetBus); AU.echoOut.disconnect(AU.gun); }   // the longest tail is 3.4 s
+  if (REVG.on && now > REVG.until + 3.4) { REVG.on = false; AU.wet.disconnect(AU.wetBus); AU.echoOut.disconnect(AU.gun); }   // the longest tail is 2.8 s
   revRoom();
 }
 // play a buffer. o: {pos, vol, rate, rev, echo, far}
@@ -8798,13 +8817,13 @@ const GUNFX = {
   // vol, tail [dB]: against the others. cut: how fast a new round lets go of the last one [s]. jit: how far each round strays
   // [pitch, dB]. mc: the action [level, delay s, stereo]. big: weight of its bullet and case (level, pitch)
   gun: {
-    thompson: { vol: 0.86, cut: 0.024, tail: 0.5, jit: [0.012, 0.5], mc: [0.95, 0.026, 0.06], big: [1, 0.96], cs: [0.42, 0.93] },
+    thompson: { vol: 0.86, cut: 0.024, tail: 0, jit: [0.012, 0.5], mc: [0.95, 0.026, 0.06], big: [1, 0.96], cs: [0.42, 0.93] },
     mp40: { vol: 0.88, cut: 0.026, tail: 0, jit: [0.012, 0.6], mc: [1, 0.034, 0.05], big: [0.92, 1.05], cs: [0.38, 1.07] },
-    garand: { vol: 0.98, tail: 2.5, jit: [0.014, 0.7], mc: [0.95, 0.03, 0.08], big: [1.2, 0.93], cs: [0.55, 0.85] },
-    kar98: { vol: 1, tail: 2.5, jit: [0.012, 0.6], mc: [0.8, 0.01, 0.04], big: [1.25, 0.91], cs: [0.55, 0.83] },
+    garand: { vol: 0.98, tail: 0.5, jit: [0.014, 0.7], mc: [0.95, 0.03, 0.08], big: [1.2, 0.93], cs: [0.55, 0.85] },
+    kar98: { vol: 1, tail: 0.5, jit: [0.012, 0.6], mc: [0.8, 0.01, 0.04], big: [1.25, 0.91], cs: [0.55, 0.83] },
     luger: { vol: 0.92, tail: -1, jit: [0.016, 0.8], mc: [1, 0.016, 0.04], big: [0.9, 1.06], cs: [0.38, 1.08] },
     webley: { vol: 0.95, tail: 0, jit: [0.014, 0.7], mc: [0.9, 0, 0.03], big: [1.05, 0.95], cs: [0.4, 0.9] },
-    hawk: { vol: 1.06, cut: 0.05, tail: 1.5, jit: [0.012, 0.6], mc: [0.9, 0, 0.03], big: [1.2, 0.92], cs: [0.5, 0.82] },
+    hawk: { vol: 1.06, cut: 0.05, tail: 0.5, jit: [0.012, 0.6], mc: [0.9, 0, 0.03], big: [1.2, 0.92], cs: [0.5, 0.82] },
   },
   own: [0.15, 0.06],                       // under a roof the open air's first answer in a report gives way to the room's
   last: { from: 0.34, vol: 0.7, up: 0.04 },   // the last third of a magazine: the action comes forward and rings a little higher
@@ -23714,7 +23733,7 @@ Object.assign(window.__G, { RW, RWA, rwLight, rwEye, campOnPic, CAMPK, CAMPG, gu
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !window.claude && window.top === window.self)
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').then(() => setTimeout(async () => {
     // saved copies of files the game no longer has (the soldier, forest, hands and guns from before the realistic update)
-    const old = /\/(ch49|hurtgen|hands[234]?|hcog)\/|\/webley\/(?!webley_snd)|\/bow\/(limb_[cn]|riser_[cn]|takedown)\.|\/data\/(mp40|thompson)\.|\/snd\/guns_2\./;
+    const old = /\/(ch49|hurtgen|hands[234]?|hcog)\/|\/webley\/(?!webley_snd)|\/bow\/(limb_[cn]|riser_[cn]|takedown)\.|\/data\/(mp40|thompson)\.|\/snd\/(guns_2|space_1)\./;
     try { const c = await caches.open('ss-v1'); for (const k of await c.keys()) if (old.test(k.url)) await c.delete(k); } catch (e) { }
   }, 20000)).catch(() => { }));
 </script>
