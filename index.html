@@ -7860,7 +7860,7 @@ function openAir(hits, now) {
   if (AU.openSet === q) return; AU.openSet = q; airSet(q, AU.airO ?? 1, 0.35);
 }
 // how much a round belongs to a burst: 0 a shot by itself, 1 rapid fire. q keeps the shooter's last one
-function rapid(q, at) { const g = q.at === undefined ? 9 : Math.abs(at - q.at), R = SPACE.rap; q.at = at; q.gap = g; return clamp((R.slow - g) / (R.slow - R.fast), 0, 1); }
+function rapid(q, at) { const g = typeof q.t0 !== 'number' ? 9 : Math.abs(at - q.t0), R = SPACE.rap; q.t0 = at; q.gap = g; return clamp((R.slow - g) / (R.slow - R.fast), 0, 1); }
 // a new round: the pops of the one before are not to be heard any more, its own come after SPACE.popAt
 function popHold(at, own) {
   const f = (g, tc) => { holdAt(g, at); g.setTargetAtTime(0, at, tc); g.setTargetAtTime(1, at + SPACE.popAt - 0.008, 0.002); };
