@@ -557,7 +557,6 @@ body.touch #ammo .m{font-size:20px}body.touch #ammo .r{font-size:11px}
           <div class="sec"><h3>الصوت ثلاثي الأبعاد <small>أوضح بالسماعات</small></h3><div class="chips" id="ear3dS"></div></div>
           <div class="sec"><h3>صوت البيئة المحيطة</h3><div class="rng"><input id="mAvol" type="range" min="0" max="2" step="0.05" aria-label="صوت البيئة المحيطة"><span class="num" id="mAvolV"></span></div></div>
           <div class="sec"><h3>موسيقى الصفحة الرئيسية</h3><div class="rng"><input id="mvol" type="range" min="0" max="1.5" step="0.05" value="1" aria-label="موسيقى الصفحة الرئيسية"><span class="num" id="mvolV">100</span></div></div>
-          <div class="sec"><h3>أصوات الأسلحة</h3><div class="chips" id="gunSndS"></div></div>
           <div class="sec"><h3>أصوات القوس</h3><div class="chips" id="lbSndS"></div></div>
         </div>
         <div class="sg" data-g="fx">
@@ -8793,7 +8792,7 @@ function bulletRic(p, n, mat, d, dist) {
 //   echo  the place's answer (09a_space.js), untouched here
 // and past the first metres the distant voice (g2_*_far) takes over. Also here: raising and lowering, the dry trigger, the
 // touch of the sights, cases on every ground, rounds striking every material. The reload and bolt recordings are the
-// player's own and stay as they are. Until the file is decoded, or with GAME.opts.gunSnd 'old', the first sounds play.
+// player's own and stay as they are. Until the file is decoded, or if it cannot be had, the first sounds play.
 const GUNFX = {
   urls: ['snd/guns_3.json', 'snd/guns_1.json'], url: '', data: null, busy: false, ready: false, bag: {},
   // vol, tail [dB]: against the others. cut: how fast a new round lets go of the last one [s]. jit: how far each round strays
@@ -8834,7 +8833,7 @@ async function gunfxDecode() {
   GUNFX.data = {};
 }
 gunfxInit();
-const gunNew = (snd) => GUNFX.ready && GAME.opts.gunSnd !== 'old' && GUNFX.gun[snd] && AU.buf['g2_' + snd] ? GUNFX.gun[snd] : null;
+const gunNew = (snd) => GUNFX.ready && GUNFX.gun[snd] && AU.buf['g2_' + snd] ? GUNFX.gun[snd] : null;
 // a take from a shuffled bag: every one is heard before any comes again, and the last ones before a new shuffle do not open it
 function gunTake(name) {
   const L = AU.ok && AU.buf[name]; if (!Array.isArray(L) || !L.length) return null; if (L.length === 1) return L[0];
@@ -21883,8 +21882,7 @@ function buildMenu() {
   chips($('lbCantS'), [['l', 'معكوس (جديد)'], ['r', 'الاتجاه الأول']], 'bowCant');
   if (GAME.opts.bowSnd !== 'old') GAME.opts.bowSnd = 'rec';
   chips($('ear3dS'), [['on', 'تشغيل'], ['off', 'إيقاف']], 'ear3d');
-  if (GAME.opts.gunSnd !== 'old') GAME.opts.gunSnd = 'new';
-  chips($('gunSndS'), [['new', 'الجديدة'], ['old', 'السابقة']], 'gunSnd');
+  delete GAME.opts.gunSnd;   // the choice between the new and the first gun sounds is gone: always the new ones
   chips($('lbSndS'), [['rec', 'تسجيلات حقيقية'], ['old', 'الأصوات الأولى']], 'bowSnd');
   if (!GAME.opts.helmDrop) GAME.opts.helmDrop = 'on';
   chips($('hlmS'), [['on', 'تشغيل'], ['off', 'إيقاف']], 'helmDrop');
